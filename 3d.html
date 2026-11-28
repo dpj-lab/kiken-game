@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2B231C">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="description" content="3D一人称視点の地震避難ゲーム。地震発生！ リビングから玄関まで、避難をはばむ5つの危険を見つけて回避しよう。">
+  <title>地震発生！リビングから玄関へ逃げろ｜3D避難モード｜危険発見ゲーム</title>
+  <link rel="stylesheet" href="3d/style3d.css">
+</head>
+<body>
+  <div class="stage" id="stage">
+    <canvas id="c3d" aria-label="家の中の3D空間。ドラッグで見回し、床のマーカーか「前へ進む」で移動します。"></canvas>
+  </div>
+
+  <!-- 読み込み中／エラー -->
+  <div class="loading" id="loading" role="status">
+    <div class="loading-spinner" aria-hidden="true"></div>
+    <p id="loading-text">3Dの部屋を準備しています…</p>
+    <a class="btn btn-ghost-light" id="loading-back" href="index.html" hidden>タイトルへもどる</a>
+  </div>
+
+  <!-- ========== タイトル（3D） ========== -->
+  <section class="intro" id="intro" aria-labelledby="intro-heading" hidden>
+    <div class="intro-card">
+      <p class="intro-badge">3D避難モード</p>
+      <h1 class="intro-heading" id="intro-heading">
+        <span class="intro-quake">地震発生！</span>
+        <span class="intro-main">リビングから<ruby>玄関<rt>げんかん</rt></ruby>へ<ruby>逃<rt>に</rt></ruby>げろ</span>
+      </h1>
+      <ol class="intro-rules">
+        <li><span class="num">1</span><span><b>ドラッグ</b>でまわりを見回そう。</span></li>
+        <li><span class="num">2</span><span>床の<b class="mk">光るマーカー</b>か「前へ進む」で玄関へ移動。</span></li>
+        <li><span class="num">3</span><span>行く手をはばむ<b>5つの危険</b>の「！」をタップして、安全に進む方法を学ぼう。</span></li>
+        <li><span class="num">4</span><span><b>大人（170cm）／子ども（100cm）</b>の視点はいつでも切りかえOK。</span></li>
+      </ol>
+      <p class="intro-note">🔊 音が出ます。地震の揺れ・警報音の演出があります（訓練用）。</p>
+      <div class="intro-actions">
+        <button type="button" class="btn btn-primary btn-xl" id="btn-start3d">スタート</button>
+        <a class="btn btn-ghost" href="index.html">2D版タイトルへもどる</a>
+      </div>
+    </div>
+    <footer class="brand">DISASTER PREP JAPAN｜実践防災・あんしんラボ</footer>
+  </section>
+
+  <!-- ========== 緊急地震速報“風”演出 ========== -->
+  <div class="eew" id="eew" hidden role="alert">
+    <div class="eew-bar">
+      <span class="eew-tag">緊急地震速報（訓練）</span>
+      <span class="eew-text">強い揺れに警戒してください</span>
+    </div>
+    <p class="eew-note">※ これはゲームの演出です</p>
+  </div>
+  <div class="quake-msg" id="quake-msg" hidden>
+    <p class="quake-msg-main">頭を守って！</p>
+    <p class="quake-msg-sub">揺れがおさまるまで、低い姿勢でじっとしよう</p>
+  </div>
+
+  <!-- ========== HUD ========== -->
+  <header class="hud" id="hud" hidden>
+    <a class="hud-btn hud-back" href="index.html" aria-label="タイトルへもどる">‹</a>
+    <div class="hud-progress" aria-live="polite">
+      <span class="hud-progress-label">危険 <b id="resolved-count">0</b>/5</span>
+      <ul class="hud-chips" id="hud-chips"></ul>
+    </div>
+    <div class="view-toggle" role="group" aria-label="視点切替">
+      <span class="view-toggle-label">視点切替</span>
+      <button type="button" class="view-btn is-active" data-view="adult" aria-pressed="true">大人<small>170cm</small></button>
+      <button type="button" class="view-btn" data-view="child" aria-pressed="false">子ども<small>100cm</small></button>
+    </div>
+    <button type="button" class="hud-btn hud-sound" id="btn-sound3d" aria-pressed="true" aria-label="効果音 オン／オフ">🔊</button>
+  </header>
+
+  <div class="badges" id="badges" aria-live="polite"></div>
+  <p class="guide" id="guide" hidden></p>
+
+  <div class="controls" id="controls" hidden>
+    <p class="controls-hint" id="controls-hint">👆 ドラッグで見回す</p>
+    <button type="button" class="btn btn-forward" id="btn-forward" disabled>前へ進む</button>
+  </div>
+
+  <div class="toast3d" id="toast3d" role="status" aria-live="polite"></div>
+  <div class="head-guard" id="head-guard" hidden aria-hidden="true"><span>🙆 頭を守りながら通過中…</span></div>
+  <div class="fade" id="fade" aria-hidden="true"></div>
+
+  <!-- ========== 危険の解説モーダル ========== -->
+  <div class="modal3d" id="modal3d" hidden>
+    <div class="modal3d-backdrop"></div>
+    <div class="modal3d-card" role="dialog" aria-modal="true" aria-labelledby="m-title">
+      <div class="modal3d-head">
+        <span class="modal3d-flag">危険 <b id="m-no"></b>／5 ・ <span id="m-area"></span></span>
+        <div class="modal3d-titlerow">
+          <span class="modal3d-icon" id="m-icon" aria-hidden="true"></span>
+          <h2 class="modal3d-title" id="m-title"></h2>
+        </div>
+        <p class="modal3d-catch" id="m-catch"></p>
+      </div>
+      <div class="modal3d-body">
+        <section class="m-sec m-why">
+          <h3>⚠️ なぜ危ない？</h3>
+          <p id="m-why"></p>
+        </section>
+        <section class="m-sec m-kodomo" id="m-kodomo-sec">
+          <h3>👧 子ども目線（100cm）では</h3>
+          <p id="m-kodomo"></p>
+        </section>
+        <section class="m-sec m-how">
+          <h3>✅ どう対処して進む？</h3>
+          <p id="m-how"></p>
+        </section>
+        <section class="m-sec m-prevent">
+          <h3>🏠 今日からできる備え</h3>
+          <ul id="m-prevent"></ul>
+        </section>
+      </div>
+      <div class="modal3d-foot">
+        <button type="button" class="btn btn-primary btn-action" id="m-action"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 脱出クリア ========== -->
+  <section class="clear3d" id="clear3d" hidden aria-labelledby="clear3d-heading">
+    <div class="clear3d-inner">
+      <div class="clear3d-hero">
+        <div class="clear3d-medal" aria-hidden="true">🏃‍♀️🚪</div>
+        <h2 class="clear3d-heading" id="clear3d-heading">脱出成功！</h2>
+        <p class="clear3d-lead">5つの危険をすべて回避して、玄関から外へ避難できました。</p>
+        <p class="clear3d-stats" id="clear3d-stats"></p>
+      </div>
+      <h3 class="clear3d-sub">ふりかえり：発見・回避した危険と対策</h3>
+      <ol class="review3d" id="review3d"></ol>
+      <div class="clear3d-actions">
+        <button type="button" class="btn btn-primary btn-xl" id="btn-retry3d">もう一度あそぶ</button>
+        <a class="btn btn-ghost" href="index.html">タイトルへもどる</a>
+      </div>
+    </div>
+    <footer class="brand">DISASTER PREP JAPAN｜実践防災・あんしんラボ</footer>
+  </section>
+
+  <noscript><p class="noscript">このゲームを遊ぶには JavaScript を有効にしてください。</p></noscript>
+
+  <script>
+    // モジュールが読み込めない（古いブラウザ・オフライン）ときの案内
+    window.__g3dFail = function (msg) {
+      var t = document.getElementById("loading-text");
+      if (t) t.textContent = msg;
+      var b = document.getElementById("loading-back");
+      if (b) b.hidden = false;
+      var s = document.querySelector(".loading-spinner");
+      if (s) s.style.display = "none";
+    };
+    setTimeout(function () {
+      if (!window.__g3dReady) {
+        window.__g3dFail("3Dの読み込みに失敗しました。通信環境を確認して、ページを再読み込みしてください。");
+      }
+    }, 20000);
+  </script>
+  <script type="module" src="3d/game3d.js"></script>
+</body>
+</html>
