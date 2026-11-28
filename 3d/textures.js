@@ -428,3 +428,27 @@ export function frostedTexture() {
   }
   return toTexture(c);
 }
+
+/** アイテム・対策ポイントの浮かぶマーカー（絵文字入りの丸） */
+export function iconMarkerTexture(emoji, bg = "rgba(255, 211, 110, 0.95)") {
+  const [c, ctx] = makeCanvas(256, 256);
+  const g = ctx.createRadialGradient(128, 128, 60, 128, 128, 128);
+  g.addColorStop(0, "rgba(255,255,255,0.55)");
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.beginPath();
+  ctx.arc(128, 128, 92, 0, Math.PI * 2);
+  ctx.fillStyle = bg;
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = "#fff";
+  ctx.stroke();
+  ctx.font = '104px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(emoji, 128, 136);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
