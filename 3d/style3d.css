@@ -480,3 +480,34 @@ body.is-part2 .look-hint { bottom: calc(90px + var(--sb)); }
   .hud-prep { font-size: 0.74rem; padding: 3px 10px; gap: 0 10px; }
   .guide { font-size: 0.82rem; padding: 4px 12px; }
 }
+/* スマホ横向き：タイトルを1画面に収める */
+@media (max-height: 500px) {
+  .intro { padding-top: calc(8px + var(--st)); }
+  .intro-card { width: min(860px, 100%); padding: 10px 16px 12px; border-radius: 18px; }
+  .intro-badge { margin-bottom: 2px; font-size: 0.78rem; padding: 2px 12px; }
+  .intro-heading { margin-bottom: 6px; }
+  .intro-quake { display: inline; font-size: 1.6rem; }
+  .intro-main { display: inline; font-size: 1rem; margin-left: 10px; }
+  .intro-parts { grid-template-columns: repeat(3, 1fr); max-width: none; gap: 6px; margin-bottom: 6px; }
+  .ip { flex-direction: column; align-items: flex-start; gap: 2px; padding: 4px 10px; border-radius: 12px; }
+  .ip-no { font-size: 0.75rem; padding: 1px 8px; }
+  .ip-body b { font-size: 0.88rem; }
+  .ip-body small { font-size: 0.74rem; line-height: 1.5; }
+  .intro-howto { font-size: 0.74rem; line-height: 1.7; margin-bottom: 4px; max-width: none; }
+  .intro-note { margin-bottom: 6px; font-size: 0.72rem; }
+  .intro-actions { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .intro-actions .btn { min-height: 44px; font-size: 0.95rem; min-width: 0; padding: 0.3em 1.2em; }
+  .intro .brand { margin-top: 8px; padding-top: 6px; padding-bottom: calc(6px + var(--sb)); }
+}
+@media (max-height: 500px) {
+  .clear3d-inner { padding-top: calc(8px + var(--st)); padding-bottom: 10px; }
+  .clear3d-medal { font-size: 1.8rem; }
+  .clear3d-heading { font-size: 1.7rem; margin: 0 0 2px; }
+  .clear3d-lead { line-height: 1.6; font-size: 0.9rem; }
+  .score-row { margin-top: 6px; gap: 8px; }
+  .score { padding: 4px 16px; }
+  .clear3d-note { margin: 6px 0; font-size: 0.78rem; }
+  .clear3d-actions { margin-top: 8px; gap: 8px; }
+  .btn-next { font-size: 0.95rem; min-height: 50px; }
+  .clear3d-sub { margin: 10px 0 6px; }
+}
