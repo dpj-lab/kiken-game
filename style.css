@@ -310,6 +310,68 @@ ruby rt {
   animation: pulse 2s ease-in-out infinite;
 }
 
+/* ---------- 3D避難モードへの入口 ---------- */
+.mode3d {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(560px, 100%);
+  padding: 16px 16px 14px;
+  border-radius: var(--radius);
+  background: rgba(62, 91, 83, 0.1);
+  border: 2px dashed rgba(78, 140, 126, 0.45);
+}
+
+.mode3d-lead {
+  margin: 0;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+
+.mode3d-new {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--c-danger);
+  color: #fff;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  vertical-align: 2px;
+}
+
+.mode3d-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--c-ink-soft);
+}
+
+.btn-3d {
+  background: #3E5B53;
+  color: var(--c-white);
+  text-decoration: none;
+  box-shadow: 0 5px 0 #2A3F39;
+  font-size: 1.25rem;
+}
+
+.btn-3d:active {
+  box-shadow: 0 2px 0 #2A3F39;
+}
+
+@media (max-width: 480px) {
+  .btn-3d {
+    font-size: 1.08rem;
+    padding: 0.5em 1.2em;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .mode3d-lead {
+    font-size: 0.84rem;
+  }
+}
+
 @keyframes pulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.05); }
