@@ -204,3 +204,20 @@ export function playFanfare() {
     at += durs[i] + 0.02;
   });
 }
+
+/** ケガをしたときの衝撃音（ドン！＋ノイズ） */
+export function playHurt() {
+  if (!ctx) return;
+  burst(0.25, { freq: 900, q: 0.6, vol: 0.5 });
+  playThud(0.9);
+  const t = ctx.currentTime + 0.05;
+  tone(220, t, 0.18, { type: "sawtooth", vol: 0.08 });
+  tone(150, t + 0.16, 0.3, { type: "sawtooth", vol: 0.08 });
+}
+
+/** アイテムを拾った・対策した */
+export function playPickup() {
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.02;
+  [784, 988, 1319, 1568].forEach((f, i) => tone(f, t + i * 0.07, 0.16, { type: "triangle", vol: 0.11 }));
+}
