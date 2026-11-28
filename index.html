@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F6A04D">
+  <meta name="description" content="親子・防災イベントで遊べる「危険発見ゲーム」。リビングにひそむ6つの危険を見つけて、今日からできる対策を学ぼう。">
+  <title>おうちの危険をさがせ！〜リビング編〜｜危険発見ゲーム</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app" id="app">
+
+    <!-- ========== タイトル画面 ========== -->
+    <section class="screen screen-title is-active" id="screen-title" aria-labelledby="title-heading">
+      <div class="title-inner">
+        <p class="title-badge">親子でチャレンジ！ 危険発見ゲーム</p>
+        <h1 class="title-heading" id="title-heading">
+          <span class="title-main">おうちの<ruby>危険<rt>きけん</rt></ruby>を<br class="sp-only">さがせ！</span>
+          <span class="title-sub">〜 リビング<ruby>編<rt>へん</rt></ruby> 〜</span>
+        </h1>
+
+        <div class="title-preview" aria-hidden="true">
+          <img src="assets/living-adult.svg" alt="" width="1600" height="1000">
+          <span class="title-preview-q q1">？</span>
+          <span class="title-preview-q q2">？</span>
+          <span class="title-preview-q q3">？</span>
+        </div>
+
+        <div class="rules">
+          <h2 class="rules-heading">あそびかた</h2>
+          <ol class="rules-list">
+            <li><span class="rules-num">1</span><span>リビングの絵の中にかくれた <strong>6つの「あぶない！」</strong> をさがそう。</span></li>
+            <li><span class="rules-num">2</span><span>あぶないと思ったところを <strong>タップ</strong> しよう。</span></li>
+            <li><span class="rules-num">3</span><span>見つけたら「なぜ危険？」「今日からできる対策」をおうちの人といっしょに読もう。</span></li>
+          </ol>
+          <p class="rules-note">こまったら「ヒントを見る」ボタンをおしてね。</p>
+        </div>
+
+        <button type="button" class="btn btn-primary btn-xl" id="btn-start">スタート</button>
+      </div>
+      <footer class="brand-footer">DISASTER PREP JAPAN｜実践防災・あんしんラボ</footer>
+    </section>
+
+    <!-- ========== プレイ画面 ========== -->
+    <section class="screen screen-game" id="screen-game" aria-label="プレイ画面">
+      <header class="hud">
+        <button type="button" class="hud-back" id="btn-back" aria-label="タイトルにもどる">‹</button>
+        <div class="hud-title">
+          <span class="hud-title-main">おうちの危険をさがせ！</span>
+          <span class="hud-title-sub" id="hud-stage">リビング編</span>
+        </div>
+        <div class="hud-counter" aria-live="polite">
+          <span class="hud-counter-label">発見数</span>
+          <span class="hud-counter-num"><b id="found-count">0</b> / <span id="total-count">6</span></span>
+        </div>
+        <button type="button" class="btn btn-hint" id="btn-hint">💡 ヒントを見る</button>
+        <button type="button" class="hud-sound" id="btn-sound" aria-pressed="true" aria-label="効果音 オン／オフ">🔊</button>
+      </header>
+
+      <div class="view-switch" id="view-switch" role="group" aria-label="視点の切り替え" hidden></div>
+
+      <p class="rotate-note">📱 よこ向きにすると、絵が大きく見られます</p>
+
+      <main class="stage-wrap">
+        <div class="scene" id="scene" role="application" aria-label="リビングのイラスト。危険だと思う場所をタップしてください。">
+          <img class="scene-img" id="scene-img" src="" alt="日本の一般的なリビングのイラスト" draggable="false">
+          <div class="scene-layer" id="scene-layer"></div>
+        </div>
+      </main>
+
+      <ul class="found-list" id="found-list" aria-label="見つけた危険"></ul>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- ========== クリア画面 ========== -->
+    <section class="screen screen-clear" id="screen-clear" aria-labelledby="clear-heading">
+      <canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
+      <div class="clear-inner">
+        <div class="clear-hero">
+          <div class="clear-medal" aria-hidden="true">🏅</div>
+          <h2 class="clear-heading" id="clear-heading">ぜんぶ見つけたね！<br>おめでとう！</h2>
+          <p class="clear-stats" id="clear-stats"></p>
+          <p class="clear-lead">きょう見つけた6つの危険と対策を、おうちの人とふりかえってみよう。<br>できそうな対策から、ひとつずつチェック！</p>
+        </div>
+
+        <ol class="review-list" id="review-list"></ol>
+
+        <div class="clear-actions">
+          <button type="button" class="btn btn-primary btn-xl" id="btn-retry">もう一度遊ぶ</button>
+          <button type="button" class="btn btn-ghost" id="btn-to-title">タイトルへもどる</button>
+        </div>
+      </div>
+      <footer class="brand-footer">DISASTER PREP JAPAN｜実践防災・あんしんラボ</footer>
+    </section>
+
+    <!-- ========== 解説モーダル ========== -->
+    <div class="modal" id="modal" hidden>
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="modal-head">
+          <span class="modal-flag">発見！ <b id="modal-no"></b></span>
+          <span class="modal-icon" id="modal-icon" aria-hidden="true"></span>
+          <h3 class="modal-title" id="modal-title"></h3>
+          <p class="modal-catch" id="modal-catch"></p>
+        </div>
+        <div class="modal-body">
+          <section class="modal-sec sec-why">
+            <h4>⚠️ なぜ危険？</h4>
+            <div class="why-grid">
+              <div class="why-box why-bousai">
+                <span class="why-tag">防災の視点</span>
+                <p id="modal-bousai"></p>
+              </div>
+              <div class="why-box why-kodomo">
+                <span class="why-tag">子ども目線</span>
+                <p id="modal-kodomo"></p>
+              </div>
+            </div>
+          </section>
+          <section class="modal-sec sec-action">
+            <h4>✅ 今日からできる対策</h4>
+            <ul class="action-list" id="modal-actions"></ul>
+          </section>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-primary" id="btn-modal-close" data-close>つぎをさがす</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="data/stages.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
