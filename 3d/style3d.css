@@ -470,3 +470,13 @@ body.is-part2 .look-hint { bottom: calc(90px + var(--sb)); }
 }
 .btn-label { display: inline; }
 .clear3d-heading rt, .intro-quake rt, .go-title rt, .quake-msg-main rt { font-size: 0.32em; letter-spacing: 0; }
+
+/* スクロールするオーバーレイの中身が縮んで下のボタンが切れないように */
+.intro > *, .clear3d > *, .partintro > *, .gameover > *, .confirm > * { flex-shrink: 0; }
+/* HUD の実際の高さに合わせてガイド・トーストを配置（JS で --hud-b / --guide-b を更新） */
+.guide { top: calc(var(--hud-b, 60px) + 4px) !important; }
+.toast3d { top: calc(var(--guide-b, 110px) + 6px) !important; }
+@media (max-width: 420px) {
+  .hud-prep { font-size: 0.74rem; padding: 3px 10px; gap: 0 10px; }
+  .guide { font-size: 0.82rem; padding: 4px 12px; }
+}

@@ -1446,6 +1446,15 @@ function toast(msg, good = false, ms = 2800) {
   toastTimer = setTimeout(() => ui.toast.classList.remove("is-show"), ms);
 }
 let lastGuide = "";
+/** HUD とガイドの実際の下端を CSS 変数に（画面幅で HUD が折り返しても重ならない） */
+function layoutVars() {
+  const root = document.documentElement.style;
+  const hud = $("hud");
+  const hb = hud.hidden ? 0 : hud.getBoundingClientRect().bottom;
+  root.setProperty("--hud-b", `${Math.round(hb || 56)}px`);
+  const gb = ui.guide.hidden ? hb + 4 : ui.guide.getBoundingClientRect().bottom;
+  root.setProperty("--guide-b", `${Math.round(Math.max(gb, hb))}px`);
+}
 function guide(msg, warn = false) {
   const key = (msg || "") + warn;
   if (key === lastGuide) return;
@@ -1457,6 +1466,7 @@ function guide(msg, warn = false) {
   ui.guide.hidden = false;
   ui.guide.innerHTML = furi(msg);
   ui.guide.classList.toggle("is-warn", warn);
+  layoutVars();
 }
 const yen = (n) => n.toLocaleString("ja-JP");
 function costSummary(ids) {
@@ -1483,6 +1493,7 @@ function renderHUD() {
   $("hud-prep").hidden = !p2;
   $("btn-test").hidden = !p2;
   document.body.classList.toggle("is-part2", p2);
+  requestAnimationFrame(layoutVars);
   const ul = $("equip-list");
   ul.innerHTML = "";
   for (const [id, it] of Object.entries(ITEMS)) {
@@ -2406,6 +2417,7 @@ function resize() {
   camera.aspect = w / h;
   camera.fov = w / h < 0.8 ? 80 : w / h < 1.2 ? 74 : 66;
   camera.updateProjectionMatrix();
+  layoutVars();
 }
 window.addEventListener("resize", resize);
 window.addEventListener("orientationchange", () => setTimeout(resize, 200));
