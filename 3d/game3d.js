@@ -3009,6 +3009,7 @@ window.__g3d = {
   get elapsed() { return elapsed; }, set elapsed(v) { elapsed = v; },
   get remaining() { return remaining(); }, held, get attempt() { return attempt; }, nearestBox,
   get headPhase() { return headT % HEAD_CYCLE; }, get timerOn() { return timerOn; },
+  mapColors(x, z, r = 5) { const d = Math.min(2, window.devicePixelRatio || 1); const cx = Math.round(mx(x) * d), cy = Math.round(mz(z) * d); const px = mapCtx.getImageData(cx - r, cy - r, r * 2 + 1, r * 2 + 1).data; let orange = 0, green = 0; for (let i = 0; i < px.length; i += 4) { const [R, G, B] = [px[i], px[i + 1], px[i + 2]]; if (R > 220 && G > 130 && G < 190 && B < 110) orange++; if (G > 150 && R < 130 && B > 110 && B < 170) green++; } return { orange, green }; },
   mapPixel(x, z) { const d = Math.min(2, window.devicePixelRatio || 1); const p = mapCtx.getImageData(Math.round(mx(x) * d), Math.round(mz(z) * d), 1, 1).data; return [p[0], p[1], p[2], p[3]]; },
   get action() { return curAction; },
   get injuries() { return run.injuries; },
