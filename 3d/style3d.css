@@ -679,3 +679,18 @@ body:not(.is-narrow) .guide, body:not(.is-narrow) .toast3d { max-width: min(640p
   .practice-list li.is-cur .ps-t { display: inline; }
   .btn-practice { min-height: 44px; font-size: 0.9rem; padding: 0.3em 1.2em; }
 }
+/* スマホ縦：タイトルを短くして「れんしゅう」ボタンを1画面目に */
+@media (max-width: 560px) and (min-height: 501px) {
+  .intro { padding-top: calc(10px + var(--st)); }
+  .intro-card { padding: 14px 14px 16px; }
+  .intro-heading { margin-bottom: 8px; }
+  .intro-quake { font-size: 1.9rem; }
+  .intro-main { font-size: 1.15rem; }
+  .intro-parts { gap: 5px; margin-bottom: 8px; }
+  .ip { padding: 5px 10px; }
+  .ip-body small, .intro-howto { display: none; }
+  .intro-note { margin-bottom: 10px; font-size: 0.78rem; }
+  .intro-actions { gap: 10px; }
+  .pi-list { font-size: 0.9rem; line-height: 1.75; }
+  .pi-story { font-size: 0.92rem; line-height: 1.8; }
+}
