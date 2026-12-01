@@ -8,7 +8,7 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
 import * as TX from "./textures.js";
 import * as SND from "./audio3d.js";
-import { ITEMS, HAZARDS, MEASURES, furi, plain } from "./hazards3d.js";
+import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -308,6 +308,18 @@ function buildLiving() {
   mug.position.set(1.15, 0.385, 4.28);
   scene.add(mug);
   R.mug = mug;
+  // 誘惑ダミー：お気に入りのゲーム機（光る画面で目立つ）
+  const gm = new THREE.Group();
+  B(0.2, 0.025, 0.09, std({ color: 0xe8e8ee, roughness: 0.35 }), 0, 0, 0, gm);
+  const gscr = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.06), new THREE.MeshBasicMaterial({ color: 0x7fd3ff }));
+  gscr.rotation.x = -Math.PI / 2;
+  gscr.position.y = 0.027;
+  gm.add(gscr);
+  for (const sx of [-0.075, 0.075]) cyl(0.012, 0.012, 0.006, std({ color: sx < 0 ? 0x3a7bd5 : 0xe0533d }), sx, 0.025, 0, gm, 10);
+  gm.position.set(0.55, 0.385, 4.3);
+  gm.rotation.y = 0.35;
+  scene.add(gm);
+  R.dummy = gm;
 
   // ---- ソファ（奥の壁ぎわ） ----
   const sofa = new THREE.Group();
@@ -328,7 +340,8 @@ function buildLiving() {
   const cushion = new THREE.Group();
   const pillow = B(0.4, 0.36, 0.13, M.cushion, 0, -0.18, 0, cushion);
   pillow.rotation.set(-0.25, 0.3, 0.12);
-  cushion.position.set(-0.05, 0.7, 5.64);
+  cushion.position.set(2.08, 0.25, 5.62); // 部屋の奥（ソファの向こうの角）の床
+  pillow.rotation.set(-1.2, 0.5, 0.1);
   scene.add(cushion);
   R.cushion = cushion;
 
@@ -480,12 +493,13 @@ function buildLiving() {
     const m = new THREE.Mesh(shardGeos[i % shardGeos.length], M.shard);
     m.visible = false;
     // 窓からリビングの中ほどまで（危険エリア x>-0.75, 0.35<z<2.35）
-    const spread = Math.pow(Math.random(), 0.75);
-    m.userData.target = new THREE.Vector3(
-      2.3 - spread * 2.95,
-      0.004 + Math.random() * 0.004,
-      0.45 + Math.random() * 1.8,
-    );
+    let tx;
+    let tz;
+    do {
+      tx = 2.3 - Math.pow(Math.random(), 0.75) * 2.72;
+      tz = 0.45 + Math.random() * 1.8;
+    } while (tx < 0.2 && tz < 0.95); // 廊下入口わきの壁ぎわにはガラスを置かない
+    m.userData.target = new THREE.Vector3(tx, 0.004 + Math.random() * 0.004, tz);
     m.userData.start = new THREE.Vector3(2.38, 0.5 + Math.random() * 1.5, 0.7 + Math.random() * 1.6);
     scene.add(m);
     R.shards.push(m);
@@ -527,7 +541,7 @@ function buildLiving() {
     top.castShadow = true;
     slippers.add(top);
   }
-  slippers.position.set(1.85, 0, 3.3);
+  slippers.position.set(2.12, 0, 2.85); // 窓ぎわの奥
   slippers.rotation.y = 0.5;
   scene.add(slippers);
   R.slippers = slippers;
@@ -808,6 +822,45 @@ function buildGenkan() {
     leaf.add(link);
   }
   R.door = door;
+  // 非常口風の「EXIT／げんかん」サインと緑の目印（停電中も光る）
+  const sc2 = document.createElement("canvas");
+  sc2.width = 512;
+  sc2.height = 192;
+  const sx2 = sc2.getContext("2d");
+  sx2.fillStyle = "#11a84e";
+  sx2.fillRect(0, 0, 512, 192);
+  sx2.strokeStyle = "#fff";
+  sx2.lineWidth = 10;
+  sx2.strokeRect(8, 8, 496, 176);
+  sx2.fillStyle = "#fff";
+  sx2.textAlign = "center";
+  sx2.textBaseline = "middle";
+  sx2.font = "bold 92px sans-serif";
+  sx2.fillText("🏃 EXIT", 256, 78);
+  sx2.font = "bold 50px sans-serif";
+  sx2.fillText("げんかん", 256, 150);
+  const stx = new THREE.CanvasTexture(sc2);
+  stx.colorSpace = THREE.SRGBColorSpace;
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.25), new THREE.MeshBasicMaterial({ map: stx, fog: false }));
+  sign.position.set(0, 2.12, -6.595);
+  scene.add(sign);
+  R.exitSign = sign;
+  const glow = new THREE.MeshBasicMaterial({ color: 0x35e07a, fog: false });
+  for (const gx of [-0.53, 0.53]) BB(glow, gx - 0.012, gx + 0.012, Y + 0.05, 1.88, -6.6, -6.585, scene, { cast: false });
+  // 床の矢印（ドアへ）
+  const arrowC = document.createElement("canvas");
+  arrowC.width = arrowC.height = 128;
+  const ax = arrowC.getContext("2d");
+  ax.fillStyle = "rgba(53,224,122,0.9)";
+  ax.beginPath();
+  ax.moveTo(64, 8); ax.lineTo(116, 64); ax.lineTo(84, 64); ax.lineTo(84, 120); ax.lineTo(44, 120); ax.lineTo(44, 64); ax.lineTo(12, 64);
+  ax.closePath();
+  ax.fill();
+  const atx = new THREE.CanvasTexture(arrowC);
+  const arrow = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.35), new THREE.MeshBasicMaterial({ map: atx, transparent: true, depthWrite: false, fog: false }));
+  arrow.rotation.x = -Math.PI / 2;
+  arrow.position.set(0, Y + 0.006, -5.75);
+  scene.add(arrow);
 
   // 玄関の外（ドアが開くと見える）
   floorPlane(-2, 2, -10, -6.62, Y - 0.05, new THREE.MeshBasicMaterial({ color: 0xb8b0a5, fog: false }), 1);
@@ -1134,18 +1187,37 @@ const FURN = [
   [-2.17, -1.83, 0.28, 0.62], // 観葉植物
   [0.58, 0.95, -6.36, -5.08], // 靴箱
 ];
+/** 動かせる箱（廊下の荷物）の当たり判定：[x1, x2, z1, z2, 箱の番号] */
+function boxObstacles() {
+  if (!R.boxObst || R.boxesGone) return [];
+  return R.boxObst.map((b, i) => [...b, i]).filter((b) => !R.boxMoved[b[4]]);
+}
 function obstacles() {
   const list = FURN.slice();
-  if (R.boxObst && !R.boxesGone) list.push(...R.boxObst);
+  list.push(...boxObstacles());
   if (world.part === 2 && R.doorObst) list.push(...R.doorObst);
   return list;
 }
-function walkable(x, z) {
-  if (!AREAS.some(([x1, x2, z1, z2]) => x >= x1 && x <= x2 && z >= z1 && z <= z2)) return false;
-  for (const [x1, x2, z1, z2] of obstacles()) {
-    if (x > x1 - PR && x < x2 + PR && z > z1 - PR && z < z2 + PR) return false;
+/** その場所に立てない理由：null（立てる）| "area" | "furn" | "box" */
+function blockedBy(x, z) {
+  if (!AREAS.some(([x1, x2, z1, z2]) => x >= x1 && x <= x2 && z >= z1 && z <= z2)) return "area";
+  for (const o of obstacles()) {
+    const [x1, x2, z1, z2] = o;
+    if (x > x1 - PR && x < x2 + PR && z > z1 - PR && z < z2 + PR) return o.length > 4 ? "box" : "furn";
   }
-  return true;
+  return null;
+}
+const walkable = (x, z) => blockedBy(x, z) === null;
+/** 点から箱（の手前）までの距離 */
+function nearestBox(x, z) {
+  let best = null;
+  for (const b of boxObstacles()) {
+    const dx = Math.max(b[0] - x, 0, x - b[1]);
+    const dz = Math.max(b[2] - z, 0, z - b[3]);
+    const d = Math.hypot(dx, dz);
+    if (!best || d < best.d) best = { i: b[4], d };
+  }
+  return best;
 }
 
 /* ---------------------------------------------------------
@@ -1158,6 +1230,16 @@ let startTime = 0;
 let blackout = false;
 const eq = { slippers: false, flashlight: false, cushion: false };
 let run = { injuries: 0 }; // いま遊んでいるパートのケガ回数
+let attempt = { picks: 0, dummy: false }; // 1回の挑戦で拾った数・ダミーを拾ったか
+const held = []; // 持っているアイテム（古い順・最大2つ）
+const MAX_HOLD = 2;
+let elapsed = 0; // 避難開始からの経過（ゲーム内の秒）
+let timerOn = false;
+let aftershockDone = false;
+let heartAcc = 0;
+let headT = 0; // 落下物の予兆サイクル
+let hintsShown = false; // 初回の操作ヒント（ページを開いてから1回だけ）
+const remaining = () => Math.max(0, TIME_LIMIT - elapsed);
 const REC_KEY = "kiken3d-rpg-v1";
 function loadRec() {
   try {
@@ -1306,11 +1388,11 @@ const MEASURE_FX = {
 
 /* 第2部：対策ポイント */
 const MPOINT = {
-  shelf: { at: [-1.6, 2.6], r: 1.35, marker: [-1.95, 2.3, 2.6] },
-  window: { at: [1.8, 1.5], r: 1.4, marker: [2.1, 1.75, 1.5] },
-  hall: { at: [0, -2.4], r: 1.75, marker: [0, 1.05, -2.6] },
-  high: { at: [0, -5.35], r: 1.0, marker: [-0.3, 1.95, -5.4] },
-  door: { at: [0, -6.1], r: 0.75, marker: [-0.2, 1.15, -6.25] },
+  shelf: { at: [-1.6, 2.6], r: 1.35, marker: [-1.95, 2.3, 2.6], map: [-2.1, 2.6] },
+  window: { at: [1.8, 1.5], r: 1.4, marker: [2.1, 1.75, 1.5], map: [2.1, 1.5] },
+  hall: { at: [0, -2.4], r: 1.75, marker: [0, 1.05, -2.6], map: [0, -2.5] },
+  high: { at: [0, -5.35], r: 1.0, marker: [-0.3, 1.95, -5.4], map: [0.55, -5.5] },
+  door: { at: [0, -6.1], r: 0.75, marker: [-0.2, 1.15, -6.25], map: [-0.55, -6.25] },
 };
 
 /* ---------------------------------------------------------
@@ -1338,7 +1420,7 @@ function updateMarkers(t) {
       const p = m.follow.getWorldPosition(new THREE.Vector3());
       m.sprite.position.set(p.x, p.y + m.dy + Math.sin(t * 3) * 0.03, p.z);
     }
-    if (m.kind === "item") m.sprite.visible = m.follow.visible && !eq[m.id] && (state === "play" || state === "action");
+    if (m.kind === "item") m.sprite.visible = m.follow.visible && (m.id === "dummy" ? !attempt.dummy : !eq[m.id]) && (state === "play" || state === "action");
     if (m.kind === "measure") {
       const done = has(m.id);
       m.sprite.material.map = done ? getTex("ok", TX.okMarkerTexture) : getTex("wrench", () => TX.iconMarkerTexture("🔧"));
@@ -1396,15 +1478,45 @@ function resetWorld() {
   R.doorObst = [[-0.86, -0.5, -6.06, -5.64], [-0.87, -0.63, -6.5, -6.26]]; // 第2部の収納ケース・傘立て
   R.doorCleared = false;
   R.headFell = false;
+  R.boxMoved = [false, false, false, false];
+  elapsed = 0;
+  timerOn = false;
+  aftershockDone = false;
+  heartAcc = 0;
+  headT = 0;
+  attempt = { picks: 0, dummy: false };
+  held.length = 0;
+  scene.fog.near = 4.5;
+  scene.fog.far = 15;
+  $("smoke").style.opacity = 0;
+  $("pulse").classList.remove("is-on");
+  $("hud-timer").classList.remove("is-danger", "is-warn");
+  $("telop").hidden = true;
+  hideHints();
+  // 落下物の予兆（パラパラ落ちるほこり）
+  if (isQuake() && !has("high")) {
+    const n = 60;
+    const pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      pos[i * 3] = -0.9 + Math.random() * 1.8;
+      pos[i * 3 + 1] = Math.random() * 1.8;
+      pos[i * 3 + 2] = -5.6 + Math.random() * 1.0;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    R.dust = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xd8cbb4, size: 0.035, transparent: true, opacity: 0, depthWrite: false }));
+    scene.add(R.dust);
+  }
 
   // 第3部：おとな編の対策を最初から反映
   if (world.part === 3) for (const m of MEASURES) if (has(m.id)) MEASURE_FX[m.id](false);
 
   Object.assign(eq, { slippers: false, flashlight: false, cushion: false });
   if (isQuake()) {
-    for (const id of Object.keys(ITEMS)) {
-      addMarker(getTex("item-" + id, () => TX.iconMarkerTexture(ITEMS[id].icon, "rgba(111, 174, 159, 0.95)")), null, {
-        follow: R[id], kind: "item", id, dy: id === "cushion" ? 0.3 : 0.42, size: 0.24,
+    for (const id of [...Object.keys(ITEMS), "dummy"]) {
+      const icon = id === "dummy" ? DUMMY.icon : ITEMS[id].icon;
+      addMarker(getTex("item-" + id, () => TX.iconMarkerTexture(icon, "rgba(111, 174, 159, 0.95)")), null, {
+        follow: R[id], kind: "item", id, dy: id === "cushion" ? 0.32 : id === "dummy" ? 0.3 : 0.42, size: 0.24,
       });
     }
   } else {
@@ -1452,8 +1564,165 @@ function layoutVars() {
   const hud = $("hud");
   const hb = hud.hidden ? 0 : hud.getBoundingClientRect().bottom;
   root.setProperty("--hud-b", `${Math.round(hb || 56)}px`);
-  const gb = ui.guide.hidden ? hb + 4 : ui.guide.getBoundingClientRect().bottom;
-  root.setProperty("--guide-b", `${Math.round(Math.max(gb, hb))}px`);
+  const dir = $("exit-dir");
+  const db = dir.hidden ? hb : dir.getBoundingClientRect().bottom;
+  root.setProperty("--dir-b", `${Math.round(Math.max(db, hb))}px`);
+  const gb = ui.guide.hidden ? db + 4 : ui.guide.getBoundingClientRect().bottom;
+  root.setProperty("--guide-b", `${Math.round(Math.max(gb, db, hb))}px`);
+}
+
+/* ---------------------------------------------------------
+ * ミニマップ（右上の簡易間取り図）
+ * --------------------------------------------------------- */
+const mapCv = $("minimap");
+const mapCtx = mapCv.getContext("2d");
+const MAP = { s: 14, w: 80, h: 200, pad: 6, top: 16 };
+function sizeMinimap() {
+  const vh = window.innerHeight;
+  const vw = window.innerWidth;
+  const sc = Math.max(7, Math.min(vw < 560 ? 10 : 15, (vh * 0.3) / 13, (vw * 0.17) / 4.8));
+  MAP.s = sc;
+  MAP.w = Math.round(4.8 * sc + MAP.pad * 2);
+  MAP.h = Math.round(12.6 * sc + MAP.top + MAP.pad);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  mapCv.width = MAP.w * dpr;
+  mapCv.height = MAP.h * dpr;
+  mapCv.style.width = `${MAP.w}px`;
+  mapCv.style.height = `${MAP.h}px`;
+  mapCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  document.documentElement.style.setProperty("--map-w", `${MAP.w}px`);
+  document.documentElement.style.setProperty("--map-h", `${MAP.h}px`);
+  document.body.classList.toggle("is-narrow", vw < 760);
+}
+const mx = (x) => MAP.pad + (x + 2.4) * MAP.s;
+const mz = (z) => MAP.top + (z + 6.6) * MAP.s;
+function rectM(x1, x2, z1, z2) {
+  mapCtx.fillRect(mx(x1), mz(z1), (x2 - x1) * MAP.s, (z2 - z1) * MAP.s);
+  mapCtx.strokeRect(mx(x1), mz(z1), (x2 - x1) * MAP.s, (z2 - z1) * MAP.s);
+}
+function drawMinimap() {
+  if (mapCv.hidden) return;
+  const c = mapCtx;
+  const S = MAP.s;
+  c.clearRect(0, 0, MAP.w, MAP.h);
+  c.fillStyle = "rgba(36, 28, 22, 0.72)";
+  c.beginPath();
+  c.roundRect(0, 0, MAP.w, MAP.h, 10);
+  c.fill();
+  // 部屋
+  c.lineWidth = 1.5;
+  c.strokeStyle = "rgba(255,255,255,0.7)";
+  c.fillStyle = "rgba(246, 233, 216, 0.22)";
+  rectM(-2.4, 2.4, 0, 6);
+  rectM(-0.65, 0.65, -5, 0);
+  rectM(-0.95, 0.95, -6.6, -5);
+  // 出入口（つながりを強調）
+  c.fillStyle = "rgba(246, 233, 216, 0.22)";
+  c.fillRect(mx(-0.62), mz(-0.1), 1.24 * S, 0.2 * S);
+  // 玄関ドア（EXIT）
+  c.fillStyle = "#35e07a";
+  c.fillRect(mx(-0.45), mz(-6.6) - 3, 0.9 * S, 5);
+  c.font = `bold ${Math.max(9, Math.round(S * 0.72))}px sans-serif`;
+  c.textAlign = "center";
+  c.textBaseline = "alphabetic";
+  c.fillText("EXIT", mx(0), mz(-6.6) - 5);
+  // 部屋の名前
+  if (S >= 9) {
+    c.fillStyle = "rgba(255,255,255,0.75)";
+    c.font = `bold ${Math.max(8, Math.round(S * 0.55))}px sans-serif`;
+    c.fillText("リビング", mx(0), mz(3.2));
+    c.fillText("げんかん", mx(0), mz(-5.7));
+    c.save();
+    c.translate(mx(0), mz(-2.5));
+    c.rotate(-Math.PI / 2);
+    c.fillText("ろうか", 0, 4);
+    c.restore();
+  }
+  // 第2部：対策ポイント
+  if (world.part === 2) {
+    for (const m of MEASURES) {
+      const [px, pz] = MPOINT[m.id].map;
+      const done = has(m.id);
+      c.beginPath();
+      c.arc(mx(px), mz(pz), Math.max(4, S * 0.32), 0, Math.PI * 2);
+      c.fillStyle = done ? "#5fb18c" : "#f2a03d";
+      c.fill();
+      c.strokeStyle = "#fff";
+      c.lineWidth = 1.5;
+      c.stroke();
+      c.fillStyle = "#fff";
+      c.font = `bold ${Math.max(8, Math.round(S * 0.5))}px sans-serif`;
+      c.textBaseline = "middle";
+      c.fillText(done ? "✓" : "!", mx(px), mz(pz) + 0.5);
+      c.textBaseline = "alphabetic";
+    }
+  }
+  // プレイヤー（向きつき矢印）
+  const px = mx(player.x);
+  const pz = mz(player.z);
+  c.save();
+  c.translate(px, pz);
+  c.rotate(-player.yaw);
+  const r = Math.max(5, S * 0.45);
+  c.beginPath();
+  c.moveTo(0, -r * 1.3);
+  c.lineTo(r * 0.85, r * 0.8);
+  c.lineTo(0, r * 0.35);
+  c.lineTo(-r * 0.85, r * 0.8);
+  c.closePath();
+  c.fillStyle = "#ffd36e";
+  c.fill();
+  c.strokeStyle = "#5a3200";
+  c.lineWidth = 1.5;
+  c.stroke();
+  c.restore();
+}
+
+/* 玄関（EXIT）の方向ガイド */
+let lastDir = "";
+function updateExitDir() {
+  const el = $("exit-dir");
+  const show = isQuake() && (state === "play" || state === "action");
+  if (!show) {
+    if (!el.hidden) { el.hidden = true; lastDir = ""; layoutVars(); }
+    return;
+  }
+  const inLiving = player.z > 0.25;
+  const tx = 0;
+  const tz = inLiving ? -0.2 : -6.45;
+  const dx = tx - player.x;
+  const dz = tz - player.z;
+  let dist = Math.hypot(dx, dz) + (inLiving ? 6.3 : 0);
+  const d = angleDelta(player.yaw, Math.atan2(-dx, -dz));
+  let arrow;
+  if (Math.abs(d) < 0.45) arrow = "▲";
+  else if (Math.abs(d) > 2.5) arrow = "▼";
+  else arrow = d > 0 ? "◀" : "▶";
+  dist = Math.max(0, Math.round(dist));
+  const key = `${arrow}${dist}`;
+  if (key === lastDir) return;
+  lastDir = key;
+  const label = `<span class="ed-arrow">${arrow}</span> げんかん <b>EXIT</b> <small>あと${dist}m</small>${arrow === "▼" ? "<small>（うしろ）</small>" : ""}`;
+  el.innerHTML = arrow === "▶" ? `げんかん <b>EXIT</b> <small>あと${dist}m</small> <span class="ed-arrow">▶</span>` : label;
+  el.dataset.dir = arrow;
+  if (el.hidden) { el.hidden = false; layoutVars(); }
+}
+
+/* 初回だけの操作ヒント */
+function showHints() {
+  $("hint-move").hidden = false;
+  $("hint-look").hidden = false;
+  $("hint-move").classList.remove("is-out");
+  $("hint-look").classList.remove("is-out");
+}
+function hideHints(which) {
+  for (const id of which ? [which] : ["hint-move", "hint-look"]) {
+    const el = $(id);
+    if (el.hidden) continue;
+    if (!which) { el.hidden = true; continue; }
+    el.classList.add("is-out");
+    setTimeout(() => { el.hidden = true; }, 500);
+  }
 }
 function guide(msg, warn = false) {
   const key = (msg || "") + warn;
@@ -1490,18 +1759,33 @@ function renderHUD() {
   $("hud-part").dataset.part = world.part;
   $("hud-equip").hidden = p2;
   $("hud-stat").hidden = p2;
+  $("hud-timer").hidden = p2;
   $("hud-prep").hidden = !p2;
   $("btn-test").hidden = !p2;
   document.body.classList.toggle("is-part2", p2);
   requestAnimationFrame(layoutVars);
   const ul = $("equip-list");
   ul.innerHTML = "";
-  for (const [id, it] of Object.entries(ITEMS)) {
+  for (let i = 0; i < MAX_HOLD; i++) {
+    const id = held[i];
     const li = document.createElement("li");
-    li.className = eq[id] ? "is-on" : "";
-    li.dataset.item = id;
-    li.title = plain(it.name);
-    li.innerHTML = `<span class="eq-icon">${it.icon}</span><span class="eq-name">${furi(it.name)}</span>`;
+    if (id) {
+      const it = ITEMS[id];
+      li.className = "is-on";
+      li.dataset.item = id;
+      li.title = plain(it.name);
+      li.innerHTML = `<span class="eq-icon">${it.icon}</span><span class="eq-name">${furi(it.name)}</span>`;
+    } else {
+      li.className = "is-empty";
+      li.innerHTML = `<span class="eq-icon">＋</span><span class="eq-name">あき</span>`;
+    }
+    ul.appendChild(li);
+  }
+  if (attempt.dummy) {
+    const li = document.createElement("li");
+    li.className = "is-dummy";
+    li.title = "ゲーム機（役に立たない）";
+    li.innerHTML = `<span class="eq-icon">${DUMMY.icon}</span><span class="eq-name">${furi("{役|やく}に{立|た}たない")}</span>`;
     ul.appendChild(li);
   }
   $("hud-hurt").textContent = run.injuries;
@@ -1515,6 +1799,12 @@ function showPlayUI(on) {
   $("hud").hidden = !on;
   $("pad").hidden = !on;
   $("look-hint").hidden = !on;
+  $("minimap").hidden = !on;
+  if (!on) {
+    $("exit-dir").hidden = true;
+    lastDir = "";
+    hideHints();
+  }
   if (!on) {
     ui.act.hidden = true;
     guide(null);
@@ -1683,16 +1973,10 @@ async function quakeIntro({ quick = false } = {}) {
   R.clock.rotation.z = 0.25;
   $("quake-msg").hidden = true;
   await wait(0.3);
+  if (g !== gen) return;
   timeScale = 1;
-  startTime = performance.now();
-  state = "play";
-  renderHUD();
-  if (world.part === 1) {
-    toast("{停電|ていでん}で{家|いえ}の{中|なか}がうす{暗|ぐら}い…。アイテムを{探|さが}して{玄関|げんかん}へにげよう！", false, 3600);
-  } else {
-    const n = world.measures.size;
-    toast(n ? `{対策|たいさく}した${n}か{所|しょ}は{安全|あんぜん}になったかな？ {玄関|げんかん}へにげよう！` : "{対策|たいさく}なしの{部屋|へや}…{第1部|だいいちぶ}と{同|おな}じ{危険|きけん}が{残|のこ}っているよ！", false, 3600);
-  }
+  if (quick) startPlay();
+  else showStory(world.part); // 揺れがおさまった → ストーリー＆ゴール案内 → スタートで45秒開始
   // 停電後もときどき廊下の照明がチカチカ
   (async () => {
     while (g === gen) {
@@ -1712,11 +1996,14 @@ async function quakeIntro({ quick = false } = {}) {
  * --------------------------------------------------------- */
 function inZone(id, x, z) {
   switch (id) {
-    case "shelf": return x < -0.75 && z > 1.75 && z < 3.45;
-    case "glass": return x > -0.75 && z > 0.35 && z < 2.35;
-    case "hall": return z < -1.2 && z > -4.1;
-    case "high": return z < -4.2 && z > -5.5;
-    case "door": return z < -5.95;
+    case "shelf": return x < -1.0 && z > 1.75 && z < 3.45;
+    // ガラス片：窓からリビング中ほどまで（廊下入口の左わき＝壁ぎわは安全）
+    case "glass": return x > -0.5 && z > 0.35 && z < 2.35 && !(x < 0.15 && z < 0.85);
+    // ガラスと本棚のあいだのせまいすきま〜廊下入口わきの壁ぎわ（ゆっくりなら安全）
+    case "lane": return (x >= -1.0 && x <= -0.5 && z > 0.35 && z < 2.35) || (x > -0.5 && x < 0.15 && z > 0.35 && z < 0.85);
+    case "hall": return z < -1.1 && z > -4.3;
+    case "high": return z < -4.6 && z > -5.6;
+    case "door": return z < -6.05;
     default: return false;
   }
 }
@@ -1730,13 +2017,17 @@ function hazardActive(id) {
     default: return false;
   }
 }
+/** 落下物の予兆サイクル：パラパラ（危険）1.4秒 → しずか（すきま）2.2秒 */
+const HEAD_CYCLE = 3.6;
+const HEAD_DANGER = 1.4;
+const headDanger = () => headT % HEAD_CYCLE < HEAD_DANGER;
 function checkHazards() {
   const { x, z } = player;
-  for (const id of ["shelf", "glass", "hall", "high", "door"]) {
-    if (hazardActive(id) && inZone(id, x, z)) {
-      die(id);
-      return;
-    }
+  for (const id of ["shelf", "glass", "high", "door"]) {
+    if (!hazardActive(id) || !inZone(id, x, z)) continue;
+    if (id === "high" && !headDanger()) continue; // パラパラが止んだすきなら通れる
+    die(id);
+    return;
   }
   // クッションで頭を守って通る（余震で物が落ちてくる）
   if (!has("high") && eq.cushion && inZone("high", x, z) && !R.headFell) {
@@ -1745,14 +2036,27 @@ function checkHazards() {
   }
   $("head-guard").hidden = !(eq.cushion && !has("high") && z < -3.9 && z > -5.8);
 }
+/** 警告メッセージ：[文言, 注意色か] */
 function warnings() {
   const { x, z } = player;
-  if (hazardActive("shelf") && x < -0.3 && z > 1.4 && z < 3.8) return HAZARDS.shelf.warn;
-  if (hazardActive("glass") && x > -1.2 && z > 0.0 && z < 2.8) return HAZARDS.glass.warn;
-  if (hazardActive("hall") && z < -0.1 && z > -1.3) return HAZARDS.hall.warn;
-  if (hazardActive("high") && z < -3.5 && z > -4.4) return HAZARDS.high.warn;
-  if (hazardActive("door") && z < -5.3) return HAZARDS.door.warn;
+  if (hazardActive("glass") && inZone("lane", x, z)) return [HAZARDS.glass.lane, false];
+  if (hazardActive("shelf") && x < -0.6 && z > 1.4 && z < 3.8) return [HAZARDS.shelf.warn, true];
+  if (hazardActive("glass") && x > -1.3 && z > 0.0 && z < 2.8) return [HAZARDS.glass.warn, true];
+  if (hazardActive("hall") && z < 0.1 && z > -4.4) {
+    const nb = nearestBox(x, z);
+    if (nb && nb.d < 0.75) return [HAZARDS.hall.near, true];
+    return [HAZARDS.hall.warn, true];
+  }
+  if (hazardActive("high") && z < -3.6 && z > -5.6) return headDanger() ? [HAZARDS.high.warn, true] : [HAZARDS.high.go, false];
+  if (hazardActive("door") && z < -5.4) return [HAZARDS.door.warn, true];
   return null;
+}
+/** 歩く速さの倍率（自力回避ルートはゆっくり） */
+function speedFactor() {
+  if (!isQuake()) return 1;
+  if (hazardActive("glass") && inZone("lane", player.x, player.z)) return 0.5;
+  if (hazardActive("hall") && inZone("hall", player.x, player.z)) return 0.5;
+  return 1;
 }
 
 async function cushionGuard() {
@@ -1781,6 +2085,16 @@ async function cushionGuard() {
 
 /* ケガ（ゲームオーバー）の演出 */
 const DEATH = {
+  // 時間切れ：大きな余震とけむり
+  async timeout() {
+    SND.startRumble();
+    SND.setRumble(1);
+    shake = 1.1;
+    $("smoke").style.opacity = 0.95;
+    turnTo([player.x, 1.6, player.z - 1], 0.5);
+    await tween(1.0, (k) => { player.crouch = 0.4 * k; scene.fog.far = 3 - 1.5 * k; scene.fog.near = 0.3; });
+    SND.stopRumble();
+  },
   async shelf() {
     const p = R.shelfPivot;
     wobblers.forEach((w) => { if (w.obj === p) w.disabled = true; });
@@ -1822,11 +2136,13 @@ const DEATH = {
 };
 
 async function die(id) {
-  if (state !== "play") return;
+  if (state !== "play" && state !== "action") return;
   const g = gen;
   state = "dead";
+  timerOn = false;
   stopInput();
   ui.act.hidden = true;
+  $("gauge").hidden = true;
   guide(null);
   $("head-guard").hidden = true;
   run.injuries++;
@@ -1842,11 +2158,16 @@ async function die(id) {
 }
 
 function showGameOver(id) {
-  const h = HAZARDS[id];
-  $("go-icon").textContent = h.icon;
+  const h = id === "timeout" ? TIMEOUT : HAZARDS[id];
+  const mono = id === "timeout" && attempt.dummy; // ダミーを拾って時間切れ →「モノより いのち！」
+  $("go-icon").textContent = mono ? DUMMY.icon : h.icon;
   $("go-name").innerHTML = furi(h.name);
   $("go-why").innerHTML = furi(h.why);
   $("go-hint").innerHTML = furi(h.hint);
+  const mb = $("go-mono");
+  mb.hidden = !mono;
+  if (mono) mb.innerHTML = `<b>${furi(TIMEOUT.dummyTitle)}</b>${furi(TIMEOUT.dummyWhy)}`;
+  $("gameover").dataset.mono = mono ? "1" : "";
   $("gameover").hidden = false;
   $("gameover").dataset.hazard = id;
   showPlayUI(false);
@@ -1865,15 +2186,20 @@ function findAction() {
   const { x, z } = player;
   if (isQuake()) {
     let best = null;
-    for (const id of Object.keys(ITEMS)) {
+    for (const id of [...Object.keys(ITEMS), "dummy"]) {
       const o = R[id];
-      if (eq[id] || !o || !o.visible) continue;
+      if (!o || !o.visible || (id === "dummy" ? attempt.dummy : eq[id])) continue;
       const d = dist2(x, z, o.position.x, o.position.z);
-      if (d < 1.05 && (!best || d < best.d)) best = { type: "item", id, d };
+      if (d < 1.05 && (!best || d < best.d)) best = { type: id === "dummy" ? "dummy" : "item", id, d };
     }
     if (best) return best;
-    if (!has("door") && !R.doorCleared && z < -5.2) return { type: "clear" };
-    if ((has("door") || R.doorCleared) && z < -5.2) return { type: "door" };
+    // まっくらな廊下：荷物の手前で「どかす」
+    if (hazardActive("hall") && z < -0.8 && z > -4.4) {
+      const nb = nearestBox(x, z);
+      if (nb && nb.d < 0.7) return { type: "box", id: nb.i };
+    }
+    if (!has("door") && !R.doorCleared && z < -5.62) return { type: "clear" };
+    if ((has("door") || R.doorCleared) && z < -5.62) return { type: "door" };
     return null;
   }
   let best = null;
@@ -1885,6 +2211,33 @@ function findAction() {
   return best;
 }
 
+/** 動作ゲージ（この間も のこり時間は へっていく）。とちゅうでケガ・時間切れなら false */
+async function runGauge(sec, label) {
+  const g = gen;
+  ui.act.hidden = false;
+  $("act-info").hidden = true;
+  ui.actBtn.hidden = true;
+  $("gauge").hidden = false;
+  $("gauge-label").innerHTML = furi(label);
+  const fill = $("gauge-fill");
+  fill.style.width = "0%";
+  await tween(sec, (k) => { fill.style.width = `${(k * 100).toFixed(1)}%`; }, ease.linear);
+  if (g !== gen) return false;
+  $("gauge").hidden = true;
+  ui.actBtn.hidden = false;
+  return state === "action";
+}
+
+const ITEM_FLOOR_Y = { slippers: 0, flashlight: 0.04, cushion: 0.25 };
+/** アイテムを床に置く（持ちかえのとき） */
+function putDown(id, x, z) {
+  const o = R[id];
+  o.visible = true;
+  o.scale.setScalar(o.userData.baseScale || 1);
+  o.position.set(x, floorAt(z) + ITEM_FLOOR_Y[id], z);
+  eq[id] = false;
+  if (id === "flashlight") L.flash.intensity = 0;
+}
 /* ボタン内のふりがな（ruby）が flex の gap で離れないよう、ラベルを1つの span にまとめる */
 function wrapLabel(el) {
   if (el.children.length === 1 && el.firstElementChild.classList.contains("btn-label") && el.childNodes.length === 1) return;
@@ -1918,6 +2271,12 @@ function updateAction() {
     const it = ITEMS[a.id];
     setBtn(btn, `${it.icon} ${it.verb}<small>（${furi(it.name)}）</small>`);
     btn.classList.add("is-item");
+  } else if (a.type === "dummy") {
+    setBtn(btn, `${DUMMY.icon} ${DUMMY.verb}<small>（${furi(DUMMY.name)}）</small>`);
+    btn.classList.add("is-item");
+  } else if (a.type === "box") {
+    setBtn(btn, furi("📦 どかす<small>（{荷物|にもつ}）</small>"));
+    btn.classList.add("is-clear");
   } else if (a.type === "clear") {
     setBtn(btn, furi("☂️ どかす<small>（{傘立|かさた}て・{荷物|にもつ}）</small>"));
     btn.classList.add("is-clear");
@@ -1951,51 +2310,92 @@ async function doAction() {
   const g = gen;
   if (a.type === "item") {
     state = "action";
+    const it = ITEMS[a.id];
+    if (!(await runGauge(1.6, `${it.icon} ${it.name}を {手|て}に とっている…`))) return;
     ui.act.hidden = true;
     const o = R[a.id];
+    if (o.userData.baseScale == null) o.userData.baseScale = o.scale.x;
     const p0 = o.getWorldPosition(new THREE.Vector3());
     scene.attach(o);
     const s0 = o.scale.x;
-    await tween(0.45, (k) => {
-      const tx = player.x;
-      const tz = player.z;
+    await tween(0.4, (k) => {
       const ty = floorAt(player.z) + player.eye - 0.3;
-      o.position.set(p0.x + (tx - p0.x) * k, p0.y + (ty - p0.y) * k + Math.sin(k * Math.PI) * 0.25, p0.z + (tz - p0.z) * k);
+      o.position.set(p0.x + (player.x - p0.x) * k, p0.y + (ty - p0.y) * k + Math.sin(k * Math.PI) * 0.25, p0.z + (player.z - p0.z) * k);
       o.scale.setScalar(s0 * (1 - k * 0.85));
     });
-    if (g !== gen) return;
+    if (g !== gen || state !== "action") return;
     o.visible = false;
+    // もてるのは2つまで：いちばん古い物を床に置いて持ちかえ
+    let dropped = null;
+    if (held.length >= MAX_HOLD) {
+      dropped = held.shift();
+      putDown(dropped, player.x, player.z);
+    }
+    held.push(a.id);
     eq[a.id] = true;
+    attempt.picks++;
     if (a.id === "flashlight") {
       SND.playClick();
       tween(0.3, (k) => { L.flash.intensity = 16 * k; }, ease.out);
     }
     SND.playPickup();
-    toast(ITEMS[a.id].got, true, 3000);
+    if (dropped) {
+      toast(`🎒 もてるのは2つまで！ ${ITEMS[dropped].icon}${ITEMS[dropped].name}を {置|お}いて、${it.icon}${it.name}に もちかえた`, false, 3400);
+    } else {
+      toast(it.got, true, 3000);
+    }
     renderHUD();
     const li = document.querySelector(`#equip-list li[data-item="${a.id}"]`);
     if (li) li.classList.add("is-new");
     state = "play";
     lastAction = "";
+  } else if (a.type === "dummy") {
+    // 誘惑ダミー：時間だけ大きく消費（もちもの枠は使わない）
+    state = "action";
+    if (!(await runGauge(3.0, `${DUMMY.icon} ${DUMMY.name}を ひろっている…`))) return;
+    ui.act.hidden = true;
+    R.dummy.visible = false;
+    attempt.dummy = true;
+    SND.playWarn();
+    toast(DUMMY.got, false, 3800);
+    renderHUD();
+    state = "play";
+    lastAction = "";
+  } else if (a.type === "box") {
+    state = "action";
+    if (!(await runGauge(1.5, "📦 {荷物|にもつ}を どかしている…"))) return;
+    ui.act.hidden = true;
+    const i = a.id;
+    R.boxMoved[i] = true;
+    const o = R.boxes[i];
+    const p0 = o.position.clone();
+    SND.playTap(0.3);
+    await tween(0.35, (k) => {
+      o.position.set(p0.x + ((p0.x < 0 ? -0.62 : 0.62) - p0.x) * k, p0.y, p0.z);
+      o.scale.setScalar(Math.max(0.001, 1 - k * 0.9));
+    });
+    o.visible = false;
+    if (g !== gen) return;
+    toast("{荷物|にもつ}を どかした！ ゆっくり {進|すす}もう", true, 2000);
+    state = "play";
+    lastAction = "";
   } else if (a.type === "clear") {
     state = "action";
+    if (!(await runGauge(1.5, "☂️ {傘立|かさた}てと {荷物|にもつ}を どかしている…"))) return;
     ui.act.hidden = true;
     const us = R.umbrella;
     const sc = R.storage;
     const u0 = us.position.clone();
     const ur = us.rotation.clone();
-    await tween(0.7, (k) => {
-      us.position.set(u0.x + (0.79 - u0.x) * k, GENKAN_Y + Math.sin(k * Math.PI) * 0.15, u0.z + (-6.48 - u0.z) * k);
-      us.rotation.set(ur.x * (1 - k), ur.y * (1 - k), ur.z * (1 - k));
-    });
-    SND.playTap(0.3);
     const s0 = sc.position.clone();
     const sr = sc.rotation.clone();
-    await tween(0.6, (k) => {
+    await tween(0.5, (k) => {
+      us.position.set(u0.x + (0.79 - u0.x) * k, GENKAN_Y + Math.sin(k * Math.PI) * 0.15, u0.z + (-6.48 - u0.z) * k);
+      us.rotation.set(ur.x * (1 - k), ur.y * (1 - k), ur.z * (1 - k));
       sc.position.set(s0.x + (-0.72 - s0.x) * k, GENKAN_Y, s0.z + (-5.6 - s0.z) * k);
       sc.rotation.set(0, sr.y + (Math.PI / 2 - sr.y) * k, 0);
     });
-    if (g !== gen) return;
+    if (g !== gen || state !== "action") return;
     SND.playTap(0.3);
     R.doorCleared = true;
     SND.playChime();
@@ -2026,6 +2426,7 @@ async function doAction() {
 async function exitHouse() {
   const g = gen;
   state = "exit";
+  timerOn = false; // ドアを開けた時点でゴール
   ui.act.hidden = true;
   guide("{外|そと}へ{避難|ひなん}しよう！");
   stopInput();
@@ -2060,15 +2461,22 @@ function showClear() {
   state = "clear";
   SND.playFanfare();
   showPlayUI(false);
-  const sec = (performance.now() - startTime) / 1000;
+  const sec = elapsed;
+  const r = { time: sec, left: remaining(), injuries: run.injuries, picks: attempt.picks, dummy: attempt.dummy, at: Date.now() };
+  const ko = furi("{個|こ}");
   if (world.part === 1) {
-    saveRec({ p1: { time: sec, injuries: run.injuries, at: Date.now() } });
+    saveRec({ p1: r });
     $("c1-time").innerHTML = fmtSec(sec);
+    $("c1-left").innerHTML = fmtSec(r.left);
     $("c1-hurt").innerHTML = `${run.injuries}<small>${furi("{回|かい}")}</small>`;
+    $("c1-items").innerHTML = `${r.picks}<small>${ko}</small>`;
+    const dn = $("c1-dummy");
+    dn.hidden = !r.dummy;
+    if (r.dummy) dn.innerHTML = furi("🎮 ゲーム{機|き}を ひろって {時間|じかん}ロス（つぎは <b>モノより いのち</b> で にげよう！）");
     $("clear1").hidden = false;
     $("clear1").scrollTop = 0;
   } else {
-    const rec = saveRec({ p3: { time: sec, injuries: run.injuries, measures: [...world.measures], at: Date.now() } });
+    const rec = saveRec({ p3: { ...r, measures: [...world.measures] } });
     showResult(rec);
   }
 }
@@ -2081,6 +2489,12 @@ function showResult(rec) {
   $("ba-t3").innerHTML = fmtSec(p3.time);
   $("ba-h1").innerHTML = p1 ? `${p1.injuries}<small>${kai}</small>` : "<span class=\"na\">きろくなし</span>";
   $("ba-h3").innerHTML = `${p3.injuries}<small>${kai}</small>`;
+  const ko = furi("{個|こ}");
+  const na = "<span class=\"na\">きろくなし</span>";
+  $("ba-l1").innerHTML = p1 && p1.left != null ? fmtSec(p1.left) : na;
+  $("ba-l3").innerHTML = fmtSec(p3.left ?? 0);
+  $("ba-i1").innerHTML = p1 && p1.picks != null ? `${p1.picks}<small>${ko}</small>${p1.dummy ? "<small class=\"ba-dummy\">＋🎮</small>" : ""}` : na;
+  $("ba-i3").innerHTML = `${p3.picks ?? 0}<small>${ko}</small>${p3.dummy ? "<small class=\"ba-dummy\">＋🎮</small>" : ""}`;
   const msgs = [];
   if (p1) {
     const dt = p1.time - p3.time;
@@ -2090,6 +2504,9 @@ function showResult(rec) {
     const dh = p1.injuries - p3.injuries;
     if (dh > 0) msgs.push(`🩹 ケガが <b>${dh}{回|かい}</b> へった！`);
     else if (p3.injuries === 0) msgs.push("🩹 ケガは0{回|かい}！");
+    if (p1.picks != null) {
+      msgs.push(`<br>🎒 {対策|たいさく}なし：<b>${p1.picks}{個|こ}</b> さがして${p1.left < 10 ? "ギリギリ" : "{脱出|だっしゅつ}"} → {対策|たいさく}あり：<b>${p3.picks ?? 0}{個|こ}</b>${(p3.picks ?? 0) === 0 ? "で {即|そく}{脱出|だっしゅつ}！" : ""}`);
+    }
   } else {
     msgs.push("{第1部|だいいちぶ}を{遊|あそ}ぶと「{対策|たいさく}まえ」と{比|くら}べられるよ");
   }
@@ -2123,42 +2540,16 @@ function showResult(rec) {
 /* ---------------------------------------------------------
  * パートの開始
  * --------------------------------------------------------- */
-const PART_INTRO = {
-  1: {
-    badge: "第1部",
-    title: "{子|こ}ども{編|へん}（にげる）",
-    eye: "👧 カメラの{高|たか}さ 100cm（{子|こ}どもの{目線|めせん}）",
-    list: [
-      "{地震|じしん}のすぐあと。{停電|ていでん}した{部屋|へや}から{玄関|げんかん}をめざそう",
-      "🩴スリッパ・🔦{懐中電灯|かいちゅうでんとう}・🛡️クッション を{拾|ひろ}うと、{危険|きけん}を{安全|あんぜん}に{通|とお}れるよ",
-      "{対策|たいさく}なしで{危険|きけん}につっこむとケガ（ゲームオーバー）。1タップですぐやり{直|なお}せる",
-    ],
-  },
-  2: {
-    badge: "第2部",
-    title: "おとな{編|へん}（{地震|じしん}の{前|まえ}に{対策|たいさく}する）",
-    eye: "🧑 カメラの{高|たか}さ 170cm（おとなの{目線|めせん}）／{時間|じかん}{制限|せいげん}なし",
-    list: [
-      "{地震|じしん}が{起|お}きる{前|まえ}の、{明|あか}るいふだんの{部屋|へや}です",
-      "🔧マークに{近|ちか}づくと、{対策|たいさく}の{内容|ないよう}と{費用|ひよう}の{目安|めやす}が{出|で}るよ",
-      "{好|す}きなときに「じゅんび{完了|かんりょう}！」で{地震|じしん}テストへ（{全部|ぜんぶ}やらなくてもOK）",
-    ],
-  },
-  3: {
-    badge: "第3部",
-    title: "{検証|けんしょう}ラン（{対策|たいさく}の{成果|せいか}をたしかめる）",
-    eye: "👧 カメラの{高|たか}さ 100cm（{子|こ}どもの{目線|めせん}）",
-    list: [
-      "おとな{編|へん}で{対策|たいさく}した{部屋|へや}で、{同|おな}じ{地震|じしん}が{起|お}きます",
-      "{対策|たいさく}した{場所|ばしょ}は{安全|あんぜん}に。{対策|たいさく}し{忘|わす}れた{場所|ばしょ}は、{危険|きけん}がそのまま{残|のこ}っているよ",
-    ],
-  },
-};
-
 function hideOverlays() {
   for (const id of ["intro", "partintro", "gameover", "confirm", "clear1", "result", "eew", "quake-msg"]) $(id).hidden = true;
 }
 
+/**
+ * パートの開始
+ *  第1部・第3部：地震の演出 → ストーリー＆ゴール案内カード →「わかった！スタート」で45秒カウントダウン
+ *  第2部：ストーリー＆ゴール案内カード → スタート（時間制限なし）
+ *  リトライ：短い揺れだけ → すぐ再開（カードは出さない）
+ */
 function startPart(part, { retry = false } = {}) {
   hideOverlays();
   world.part = part;
@@ -2166,20 +2557,26 @@ function startPart(part, { retry = false } = {}) {
   if (!retry) run = { injuries: 0 };
   resetWorld();
   renderHUD();
-  if (retry) {
-    begin({ quick: true });
-    return;
+  if (isQuake()) {
+    showPlayUI(false);
+    quakeIntro({ quick: retry });
+  } else {
+    showStory(2);
   }
+}
+
+function showStory(part) {
   state = "partintro";
   showPlayUI(false);
-  const d = PART_INTRO[part];
+  const d = STORY[part];
   $("partintro").dataset.part = part;
   $("pi-badge").innerHTML = furi(d.badge);
   $("pi-title").innerHTML = furi(d.title);
   $("pi-eye").innerHTML = furi(d.eye);
+  $("pi-story").innerHTML = furi(d.story);
   const ul = $("pi-list");
   ul.innerHTML = "";
-  const list = d.list.slice();
+  const list = d.goal.slice();
   if (part === 3) {
     const c = costSummary(world.measures);
     list.push(`こんかいの{対策|たいさく}：<b>${c.count} / 5</b>　${MEASURES.map((m) => `<span class="pi-m ${has(m.id) ? "on" : ""}">${m.icon}</span>`).join("")}`);
@@ -2189,20 +2586,36 @@ function startPart(part, { retry = false } = {}) {
     li.innerHTML = furi(t);
     ul.appendChild(li);
   }
+  $("pi-rule").hidden = !d.rule;
+  $("pi-rule").innerHTML = furi(d.rule || "");
   $("partintro").hidden = false;
+  $("partintro").scrollTop = 0;
   setTimeout(() => $("pi-start").focus({ preventScroll: true }), 60);
 }
 
-function begin({ quick = false } = {}) {
+function startPlay() {
   hideOverlays();
-  if (isQuake()) {
-    quakeIntro({ quick });
-  } else {
-    state = "play";
-    startTime = performance.now();
-    showPlayUI(true);
+  state = "play";
+  startTime = performance.now();
+  elapsed = 0;
+  showPlayUI(true);
+  if (!isQuake()) {
     $("btn-test").classList.remove("is-ready");
     toast("{地震|じしん}の{前|まえ}の{部屋|へや}だよ。🔧マークの{場所|ばしょ}を{見回|みまわ}って{対策|たいさく}しよう", false, 3600);
+    return;
+  }
+  timerOn = true;
+  lastTimerText = "";
+  updateTimerHUD();
+  if (world.part === 1) {
+    toast("いそげ！ のこり45びょう。アイテムは 2つまで！", false, 3000);
+    if (!hintsShown) {
+      hintsShown = true;
+      showHints();
+    }
+  } else {
+    const n = world.measures.size;
+    toast(n ? `{対策|たいさく}した${n}か{所|しょ}は{安全|あんぜん}になったかな？ {玄関|げんかん}へ いそげ！` : "{対策|たいさく}なしの{部屋|へや}…{第1部|だいいちぶ}と{同|おな}じ{危険|きけん}が{残|のこ}っているよ！", false, 3200);
   }
 }
 
@@ -2213,10 +2626,9 @@ function defaultGuide() {
       ? "5つすべて{対策|たいさく}できた！「じゅんび{完了|かんりょう}！{地震|じしん}テストを{開始|かいし}」をおそう"
       : "🔧マークの{場所|ばしょ}へ{歩|ある}いて{対策|たいさく}しよう（{時間|じかん}{制限|せいげん}なし）";
   }
-  const missing = Object.keys(ITEMS).filter((id) => !eq[id]).length;
-  if (player.z < -5.2) return "ドアをあけて{外|そと}へ！";
-  if (missing && player.z > 0.3) return `{玄関|げんかん}をめざそう！ アイテムはあと${missing}こ（🟢マーク）`;
-  return "{廊下|ろうか}をとおって{玄関|げんかん}へ{進|すす}もう！";
+  if (player.z < -5.4) return "ドアをあけて{外|そと}へ！";
+  if (player.z > 0.3) return world.part === 1 ? "{玄関|げんかん}（EXIT）へ いそごう！ アイテムは 2つまで" : "{玄関|げんかん}（EXIT）へ いそごう！";
+  return "{廊下|ろうか}をとおって{玄関|げんかん}へ いそごう！";
 }
 
 function tryStartTest() {
@@ -2303,7 +2715,10 @@ canvas.addEventListener("pointermove", (e) => {
     const sens = (IS_TOUCH ? 0.006 : 0.0045) * (68 / camera.fov);
     player.yaw += dx * sens;
     player.pitch = THREE.MathUtils.clamp(player.pitch + dy * sens, -1.2, 1.2);
-    if (Math.abs(dx) + Math.abs(dy) > 2) $("look-hint").classList.add("is-used");
+    if (Math.abs(dx) + Math.abs(dy) > 2) {
+      $("look-hint").classList.add("is-used");
+      if (!$("hint-look").hidden) hideHints("hint-look");
+    }
   }
 });
 const endDrag = (e) => { if (drag && drag.id === e.pointerId) drag = null; };
@@ -2341,7 +2756,7 @@ function updateMovement(dt) {
   const n = Math.hypot(f, s);
   f /= n;
   s /= n;
-  const speed = (world.part === 2 ? 1.8 : 1.6) * mag;
+  const speed = (world.part === 2 ? 1.8 : 1.5) * mag * speedFactor();
   const sy = Math.sin(player.yaw);
   const cy = Math.cos(player.yaw);
   const dx = (-sy * f + cy * s) * speed * dt;
@@ -2350,11 +2765,20 @@ function updateMovement(dt) {
   const z0 = player.z;
   // 速く動いても家具をすり抜けないよう、細かく分けて判定する
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.04));
+  const darkHall = isQuake() && hazardActive("hall");
   for (let i = 0; i < steps; i++) {
-    if (walkable(player.x + dx / steps, player.z)) player.x += dx / steps;
-    if (walkable(player.x, player.z + dz / steps)) player.z += dz / steps;
+    const bx = blockedBy(player.x + dx / steps, player.z);
+    if (!bx) player.x += dx / steps;
+    const bz = blockedBy(player.x, player.z + dz / steps);
+    if (!bz) player.z += dz / steps;
+    // まっくらな廊下で荷物にぶつかる → 転んでケガ
+    if (darkHall && (bx === "box" || bz === "box")) {
+      die("hall");
+      return;
+    }
   }
   const moved = Math.hypot(player.x - x0, player.z - z0);
+  if (moved > 0.15 * dt && !$("hint-move").hidden) hideHints("hint-move");
   player.bob += moved * 9;
   stepAcc += moved;
   if (stepAcc > 0.5) {
@@ -2388,7 +2812,7 @@ $("btn-sound3d").addEventListener("click", (e) => {
 });
 $("btn-part1").addEventListener("click", () => { SND.initAudio(); startPart(1); });
 $("btn-part2").addEventListener("click", () => { SND.initAudio(); startPart(2); });
-$("pi-start").addEventListener("click", () => { SND.initAudio(); begin(); });
+$("pi-start").addEventListener("click", () => { SND.initAudio(); startPlay(); });
 $("btn-retry").addEventListener("click", () => { SND.initAudio(); startPart(world.part, { retry: true }); });
 $("btn-to-part2").addEventListener("click", () => startPart(2));
 $("btn-test").addEventListener("click", tryStartTest);
@@ -2417,6 +2841,7 @@ function resize() {
   camera.aspect = w / h;
   camera.fov = w / h < 0.8 ? 80 : w / h < 1.2 ? 74 : 66;
   camera.updateProjectionMatrix();
+  sizeMinimap();
   layoutVars();
 }
 window.addEventListener("resize", resize);
@@ -2441,7 +2866,9 @@ function loop() {
   }
   updateFallers(dt);
   updateWobble(dt);
-  if (state === "title" || state === "partintro") {
+  updateTimer(dt);
+  updateHeadCycle(dt);
+  if (state === "title" || (state === "partintro" && world.part === 2)) {
     titleSpin += dt;
     player.yaw = Math.sin(titleSpin * 0.25) * 0.5 + 0.1;
     player.pitch = -0.08;
@@ -2450,26 +2877,121 @@ function loop() {
     updateMovement(dt);
     if (isQuake()) {
       checkHazards();
-      if (state === "play") guide(warnings() || defaultGuide(), !!warnings());
+      if (state === "play") {
+        const w = warnings();
+        guide(w ? w[0] : defaultGuide(), w ? w[1] : false);
+      }
     } else {
       guide(defaultGuide());
     }
     updateAction();
-    const sec = Math.floor((performance.now() - startTime) / 1000);
-    if (sec !== lastSec && isQuake()) {
-      lastSec = sec;
-      $("hud-time").textContent = fmtClock(sec);
-    }
   } else if (state !== "action") {
     if (!ui.act.hidden && state !== "confirm") ui.act.hidden = true;
   }
   updateSensors(dt);
+  updateExitDir();
+  drawMinimap();
   updateCamera(dt);
   const tt = performance.now() / 1000;
   updateMarkers(tt);
   if (R.sparkle && R.sparkle.material.opacity > 0) R.sparkle.material.size = 0.05 + Math.abs(Math.sin(tt * 3)) * 0.05;
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
+}
+
+/* ---------------------------------------------------------
+ * 45秒カウントダウンと「急ぐ理由」の演出
+ * --------------------------------------------------------- */
+const SMOKE = new THREE.Color(0x6e6a64);
+let lastTimerText = "";
+function updateTimerHUD() {
+  const rem = remaining();
+  const txt = String(Math.ceil(rem - 1e-6));
+  if (txt !== lastTimerText) {
+    lastTimerText = txt;
+    $("hud-time").textContent = txt;
+  }
+  const t = $("hud-timer");
+  t.classList.toggle("is-warn", rem <= 25 && rem > 10);
+  t.classList.toggle("is-danger", rem <= 10);
+}
+function updateTimer(dt) {
+  if (!timerOn || !(state === "play" || state === "action")) return;
+  elapsed += dt;
+  const rem = remaining();
+  updateTimerHUD();
+  // のこり25秒から、けむりのもやが少しずつ濃くなる
+  const k = Math.min(1, Math.max(0, (25 - rem) / 25));
+  if (k > 0) {
+    scene.fog.color.lerpColors(FOG_DARK, SMOKE, k * 0.85);
+    scene.background.copy(scene.fog.color);
+    scene.fog.near = 4.5 - 3.3 * k;
+    scene.fog.far = 15 - 9.5 * k;
+    $("smoke").style.opacity = (k * 0.72).toFixed(3);
+  }
+  // のこり20秒：小さな余震
+  if (!aftershockDone && rem <= 20) {
+    aftershockDone = true;
+    aftershock();
+  }
+  // のこり10秒以下：心拍と赤いパルス
+  if (rem <= 10) {
+    heartAcc += dt;
+    if (heartAcc >= 0.9) {
+      heartAcc = 0;
+      SND.playHeart();
+      const p = $("pulse");
+      p.classList.remove("is-on");
+      void p.offsetWidth;
+      p.classList.add("is-on");
+    }
+  }
+  if (rem <= 0) die("timeout");
+}
+async function aftershock() {
+  const g = gen;
+  SND.startRumble();
+  SND.setRumble(0.5);
+  pendSwing.amp = 0.35;
+  const tel = $("telop");
+  tel.innerHTML = furi("ガタガタッ！ {余震|よしん}が ちかづいている！ いそいで！");
+  tel.hidden = false;
+  await tween(1.4, (k) => { shake = 0.5 * (1 - k * k); }, ease.linear);
+  if (g !== gen) return;
+  shake = 0;
+  SND.stopRumble();
+  await wait(1.2);
+  if (g !== gen) return;
+  tel.hidden = true;
+}
+
+/* 落下物エリアの予兆（パラパラ → しずか のくり返し） */
+let lastDanger = false;
+function updateHeadCycle(dt) {
+  if (!R.dust) return;
+  const active = timerOn && (state === "play" || state === "action");
+  if (active) headT += dt;
+  const danger = active && headDanger();
+  R.dust.material.opacity += ((danger ? 0.95 : 0) - R.dust.material.opacity) * Math.min(1, dt * 10);
+  if (R.dust.material.opacity > 0.02) {
+    const pos = R.dust.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let y = pos.getY(i) - dt * (1.2 + (i % 5) * 0.3);
+      if (y < GENKAN_Y) y = 1.9;
+      pos.setY(i, y);
+    }
+    pos.needsUpdate = true;
+  }
+  if (danger && !lastDanger && Math.abs(player.z + 5) < 2.5) SND.playTap(0.12);
+  lastDanger = danger;
+  // パラパラの間は高い所の小物がカタカタ
+  if (R.highItems) {
+    const tt = performance.now() / 1000;
+    R.highItems.forEach((o, i) => {
+      if (o.parent !== scene || !o.visible || o.position.y < 0.3) return;
+      o.rotation.x = danger ? Math.sin(tt * 34 + i) * 0.07 : o.rotation.x * 0.8;
+    });
+  }
 }
 
 /* ---------------------------------------------------------
@@ -2483,7 +3005,12 @@ window.__g3dReady = true;
 window.__g3d = {
   get state() { return state; },
   world, player, eq, R, L,
-  startPart, begin, doAction, tryStartTest,
+  startPart, startPlay, doAction, tryStartTest,
+  get elapsed() { return elapsed; }, set elapsed(v) { elapsed = v; },
+  get remaining() { return remaining(); }, held, get attempt() { return attempt; }, nearestBox,
+  get headPhase() { return headT % HEAD_CYCLE; }, get timerOn() { return timerOn; },
+  mapColors(x, z, r = 5) { const d = Math.min(2, window.devicePixelRatio || 1); const cx = Math.round(mx(x) * d), cy = Math.round(mz(z) * d); const px = mapCtx.getImageData(cx - r, cy - r, r * 2 + 1, r * 2 + 1).data; let orange = 0, green = 0; for (let i = 0; i < px.length; i += 4) { const [R, G, B] = [px[i], px[i + 1], px[i + 2]]; if (R > 220 && G > 130 && G < 190 && B < 110) orange++; if (G > 150 && R < 130 && B > 110 && B < 170) green++; } return { orange, green }; },
+  mapPixel(x, z) { const d = Math.min(2, window.devicePixelRatio || 1); const p = mapCtx.getImageData(Math.round(mx(x) * d), Math.round(mz(z) * d), 1, 1).data; return [p[0], p[1], p[2], p[3]]; },
   get action() { return curAction; },
   get injuries() { return run.injuries; },
   teleport(x, z) { player.x = x; player.z = z; },
