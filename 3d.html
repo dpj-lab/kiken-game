@@ -60,8 +60,10 @@
       <p class="pi-badge" id="pi-badge"></p>
       <h2 class="pi-title" id="pi-title"></h2>
       <p class="pi-eye" id="pi-eye"></p>
+      <p class="pi-story" id="pi-story"></p>
       <ul class="pi-list" id="pi-list"></ul>
-      <button type="button" class="btn btn-primary btn-xl" id="pi-start">はじめる</button>
+      <p class="pi-rule" id="pi-rule" hidden></p>
+      <button type="button" class="btn btn-primary btn-xl" id="pi-start">わかった！スタート</button>
     </div>
   </section>
 
@@ -82,12 +84,16 @@
   <header class="hud" id="hud" hidden>
     <a class="hud-btn hud-back" href="3d.html" aria-label="タイトルへもどる">‹</a>
     <div class="hud-part" id="hud-part"></div>
-    <div class="hud-equip" id="hud-equip" aria-label="装備">
-      <span class="hud-equip-label"><ruby>装備<rt>そうび</rt></ruby></span>
+    <div class="hud-timer" id="hud-timer" aria-live="off">
+      <span class="ht-label">のこり<ruby>時間<rt>じかん</rt></ruby></span>
+      <b class="ht-num"><span id="hud-time">45</span><small>びょう</small></b>
+      <span class="ht-sub">（<ruby>余震<rt>よしん</rt></ruby>・けむり<ruby>警報<rt>けいほう</rt></ruby>）</span>
+    </div>
+    <div class="hud-equip" id="hud-equip" aria-label="もちもの（2つまで）">
+      <span class="hud-equip-label">もちもの<small>2つまで</small></span>
       <ul class="equip-list" id="equip-list"></ul>
     </div>
     <div class="hud-stat" id="hud-stat">
-      <span class="hs-time">⏱ <b id="hud-time">0:00</b></span>
       <span class="hs-hurt">🩹 ケガ <b id="hud-hurt">0</b></span>
     </div>
     <div class="hud-prep" id="hud-prep" aria-live="polite">
@@ -98,7 +104,9 @@
   </header>
   <button type="button" class="btn btn-test" id="btn-test" hidden>じゅんび<ruby>完了<rt>かんりょう</rt></ruby>！<ruby>地震<rt>じしん</rt></ruby>テストを<ruby>開始<rt>かいし</rt></ruby> ▶</button>
 
+  <p class="exit-dir" id="exit-dir" hidden></p>
   <p class="guide" id="guide" hidden></p>
+  <canvas class="minimap" id="minimap" hidden aria-label="間取り図（ミニマップ）"></canvas>
 
   <!-- 移動パッド -->
   <div class="pad" id="pad" hidden aria-label="移動パッド（前後左右）">
@@ -109,6 +117,9 @@
     <span class="pad-knob" id="pad-knob"></span>
   </div>
   <p class="look-hint" id="look-hint" hidden>👆 ドラッグで<ruby>見回<rt>みまわ</rt></ruby>す</p>
+  <!-- 初回だけの操作ヒント -->
+  <div class="hint-move" id="hint-move" hidden aria-hidden="true"><span class="hint-finger">👆</span><span class="hint-text">うごかして すすむ</span></div>
+  <div class="hint-look" id="hint-look" hidden aria-hidden="true"><span class="hint-swipe">👆</span><span class="hint-text">なぞって みまわす</span></div>
 
   <!-- RPG風アクション -->
   <div class="act" id="act" hidden>
@@ -119,10 +130,14 @@
       <p class="act-desc" id="act-desc"></p>
     </div>
     <button type="button" class="btn act-btn" id="act-btn"></button>
+    <div class="gauge" id="gauge" hidden><p class="gauge-label" id="gauge-label"></p><div class="gauge-bar"><span id="gauge-fill"></span></div></div>
   </div>
 
   <div class="toast3d" id="toast3d" role="status" aria-live="polite"></div>
   <div class="head-guard" id="head-guard" hidden aria-hidden="true"><span>🛡️ クッションで<ruby>頭<rt>あたま</rt></ruby>を<ruby>守<rt>まも</rt></ruby>っている</span></div>
+  <div class="smoke" id="smoke" aria-hidden="true"></div>
+  <div class="pulse" id="pulse" aria-hidden="true"></div>
+  <p class="telop" id="telop" hidden></p>
   <div class="hurt" id="hurt" aria-hidden="true"></div>
   <div class="fade" id="fade" aria-hidden="true"></div>
 
@@ -132,6 +147,7 @@
       <p class="go-flag">ゲームオーバー</p>
       <h2 class="go-title" id="go-title">ケガをしてしまった…</h2>
       <p class="go-hazard"><span id="go-icon" aria-hidden="true"></span><span id="go-name"></span></p>
+      <p class="go-mono" id="go-mono" hidden></p>
       <div class="go-sec go-why"><h3>なぜケガをしたの？</h3><p id="go-why"></p></div>
       <div class="go-sec go-hint"><h3>💡 つぎのヒント</h3><p id="go-hint"></p></div>
       <button type="button" class="btn btn-primary btn-xl" id="btn-retry">もういちど さいしょから<ruby>挑戦<rt>ちょうせん</rt></ruby>する</button>
@@ -161,8 +177,11 @@
       </div>
       <div class="score-row">
         <div class="score"><span class="score-label"><ruby>脱出<rt>だっしゅつ</rt></ruby>タイム</span><b class="score-val" id="c1-time"></b></div>
+        <div class="score"><span class="score-label">のこり<ruby>時間<rt>じかん</rt></ruby></span><b class="score-val" id="c1-left"></b></div>
         <div class="score"><span class="score-label">ケガ（やり<ruby>直<rt>なお</rt></ruby>し）<ruby>回数<rt>かいすう</rt></ruby></span><b class="score-val" id="c1-hurt"></b></div>
+        <div class="score"><span class="score-label"><ruby>拾<rt>ひろ</rt></ruby>ったアイテム</span><b class="score-val" id="c1-items"></b></div>
       </div>
+      <p class="c1-dummy" id="c1-dummy" hidden></p>
       <p class="clear3d-note">💾 <ruby>記録<rt>きろく</rt></ruby>を<ruby>保存<rt>ほぞん</rt></ruby>しました。<ruby>第3部<rt>だいさんぶ</rt></ruby>で「<ruby>対策<rt>たいさく</rt></ruby>まえ」として<ruby>比<rt>くら</rt></ruby>べます。</p>
       <div class="clear3d-actions">
         <button type="button" class="btn btn-primary btn-xl btn-next" id="btn-to-part2">つぎは「おとな<ruby>編<rt>へん</rt></ruby>」で、<ruby>地震<rt>じしん</rt></ruby>のまえに<ruby>部屋<rt>へや</rt></ruby>を<ruby>対策<rt>たいさく</rt></ruby>しよう！</button>
@@ -188,7 +207,9 @@
         </thead>
         <tbody>
           <tr><th><ruby>脱出<rt>だっしゅつ</rt></ruby>タイム</th><td id="ba-t1"></td><td id="ba-t3"></td></tr>
+          <tr><th>のこり<ruby>時間<rt>じかん</rt></ruby></th><td id="ba-l1"></td><td id="ba-l3"></td></tr>
           <tr><th>ケガ<ruby>回数<rt>かいすう</rt></ruby></th><td id="ba-h1"></td><td id="ba-h3"></td></tr>
+          <tr><th><ruby>拾<rt>ひろ</rt></ruby>ったアイテム</th><td id="ba-i1"></td><td id="ba-i3"></td></tr>
         </tbody>
       </table>
       <p class="ba-diff" id="ba-diff"></p>

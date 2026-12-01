@@ -221,3 +221,20 @@ export function playPickup() {
   const t = ctx.currentTime + 0.02;
   [784, 988, 1319, 1568].forEach((f, i) => tone(f, t + i * 0.07, 0.16, { type: "triangle", vol: 0.11 }));
 }
+
+/** ドクン（心拍：のこり10秒以下） */
+export function playHeart() {
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.01;
+  for (const [dt, v] of [[0, 0.5], [0.18, 0.35]]) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.frequency.setValueAtTime(70, t + dt);
+    o.frequency.exponentialRampToValueAtTime(40, t + dt + 0.15);
+    g.gain.setValueAtTime(v, t + dt);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.18);
+    o.connect(g).connect(master);
+    o.start(t + dt);
+    o.stop(t + dt + 0.2);
+  }
+}

@@ -511,3 +511,123 @@ body.is-part2 .look-hint { bottom: calc(90px + var(--sb)); }
   .btn-next { font-size: 0.95rem; min-height: 50px; }
   .clear3d-sub { margin: 10px 0 6px; }
 }
+
+/* =========================================================
+ * v3：ストーリー・制限時間・ミニマップ・アイテム2つまで
+ * ========================================================= */
+/* ストーリー＆ゴール案内カード */
+.pi-story { margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; background: #2f2620; color: #fff; text-align: left; line-height: 1.95; font-size: 0.98rem; }
+.pi-story b { color: var(--c-yellow); }
+.pi-rule { margin: -6px 0 14px; padding: 8px 12px; border-radius: 12px; background: #FFE7A8; color: #6a3a00; font-weight: 800; line-height: 1.8; }
+
+/* のこり時間 */
+.hud-timer {
+  display: flex; align-items: baseline; gap: 6px; padding: 3px 14px; border-radius: 999px;
+  background: var(--c-panel); color: #F6E9D8; border: 2px solid rgba(255,255,255,0.25); white-space: nowrap; line-height: 1.25;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.ht-label { font-size: 0.78rem; }
+.ht-num { font-size: 1.6rem; color: var(--c-yellow); font-variant-numeric: tabular-nums; min-width: 2.2em; text-align: right; }
+.ht-num small { font-size: 0.5em; margin-left: 2px; color: #F6E9D8; }
+.ht-sub { font-size: 0.7rem; opacity: 0.85; }
+.hud-timer.is-warn { border-color: #f2a03d; }
+.hud-timer.is-warn .ht-num { color: #ffb067; }
+.hud-timer.is-danger { background: rgba(160, 20, 20, 0.85); border-color: #ff6b5a; animation: blink 0.5s steps(2) infinite; }
+.hud-timer.is-danger .ht-num { color: #fff; }
+@keyframes blink { 50% { background: rgba(90, 10, 10, 0.9); } }
+
+/* もちもの（2つまで） */
+.hud-equip-label { display: flex; flex-direction: column; line-height: 1.15; }
+.hud-equip-label small { font-size: 0.62rem; color: var(--c-yellow); }
+.equip-list li.is-empty .eq-icon { filter: none; opacity: 0.5; font-size: 0.95rem; }
+.equip-list li.is-dummy { background: rgba(224, 83, 61, 0.45); border: 1.5px solid #ffb3a8; }
+.equip-list li.is-dummy .eq-icon, .equip-list li.is-dummy .eq-name { filter: none; opacity: 1; }
+
+/* 玄関（EXIT）の方向 */
+.exit-dir {
+  position: fixed; z-index: 18; left: 50%; transform: translateX(-50%); top: calc(var(--hud-b, 60px) + 4px);
+  margin: 0; padding: 3px 16px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+  background: rgba(17, 120, 62, 0.9); color: #fff; font-weight: 800; font-size: 0.92rem; line-height: 1.5;
+  border: 2px solid #8ff0b8; box-shadow: 0 4px 14px rgba(0,0,0,0.3);
+}
+.exit-dir b { letter-spacing: 0.06em; }
+.exit-dir small { font-size: 0.78em; margin-left: 4px; opacity: 0.95; }
+.exit-dir .ed-arrow { display: inline-block; font-size: 1.1em; color: #fffbcc; }
+.exit-dir[data-dir="▲"] .ed-arrow { animation: nudge-up 0.9s ease-in-out infinite; }
+@keyframes nudge-up { 50% { transform: translateY(-3px); } }
+.guide { top: calc(var(--dir-b, 90px) + 4px) !important; }
+
+/* ミニマップ */
+.minimap {
+  position: fixed; z-index: 18; right: calc(10px + var(--sr)); top: calc(var(--hud-b, 60px) + 6px);
+  pointer-events: none; border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+}
+/* 狭い画面：上部の案内は左寄せにして、右のミニマップと重ならないようにする */
+body.is-narrow .exit-dir, body.is-narrow .guide, body.is-narrow .toast3d {
+  left: calc(10px + var(--sl)); transform: none; max-width: calc(100% - var(--map-w, 70px) - 32px);
+}
+body.is-narrow .exit-dir { white-space: normal; }
+body.is-narrow .toast3d.is-show { transform: none; }
+body.is-narrow .toast3d { transform: translateY(-10px); }
+body:not(.is-narrow) .guide, body:not(.is-narrow) .toast3d { max-width: min(640px, calc(100% - 2 * var(--map-w, 80px) - 50px)); }
+
+/* 初回だけの操作ヒント */
+.hint-move, .hint-look { position: fixed; z-index: 23; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; transition: opacity 0.5s; }
+.hint-move.is-out, .hint-look.is-out { opacity: 0; }
+.hint-move { left: calc(18px + var(--sl)); bottom: calc(160px + var(--sb)); width: 136px; }
+.hint-look { left: 50%; top: 42%; transform: translateX(-50%); }
+.hint-text { background: rgba(255, 211, 110, 0.96); color: #5a3200; font-weight: 800; padding: 4px 14px; border-radius: 999px; font-size: 1rem; white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,0.35); }
+.hint-finger, .hint-swipe { font-size: 2.2rem; filter: drop-shadow(0 3px 6px rgba(0,0,0,0.5)); }
+.hint-finger { animation: finger-push 1.2s ease-in-out infinite; }
+.hint-swipe { animation: finger-swipe 1.6s ease-in-out infinite; }
+@keyframes finger-push { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-14px); } }
+@keyframes finger-swipe { 0%, 100% { transform: translateX(-50px); } 50% { transform: translateX(50px); } }
+
+/* けむり・心拍パルス・テロップ */
+.smoke {
+  position: fixed; inset: 0; z-index: 15; pointer-events: none; opacity: 0; transition: opacity 0.6s;
+  background:
+    radial-gradient(ellipse at 50% 55%, rgba(120,115,108,0) 30%, rgba(120,115,108,0.75) 100%),
+    linear-gradient(180deg, rgba(150,145,138,0.75) 0%, rgba(150,145,138,0.1) 45%, rgba(150,145,138,0) 70%);
+}
+.pulse { position: fixed; inset: 0; z-index: 16; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(255,0,0,0) 45%, rgba(220,20,20,0.55) 100%); }
+.pulse.is-on { animation: pulse-red 0.6s ease-out; }
+@keyframes pulse-red { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+.telop {
+  position: fixed; z-index: 24; left: 50%; top: 40%; transform: translate(-50%, -50%); margin: 0;
+  width: max-content; max-width: calc(100% - 24px); text-align: center; pointer-events: none;
+  background: rgba(160, 20, 20, 0.9); color: #fff; font-weight: 900; font-size: clamp(1.2rem, 4.6vw, 2rem); line-height: 1.7;
+  padding: 8px 22px; border-radius: 16px; border: 3px solid #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  animation: telop-in 0.3s cubic-bezier(.2,1.4,.5,1);
+}
+@keyframes telop-in { from { transform: translate(-50%, -50%) scale(0.6); opacity: 0; } }
+
+/* 動作ゲージ */
+.gauge { width: min(280px, 80vw); background: rgba(36, 28, 22, 0.9); border-radius: 16px; padding: 8px 14px 10px; box-shadow: 0 10px 24px rgba(0,0,0,0.4); }
+.gauge-label { margin: 0 0 6px; color: #fff; font-weight: 800; text-align: center; font-size: 0.95rem; line-height: 1.6; }
+.gauge-bar { height: 12px; border-radius: 999px; background: rgba(255,255,255,0.2); overflow: hidden; }
+.gauge-bar span { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #8FE0C5, #FFD36E); }
+
+/* ゲームオーバー：モノより いのち */
+.go-mono { margin: 0 0 10px; padding: 8px 14px; border-radius: 14px; background: #E0533D; color: #fff; font-weight: 700; line-height: 1.8; text-align: left; }
+.go-mono b { display: block; font-size: 1.3rem; text-align: center; }
+.c1-dummy { text-align: center; margin: 10px auto 0; max-width: 560px; padding: 6px 14px; border-radius: 12px; background: #FDE1DC; color: #9b2f1f; font-weight: 700; line-height: 1.8; }
+.ba-dummy { color: var(--c-danger); margin-left: 4px; }
+.score { min-width: 150px; }
+
+@media (max-width: 760px) {
+  .ht-sub { display: none; }
+  .ht-num { font-size: 1.35rem; }
+  .hud-timer { padding: 2px 10px; }
+  .exit-dir { font-size: 0.82rem; padding: 2px 12px; }
+}
+@media (max-height: 500px) {
+  .ht-sub { display: none; }
+  .ht-num { font-size: 1.2rem; }
+  .hud-timer { padding: 1px 10px; }
+  .exit-dir { font-size: 0.8rem; padding: 1px 12px; }
+  .hint-move { bottom: calc(132px + var(--sb)); }
+  .pi-story { font-size: 0.86rem; line-height: 1.75; padding: 6px 12px; margin-bottom: 6px; }
+  .pi-rule { font-size: 0.86rem; padding: 4px 10px; margin-bottom: 8px; }
+  .telop { font-size: 1.1rem; }
+}
