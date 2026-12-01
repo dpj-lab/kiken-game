@@ -690,7 +690,7 @@ body:not(.is-narrow) .guide, body:not(.is-narrow) .toast3d { max-width: min(640p
   .ip { padding: 5px 10px; }
   .ip-body small, .intro-howto { display: none; }
   .intro-note { margin-bottom: 10px; font-size: 0.78rem; }
-  .intro-actions { gap: 10px; }
+  .intro-actions { gap: 14px; }
   .pi-list { font-size: 0.9rem; line-height: 1.75; }
   .pi-story { font-size: 0.92rem; line-height: 1.8; }
 }
