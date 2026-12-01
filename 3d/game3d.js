@@ -209,7 +209,8 @@ const R = {}; // シーン内の参照（パートごとに作り直す）
 /** いま遊んでいる世界：part 1=子ども編 2=おとな編 3=検証ラン／measures=実施した事前対策 */
 const world = { part: 1, measures: new Set() };
 const has = (id) => world.measures.has(id);
-const isQuake = () => world.part !== 2;
+const isQuake = () => world.part === 1 || world.part === 3; // 0=れんしゅう（地震なし）
+const isPractice = () => world.part === 0;
 
 function buildShell() {
   // 床
@@ -1190,12 +1191,13 @@ const FURN = [
 /** 動かせる箱（廊下の荷物）の当たり判定：[x1, x2, z1, z2, 箱の番号] */
 function boxObstacles() {
   if (!R.boxObst || R.boxesGone) return [];
-  return R.boxObst.map((b, i) => [...b, i]).filter((b) => !R.boxMoved[b[4]]);
+  // 地震前は上の段ボール（1番）は箱Aの上に積んであるので、床の当たり判定はなし
+  return R.boxObst.map((b, i) => [...b, i]).filter((b) => !R.boxMoved[b[4]] && (isQuake() || b[4] !== 1));
 }
 function obstacles() {
   const list = FURN.slice();
   list.push(...boxObstacles());
-  if (world.part === 2 && R.doorObst) list.push(...R.doorObst);
+  if ((world.part === 2 || isPractice()) && R.doorObst) list.push(...R.doorObst);
   return list;
 }
 /** その場所に立てない理由：null（立てる）| "area" | "furn" | "box" */
@@ -1519,9 +1521,12 @@ function resetWorld() {
         follow: R[id], kind: "item", id, dy: id === "cushion" ? 0.32 : id === "dummy" ? 0.3 : 0.42, size: 0.24,
       });
     }
-  } else {
+  } else if (world.part === 2) {
     for (const m of MEASURES) addMarker(null, MPOINT[m.id].marker, { kind: "measure", id: m.id, size: 0.3 });
   }
+  if (isPractice()) R.doorCleared = true; // れんしゅう：ドアの前はすっきり
+  practice = { moved: 0, looked: 0, hall: false };
+  lastPractice = "";
 
   player.x = -0.45;
   player.z = 4.85;
@@ -1682,7 +1687,7 @@ function drawMinimap() {
 let lastDir = "";
 function updateExitDir() {
   const el = $("exit-dir");
-  const show = isQuake() && (state === "play" || state === "action");
+  const show = (isQuake() || isPractice()) && (state === "play" || state === "action");
   if (!show) {
     if (!el.hidden) { el.hidden = true; lastDir = ""; layoutVars(); }
     return;
@@ -1750,16 +1755,20 @@ const fmtSec = (sec) => `${sec.toFixed(1)}<small>びょう</small>`;
 
 function renderHUD() {
   const p2 = world.part === 2;
+  const pr = isPractice();
   const labels = {
     1: `<b>第1部</b> {子|こ}ども{編|へん}<small>👧100cm</small>`,
     2: `<b>第2部</b> おとな{編|へん}<small>🧑170cm</small>`,
     3: `<b>第3部</b> {検証|けんしょう}ラン<small>👧100cm</small>`,
+    0: `<b>れんしゅう</b> オリエンテーション<small>👧100cm</small>`,
   };
   $("hud-part").innerHTML = furi(labels[world.part]);
   $("hud-part").dataset.part = world.part;
-  $("hud-equip").hidden = p2;
-  $("hud-stat").hidden = p2;
-  $("hud-timer").hidden = p2;
+  $("hud-equip").hidden = p2 || pr;
+  $("hud-stat").hidden = p2 || pr;
+  $("hud-timer").hidden = p2 || pr;
+  $("hud-practice").hidden = !pr;
+  if (pr) renderPractice();
   $("hud-prep").hidden = !p2;
   $("btn-test").hidden = !p2;
   document.body.classList.toggle("is-part2", p2);
@@ -2202,6 +2211,7 @@ function findAction() {
     if ((has("door") || R.doorCleared) && z < -5.62) return { type: "door" };
     return null;
   }
+  if (isPractice()) return z < -5.62 ? { type: "door" } : null;
   let best = null;
   for (const m of MEASURES) {
     const p = MPOINT[m.id];
@@ -2461,9 +2471,15 @@ function showClear() {
   state = "clear";
   SND.playFanfare();
   showPlayUI(false);
-  const sec = elapsed;
+  const sec = isPractice() ? (performance.now() - startTime) / 1000 : elapsed;
   const r = { time: sec, left: remaining(), injuries: run.injuries, picks: attempt.picks, dummy: attempt.dummy, at: Date.now() };
   const ko = furi("{個|こ}");
+  if (isPractice()) {
+    $("c0-time").innerHTML = fmtSec(sec);
+    $("clear0").hidden = false;
+    $("clear0").scrollTop = 0;
+    return;
+  }
   if (world.part === 1) {
     saveRec({ p1: r });
     $("c1-time").innerHTML = fmtSec(sec);
@@ -2541,7 +2557,7 @@ function showResult(rec) {
  * パートの開始
  * --------------------------------------------------------- */
 function hideOverlays() {
-  for (const id of ["intro", "partintro", "gameover", "confirm", "clear1", "result", "eew", "quake-msg"]) $(id).hidden = true;
+  for (const id of ["intro", "partintro", "gameover", "confirm", "clear0", "clear1", "result", "eew", "quake-msg"]) $(id).hidden = true;
 }
 
 /**
@@ -2561,7 +2577,7 @@ function startPart(part, { retry = false } = {}) {
     showPlayUI(false);
     quakeIntro({ quick: retry });
   } else {
-    showStory(2);
+    showStory(part);
   }
 }
 
@@ -2599,6 +2615,12 @@ function startPlay() {
   startTime = performance.now();
   elapsed = 0;
   showPlayUI(true);
+  if (isPractice()) {
+    showHints();
+    hintsShown = true;
+    toast("まだ {地震|じしん}は きていないよ。あんしんして れんしゅうしよう！", false, 3200);
+    return;
+  }
   if (!isQuake()) {
     $("btn-test").classList.remove("is-ready");
     toast("{地震|じしん}の{前|まえ}の{部屋|へや}だよ。🔧マークの{場所|ばしょ}を{見回|みまわ}って{対策|たいさく}しよう", false, 3600);
@@ -2619,7 +2641,55 @@ function startPlay() {
   }
 }
 
+/* ---------------------------------------------------------
+ * れんしゅう（オリエンテーション）：地震なし・時間制限なし・ゴールするだけ
+ * --------------------------------------------------------- */
+let practice = { moved: 0, looked: 0, hall: false };
+const PRACTICE_STEPS = [
+  ["🕹️", "うごく"],
+  ["👆", "みまわす"],
+  ["🗺️", "げんかんへ"],
+  ["🚪", "ドアをあける"],
+];
+function practiceDone() {
+  return [practice.moved > 1.0, practice.looked > 0.6, practice.hall || player.z < -5.4, state === "exit" || state === "clear"];
+}
+/** いま取り組む手順（0〜3） */
+function practiceStep() {
+  const d = practiceDone();
+  if (!d[0]) return 0;
+  if (!d[1]) return 1;
+  if (player.z > -5.62) return 2;
+  return 3;
+}
+let lastPractice = "";
+function renderPractice() {
+  const d = practiceDone();
+  const cur = practiceStep();
+  const key = d.join() + cur;
+  if (key === lastPractice) return;
+  const prev = lastPractice;
+  lastPractice = key;
+  const ul = $("practice-list");
+  ul.innerHTML = PRACTICE_STEPS.map(([ic, t], i) =>
+    `<li class="${d[i] ? "is-done" : i === cur ? "is-cur" : ""}"><span class="ps-ic">${d[i] ? "✅" : ic}</span><span class="ps-t">${t}</span></li>`).join("");
+  if (prev && state === "play") {
+    const was = prev.split(",").map((v) => v.startsWith("true"));
+    if (d[0] && !was[0]) { SND.playChime(); toast("できた！ パッドで {歩|ある}けたね", true, 1800); }
+    else if (d[1] && !was[1]) { SND.playChime(); toast("できた！ まわりを {見回|みまわ}せたね", true, 1800); }
+  }
+}
+
 function defaultGuide() {
+  if (isPractice()) {
+    const st = practiceStep();
+    return [
+      "れんしゅう ①：{左下|ひだりした}の パッドを うごかして {歩|ある}いてみよう",
+      "れんしゅう ②：{画面|がめん}を なぞって まわりを {見回|みまわ}してみよう",
+      "れんしゅう ③：{右上|みぎうえ}の {地図|ちず}と「▲ げんかん EXIT」を {見|み}ながら {玄関|げんかん}へ",
+      "れんしゅう ④：ドアの {前|まえ}の ボタンで ドアを あけよう",
+    ][st];
+  }
   if (world.part === 2) {
     const n = world.measures.size;
     return n >= 5
@@ -2718,6 +2788,10 @@ canvas.addEventListener("pointermove", (e) => {
     if (Math.abs(dx) + Math.abs(dy) > 2) {
       $("look-hint").classList.add("is-used");
       if (!$("hint-look").hidden) hideHints("hint-look");
+      if (isPractice()) {
+        practice.looked += Math.abs(dx) * sens;
+        renderPractice();
+      }
     }
   }
 });
@@ -2779,6 +2853,11 @@ function updateMovement(dt) {
   }
   const moved = Math.hypot(player.x - x0, player.z - z0);
   if (moved > 0.15 * dt && !$("hint-move").hidden) hideHints("hint-move");
+  if (isPractice()) {
+    practice.moved += moved;
+    if (player.z < -0.3) practice.hall = true;
+    renderPractice();
+  }
   player.bob += moved * 9;
   stepAcc += moved;
   if (stepAcc > 0.5) {
@@ -2812,6 +2891,9 @@ $("btn-sound3d").addEventListener("click", (e) => {
 });
 $("btn-part1").addEventListener("click", () => { SND.initAudio(); startPart(1); });
 $("btn-part2").addEventListener("click", () => { SND.initAudio(); startPart(2); });
+$("btn-part0").addEventListener("click", () => { SND.initAudio(); startPart(0); });
+$("btn-0to1").addEventListener("click", () => { SND.initAudio(); startPart(1); });
+$("btn-0again").addEventListener("click", () => { SND.initAudio(); startPart(0); });
 $("pi-start").addEventListener("click", () => { SND.initAudio(); startPlay(); });
 $("btn-retry").addEventListener("click", () => { SND.initAudio(); startPart(world.part, { retry: true }); });
 $("btn-to-part2").addEventListener("click", () => startPart(2));
@@ -2868,7 +2950,7 @@ function loop() {
   updateWobble(dt);
   updateTimer(dt);
   updateHeadCycle(dt);
-  if (state === "title" || (state === "partintro" && world.part === 2)) {
+  if (state === "title" || (state === "partintro" && (world.part === 2 || isPractice()))) {
     titleSpin += dt;
     player.yaw = Math.sin(titleSpin * 0.25) * 0.5 + 0.1;
     player.pitch = -0.08;
@@ -3019,7 +3101,7 @@ window.__g3d = {
 $("loading").classList.add("is-done");
 setTimeout(() => ($("loading").hidden = true), 500);
 const startParam = parseInt(params.get("part"), 10);
-if ([1, 2, 3].includes(startParam)) {
+if ([0, 1, 2, 3].includes(startParam)) {
   if (startParam === 3) world.measures = new Set(loadRec().measures || []);
   startPart(startParam);
 } else {

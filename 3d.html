@@ -46,6 +46,7 @@
       <p class="intro-howto">🕹️ <ruby>左下<rt>ひだりした</rt></ruby>のパッド（キーボードは WASD・<ruby>矢印<rt>やじるし</rt></ruby>キー）で<ruby>歩<rt>ある</rt></ruby>く ／ 👆 ドラッグで<ruby>見回<rt>みまわ</rt></ruby>す ／ <ruby>近<rt>ちか</rt></ruby>づくと<ruby>出<rt>で</rt></ruby>るボタンで「ひろう」「<ruby>対策<rt>たいさく</rt></ruby>する」</p>
       <p class="intro-note">🔊 <ruby>音<rt>おと</rt></ruby>が<ruby>出<rt>で</rt></ruby>ます。<ruby>地震<rt>じしん</rt></ruby>の<ruby>揺<rt>ゆ</rt></ruby>れ・<ruby>警報音<rt>けいほうおん</rt></ruby>の<ruby>演出<rt>えんしゅつ</rt></ruby>があります（<ruby>訓練用<rt>くんれんよう</rt></ruby>）。</p>
       <div class="intro-actions">
+        <button type="button" class="btn btn-practice" id="btn-part0">🔰 はじめての<ruby>人<rt>ひと</rt></ruby>は：れんしゅう（オリエンテーション）</button>
         <button type="button" class="btn btn-primary btn-xl" id="btn-part1">第1部（<ruby>子<rt>こ</rt></ruby>ども<ruby>編<rt>へん</rt></ruby>）から<ruby>遊<rt>あそ</rt></ruby>ぶ</button>
         <button type="button" class="btn btn-teal" id="btn-part2">第2部（おとな<ruby>編<rt>へん</rt></ruby>）から<ruby>試<rt>ため</rt></ruby>す</button>
         <a class="btn btn-ghost" href="index.html">2D<ruby>版<rt>ばん</rt></ruby>タイトルへもどる</a>
@@ -95,6 +96,9 @@
     </div>
     <div class="hud-stat" id="hud-stat">
       <span class="hs-hurt">🩹 ケガ <b id="hud-hurt">0</b></span>
+    </div>
+    <div class="hud-practice" id="hud-practice" hidden aria-label="れんしゅうの手順">
+      <ul class="practice-list" id="practice-list"></ul>
     </div>
     <div class="hud-prep" id="hud-prep" aria-live="polite">
       <span class="hp-count"><ruby>対策済<rt>たいさくず</rt></ruby>み：<b id="prep-count">0</b> / 5</span>
@@ -164,6 +168,28 @@
         <button type="button" class="btn btn-ghost" id="cf-back">もどって<ruby>対策<rt>たいさく</rt></ruby>する</button>
       </div>
     </div>
+  </section>
+
+  <!-- ========== れんしゅうクリア ========== -->
+  <section class="clear3d" id="clear0" hidden aria-labelledby="clear0-heading">
+    <div class="clear3d-inner">
+      <div class="clear3d-hero">
+        <div class="clear3d-medal" aria-hidden="true">🔰🚪</div>
+        <p class="clear3d-part">れんしゅう（オリエンテーション）</p>
+        <h2 class="clear3d-heading" id="clear0-heading">れんしゅうクリア！</h2>
+        <p class="clear3d-lead">うごく・みまわす・<ruby>玄関<rt>げんかん</rt></ruby>へ すすむ・ドアを あける が できたね！</p>
+      </div>
+      <div class="score-row">
+        <div class="score"><span class="score-label">ゴールまでの<ruby>時間<rt>じかん</rt></ruby></span><b class="score-val" id="c0-time"></b></div>
+      </div>
+      <p class="clear3d-note">つぎは <b>本番</b>！ <ruby>地震<rt>じしん</rt></ruby>のあと、45びょう <ruby>以内<rt>いない</rt></ruby>に にげよう。アイテムは 2つまで だよ。</p>
+      <div class="clear3d-actions">
+        <button type="button" class="btn btn-primary btn-xl" id="btn-0to1">第1部（<ruby>子<rt>こ</rt></ruby>ども<ruby>編<rt>へん</rt></ruby>）へ すすむ ▶</button>
+        <button type="button" class="btn btn-ghost" id="btn-0again">もういちど れんしゅう</button>
+        <a class="btn btn-ghost" href="3d.html">タイトルへもどる</a>
+      </div>
+    </div>
+    <footer class="brand">DISASTER PREP JAPAN｜実践防災・あんしんラボ</footer>
   </section>
 
   <!-- ========== 第1部クリア ========== -->
