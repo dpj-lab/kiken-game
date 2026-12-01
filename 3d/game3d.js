@@ -1580,7 +1580,7 @@ const MAP = { s: 14, w: 80, h: 200, pad: 6, top: 16 };
 function sizeMinimap() {
   const vh = window.innerHeight;
   const vw = window.innerWidth;
-  const sc = Math.max(7, Math.min(15, (vh * 0.3) / 13, (vw * 0.17) / 4.8));
+  const sc = Math.max(7, Math.min(vw < 560 ? 10 : 15, (vh * 0.3) / 13, (vw * 0.17) / 4.8));
   MAP.s = sc;
   MAP.w = Math.round(4.8 * sc + MAP.pad * 2);
   MAP.h = Math.round(12.6 * sc + MAP.top + MAP.pad);
