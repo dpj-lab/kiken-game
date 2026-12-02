@@ -675,6 +675,14 @@ body.is-part2 .look-hint { bottom: calc(146px + var(--sb)); }
 .act, .act-info, .gauge { pointer-events: none; }
 .act-btn { pointer-events: auto; }
 
+/* 「準備完了」ボタンは幅を抑える（.btn の max-width:100% より優先） */
+.btn.btn-test { max-width: min(340px, 48vw); }
+@media (max-width: 560px) { .btn.btn-test { max-width: 54vw; } }
+@media (max-height: 500px) { .btn.btn-test { max-width: 34vw; } }
+/* 費用表示：外側の span だけを横並びにし、中の文章（ルビ入り）は普通の行にする */
+.hud-prep span { display: inline; gap: 0; }
+.hud-prep > span { display: inline-flex; align-items: center; gap: 6px; }
+
   </style>
 </head>
 <body>
