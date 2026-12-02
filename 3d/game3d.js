@@ -9,6 +9,9 @@ import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.m
 import * as TX from "./textures.js";
 import * as SND from "./audio3d.js";
 import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js";
+import { svg, injectSprite, drawIcon } from "./icons.js";
+
+injectSprite();
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -33,11 +36,14 @@ try {
   throw e;
 }
 const LQ = params.has("lq"); // テスト用：低画質（影なし・低解像度）
-renderer.setPixelRatio(LQ ? 0.5 : Math.min(window.devicePixelRatio || 1, LOW_POWER ? 1.5 : 2));
+renderer.setPixelRatio(LQ ? 0.5 : Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = !LQ;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// 影は「何かが動いているとき」だけ描き直す（歩いているだけなら影は変わらない）
+renderer.shadowMap.autoUpdate = false;
+let shadowDirty = 4;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.1;
+renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -55,14 +61,15 @@ scene.add(camera);
  * --------------------------------------------------------- */
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, ...o });
 const M = {
-  wall: std({ map: TX.wallTexture([1, 1]), roughness: 0.92 }),
-  wallHall: std({ map: TX.wallTexture([1, 1], [236, 229, 216]), roughness: 0.92 }),
-  ceiling: std({ map: TX.ceilingTexture([1, 1]), roughness: 0.95 }),
+  wall: std({ ...TX.wallMaps(), bumpScale: 0.5, roughness: 0.93 }),
+  wallHall: std({ ...TX.wallMaps([236, 229, 216]), bumpScale: 0.5, roughness: 0.93 }),
+  // 天井：床・壁からの照り返しを少しの自己発光で表現（停電時は消える）
+  ceiling: std({ ...TX.wallMaps([245, 243, 238]), bumpScale: 0.25, roughness: 0.96, emissive: 0x5a544b, emissiveIntensity: 1 }),
   baseboard: std({ color: 0x6b4a33, roughness: 0.6 }),
-  trim: std({ map: TX.woodFurnitureTexture(32, 70, 4), roughness: 0.55 }),
-  woodLight: std({ map: TX.woodFurnitureTexture(34, 64, 5), roughness: 0.55 }),
-  woodMid: std({ map: TX.woodFurnitureTexture(26, 46, 6), roughness: 0.5 }),
-  woodDark: std({ map: TX.woodFurnitureTexture(20, 30, 7), roughness: 0.5 }),
+  trim: std({ ...TX.woodMaps(32, 70, 4), bumpScale: 0.6, roughness: 0.55 }),
+  woodLight: std({ ...TX.woodMaps(34, 64, 5), bumpScale: 0.8, roughness: 0.55 }),
+  woodMid: std({ ...TX.woodMaps(26, 46, 6), bumpScale: 0.8, roughness: 0.5 }),
+  woodDark: std({ ...TX.woodMaps(20, 30, 7), bumpScale: 0.8, roughness: 0.45 }),
   white: std({ color: 0xf3efe8, roughness: 0.5 }),
   ceramic: std({ color: 0xf7f3ea, roughness: 0.25 }),
   black: std({ color: 0x15161a, roughness: 0.45 }),
@@ -71,18 +78,20 @@ const M = {
   darkMetal: std({ color: 0x4a4845, roughness: 0.35, metalness: 0.8 }),
   alu: std({ color: 0xa39a8c, roughness: 0.4, metalness: 0.6 }),
   glass: new THREE.MeshStandardMaterial({
-    color: 0xcfe3ea, roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.16, depthWrite: false,
+    color: 0xd6e8ef, roughness: 0.03, metalness: 0.55, transparent: true, opacity: 0.2, depthWrite: false, envMapIntensity: 1.6,
   }),
-  sofa: std({ map: TX.fabricTexture("#7d8f86"), roughness: 0.95 }),
-  sofaDark: std({ map: TX.fabricTexture("#66776f"), roughness: 0.95 }),
-  cushion: std({ map: TX.fabricTexture("#d9b38c"), roughness: 0.95 }),
-  curtain: std({ map: TX.fabricTexture("#d8c7a6"), roughness: 0.95, side: THREE.DoubleSide }),
-  rug: std({ map: TX.rugTexture(), roughness: 1 }),
+  sofa: std({ ...TX.fabricMaps("#7d8f86", 6), bumpScale: 1.2, roughness: 0.95 }),
+  sofaDark: std({ ...TX.fabricMaps("#66776f", 6), bumpScale: 1.2, roughness: 0.95 }),
+  cushion: std({ ...TX.fabricMaps("#d9b38c", 5), bumpScale: 1.2, roughness: 0.95 }),
+  curtain: std({ ...TX.fabricMaps("#ddcfb3", 3), bumpScale: 0.8, roughness: 0.95, side: THREE.DoubleSide }),
+  rug: std({ ...TX.rugMaps(), bumpScale: 1.5, roughness: 1 }),
+  floor: std({ map: TX.floorMaps().map, bumpMap: TX.floorMaps().bumpMap, bumpScale: 0.9, roughness: 0.55, metalness: 0 }),
+  pages: std({ color: 0xefe6d2, roughness: 0.9 }),
   leaf: std({ color: 0x4f7a4a, roughness: 0.8, side: THREE.DoubleSide }),
   pot: std({ color: 0xc4b6a2, roughness: 0.7 }),
-  tile: std({ map: TX.tileTexture([1, 1]), roughness: 0.6 }),
-  door: std({ map: TX.woodFurnitureTexture(24, 36, 9), roughness: 0.45 }),
-  roomDoor: std({ map: TX.woodFurnitureTexture(33, 72, 10), roughness: 0.5 }),
+  tile: std({ map: TX.tileMaps().map, bumpMap: TX.tileMaps().bumpMap, bumpScale: 1.2, roughness: 0.7 }),
+  door: std({ ...TX.woodMaps(24, 36, 9), bumpScale: 0.7, roughness: 0.42 }),
+  roomDoor: std({ ...TX.woodMaps(33, 72, 10), bumpScale: 0.6, roughness: 0.5 }),
   coffee: std({ color: 0x3b2314, roughness: 0.2 }),
   lampOn: new THREE.MeshStandardMaterial({ color: 0xfff4e0, emissive: 0xffe2b0, emissiveIntensity: 1.6 }),
   shadeFabric: std({ color: 0xe9dcc4, roughness: 0.9, side: THREE.DoubleSide, emissive: 0x3a2a10, emissiveIntensity: 0.5 }),
@@ -94,8 +103,65 @@ const M = {
   plasticClear: new THREE.MeshStandardMaterial({ color: 0xe9eef0, roughness: 0.3, transparent: true, opacity: 0.8 }),
   rubber: std({ color: 0x2c2c2c, roughness: 0.9 }),
 };
-const bookPalette = [0x7a3b2e, 0x2f4f6f, 0xc9a227, 0x4c6b4a, 0xd8cfc0, 0x8a5a83, 0xb65f3a, 0x30343a, 0x9b2f3a, 0x5f7f99, 0xe1d3b1];
-const bookMats = bookPalette.map((c) => std({ color: c, roughness: 0.7 }));
+// 廊下の床：板の向きを90°回転（画像はキャッシュを共有）
+M.floorHall = M.floor.clone();
+for (const k of ["map", "bumpMap"]) {
+  const t = M.floor[k].clone();
+  t.center.set(0.5, 0.5);
+  t.rotation = Math.PI / 2;
+  t.userData = { cached: true };
+  t.needsUpdate = true;
+  M.floorHall[k] = t;
+}
+M.contact = new THREE.MeshBasicMaterial({ map: TX.contactShadowTexture(), transparent: true, depthWrite: false, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+M.ao = new THREE.MeshBasicMaterial({ map: TX.aoStripTexture(), transparent: true, depthWrite: false, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+
+/* ---------------------------------------------------------
+ * 環境マップ（PMREM）：室内の柔らかな映り込み
+ * --------------------------------------------------------- */
+const ENV_BASE = 0.55;
+const ENV_MATS = [];
+(function makeEnvironment() {
+  const pm = new THREE.PMREMGenerator(renderer);
+  const es = new THREE.Scene();
+  const basic = (c, k = 1) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.BackSide });
+  const room = new THREE.Mesh(new THREE.BoxGeometry(10, 5, 14), basic(0x9c8f80));
+  room.position.y = 2.5;
+  es.add(room);
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(10, 14), new THREE.MeshBasicMaterial({ color: 0x5e4836 }));
+  fl.rotation.x = -Math.PI / 2;
+  fl.position.y = 0.01;
+  es.add(fl);
+  const lamp = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.84, 0.62).multiplyScalar(7) }));
+  lamp.rotation.x = Math.PI / 2;
+  lamp.position.set(0, 4.95, 0);
+  es.add(lamp);
+  const win = new THREE.Mesh(new THREE.PlaneGeometry(5, 2.6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.78, 0.88, 1).multiplyScalar(5) }));
+  win.rotation.y = -Math.PI / 2;
+  win.position.set(4.95, 2.3, 0);
+  es.add(win);
+  // 映り込みが見える素材（ガラス・金属・床・木部・陶器など）にだけ環境マップを使う。
+  // マットな壁・天井・布は半球光で十分なので、描画負荷を抑えるために対象外にする。
+  const env = pm.fromScene(es, 0.04).texture;
+  pm.dispose();
+  const list = [
+    [M.glass, 1.6], [M.metal, 1.0], [M.darkMetal, 0.9], [M.alu, 1.0], [M.screen, 1.2], [M.ceramic, 0.8], [M.white, 0.5],
+    [M.floor, 0.7], [M.floorHall, 0.7], [M.tile, 0.5], [M.woodLight, 0.6], [M.woodMid, 0.6], [M.woodDark, 0.7], [M.trim, 0.5],
+    [M.door, 0.7], [M.roomDoor, 0.6], [M.plasticClear, 0.8], [M.black, 0.6],
+  ];
+  for (const [m, k] of list) {
+    m.envMap = env;
+    m.envMapIntensity = k * ENV_BASE * 1.6;
+    m.userData.envBase = m.envMapIntensity;
+  }
+  ENV_MATS.push(...list.map(([m]) => m));
+})();
+
+const bookPalette = [0x7a3b2e, 0x2f4f6f, 0xb8902a, 0x4c6b4a, 0xd8cfc0, 0x6f4f78, 0xa6582f, 0x30343a, 0x8e2f3a, 0x5f7f99, 0xe1d3b1, 0x3f5f5a];
+const bookMats = bookPalette.map((c) => std({ color: c, roughness: 0.72 }));
+// 本：背表紙（+x 面）に帯・タイトル線のテクスチャ、上面は紙の色
+const spineMats = Array.from({ length: 24 }, (_, i) => std({ map: TX.spineTexture(i), roughness: 0.68 }));
+const bookMaterialSet = spineMats.map((sp, i) => [sp, bookMats[i % 12], M.pages, bookMats[i % 12], bookMats[i % 12], bookMats[i % 12]]);
 
 /* ---------------------------------------------------------
  * ジオメトリ ヘルパー
@@ -209,15 +275,14 @@ const R = {}; // シーン内の参照（パートごとに作り直す）
 /** いま遊んでいる世界：part 1=子ども編 2=おとな編 3=検証ラン／measures=実施した事前対策 */
 const world = { part: 1, measures: new Set() };
 const has = (id) => world.measures.has(id);
-const isQuake = () => world.part !== 2;
+const isQuake = () => world.part === 1 || world.part === 3; // 0=れんしゅう（地震なし）
+const isPractice = () => world.part === 0;
 
 function buildShell() {
   // 床
-  floorPlane(-2.4, 2.4, 0, 6, 0, std({ map: TX.woodFloorTexture([1, 1]), roughness: 0.5 }), 1.25);
-  const hallTex = TX.woodFloorTexture([1, 1]);
-  hallTex.center.set(0.5, 0.5);
-  hallTex.rotation = Math.PI / 2;
-  floorPlane(-0.65, 0.65, STEP_Z, 0.05, 0, std({ map: hallTex, roughness: 0.5 }), 1.25);
+  floorPlane(-2.4, 2.4, 0, 6, 0, M.floor, 1.25);
+  // 廊下は板の向きを90°回転（テクスチャはキャッシュを共有し、回転だけ別にする）
+  floorPlane(-0.65, 0.65, STEP_Z, 0.05, 0, M.floorHall, 1.25);
   floorPlane(-0.95, 0.95, -6.6, STEP_Z, GENKAN_Y, M.tile, 0.9);
   // 上がり框（段差の木）
   BB(M.woodMid, -0.95, 0.95, GENKAN_Y, 0.004, STEP_Z - 0.06, STEP_Z + 0.04);
@@ -414,8 +479,11 @@ function buildLiving() {
       if (z + t > end) break;
       const h = 0.2 + rnd() * 0.12;
       const d = 0.17 + rnd() * 0.08;
-      const mat = bookMats[Math.floor(rnd() * bookMats.length)];
-      const book = B(d, h, t, mat, -0.02 - d / 2, y + 0.022, z + t / 2, shelf);
+      const book = new THREE.Mesh(new THREE.BoxGeometry(d, h, t), bookMaterialSet[Math.floor(rnd() * bookMaterialSet.length)]);
+      book.position.set(-0.02 - d / 2, y + 0.022 + h / 2, z + t / 2);
+      book.castShadow = false;
+      book.receiveShadow = true;
+      shelf.add(book);
       book.userData = { t, h, d, row };
       if (rnd() < 0.12) book.rotation.x = (rnd() - 0.5) * 0.25;
       R.books.push(book);
@@ -463,9 +531,15 @@ function buildLiving() {
   R.outsideWin = outside;
   // カーテンレールとカーテン
   BB(M.alu, wx - 0.12, wx - 0.08, 2.16, 2.2, 0.3, 2.7);
-  const curtainGeo = new THREE.PlaneGeometry(0.42, 1.95, 16, 1);
+  // ドレープ（ひだ）が下にいくほど深くなるカーテン
+  const curtainGeo = new THREE.PlaneGeometry(0.46, 1.95, 48, 10);
   const pos = curtainGeo.attributes.position;
-  for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 38) * 0.03);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const v = 1 - (pos.getY(i) + 0.975) / 1.95; // 上0 → 下1
+    pos.setZ(i, Math.sin(x * 42) * (0.022 + 0.026 * v) + Math.sin(x * 13 + 1) * 0.006);
+    pos.setX(i, x * (1 + 0.08 * v));
+  }
   curtainGeo.computeVertexNormals();
   for (const cz of [0.42, 2.58]) {
     const c = new THREE.Mesh(curtainGeo, M.curtain);
@@ -835,10 +909,11 @@ function buildGenkan() {
   sx2.fillStyle = "#fff";
   sx2.textAlign = "center";
   sx2.textBaseline = "middle";
-  sx2.font = "bold 92px sans-serif";
-  sx2.fillText("🏃 EXIT", 256, 78);
-  sx2.font = "bold 50px sans-serif";
-  sx2.fillText("げんかん", 256, 150);
+  drawIcon(sx2, "exit", 118, 80, 84, "#fff", 2.6);
+  sx2.font = "bold 92px 'Noto Sans JP', sans-serif";
+  sx2.fillText("EXIT", 300, 82);
+  sx2.font = "bold 46px 'Noto Sans JP', sans-serif";
+  sx2.fillText("非常口・玄関", 256, 152);
   const stx = new THREE.CanvasTexture(sc2);
   stx.colorSpace = THREE.SRGBColorSpace;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.25), new THREE.MeshBasicMaterial({ map: stx, fog: false }));
@@ -919,22 +994,88 @@ function buildGenkan() {
  * ライト
  * --------------------------------------------------------- */
 const L = {};
+/* ---------------------------------------------------------
+ * 仕上げのディテール：接地影・壁際の陰影（簡易AO）・廻り縁
+ * --------------------------------------------------------- */
+function contactShadow(x, z, w, d, y = 0) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), M.contact);
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, y + 0.004, z);
+  m.renderOrder = 1;
+  scene.add(m);
+  return m;
+}
+function flipV(geo) {
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
+  uv.needsUpdate = true;
+}
+/** 壁際の陰影：(x1,z1)→(x2,z2) の壁に沿って、内向き法線 (nx,nz) 側へ帯を貼る */
+function aoStrip(x1, z1, x2, z2, nx, nz, y0, top = false, h = 0.32) {
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  // 壁面（縦）の帯
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(len, h), M.ao);
+  wall.position.set((x1 + x2) / 2 + nx * 0.003, top ? y0 - h / 2 : y0 + h / 2, (z1 + z2) / 2 + nz * 0.003);
+  wall.rotation.y = Math.atan2(nx, nz);
+  if (!top) flipV(wall.geometry); // 下（床側）が濃くなるように
+  scene.add(wall);
+  // 床（または天井）側の帯
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(len, h * 0.8), M.ao);
+  fl.rotation.order = "YXZ";
+  fl.rotation.y = Math.atan2(nx, nz);
+  fl.rotation.x = top ? Math.PI / 2 : -Math.PI / 2;
+  fl.position.set((x1 + x2) / 2 + nx * h * 0.4, top ? y0 - 0.003 : y0 + 0.003, (z1 + z2) / 2 + nz * h * 0.4);
+  if (top) flipV(fl.geometry); // 壁側が濃くなるように
+  scene.add(fl);
+}
+function buildDetails() {
+  // 家具の接地影
+  contactShadow(0.7, 5.6, 2.5, 1.1);
+  contactShadow(0.8, 4.4, 1.25, 0.85);
+  contactShadow(-2.12, 4.6, 0.7, 1.9);
+  contactShadow(-2.2, 2.6, 0.7, 1.2);
+  contactShadow(-2.0, 0.45, 0.55, 0.55);
+  contactShadow(0.78, -5.72, 0.55, 1.45, GENKAN_Y);
+  contactShadow(2.0, 1.5, 0.5, 2.0); // 窓下
+  // 壁際の陰影（床側）
+  const A = [
+    [-2.4, 0, -2.4, 6, 1, 0], [-2.4, 6, 2.4, 6, 0, -1], [2.4, 6, 2.4, 2.42, -1, 0], [2.4, 0.58, 2.4, 0, -1, 0],
+    [-2.4, 0, -0.65, 0, 0, 1], [0.65, 0, 2.4, 0, 0, 1],
+    [-0.65, 0, -0.65, STEP_Z, 1, 0], [0.65, 0, 0.65, STEP_Z, -1, 0],
+  ];
+  for (const [x1, z1, x2, z2, nx, nz] of A) aoStrip(x1, z1, x2, z2, nx, nz, 0);
+  for (const [x1, z1, x2, z2, nx, nz] of [[-0.95, STEP_Z, -0.95, -6.6, 1, 0], [0.95, STEP_Z, 0.95, -6.6, -1, 0], [-0.95, -6.6, 0.95, -6.6, 0, 1]]) {
+    aoStrip(x1, z1, x2, z2, nx, nz, GENKAN_Y);
+  }
+  // 天井側の陰影
+  for (const [x1, z1, x2, z2, nx, nz] of [...A, [-0.95, STEP_Z, -0.95, -6.6, 1, 0], [0.95, STEP_Z, 0.95, -6.6, -1, 0]]) {
+    aoStrip(x1, z1, x2, z2, nx, nz, 2.4, true, 0.22);
+  }
+  // 廊下・玄関の廻り縁
+  BB(M.trim, -0.65, -0.625, 2.37, 2.4, STEP_Z, 0, scene, { cast: false });
+  BB(M.trim, 0.625, 0.65, 2.37, 2.4, STEP_Z, 0, scene, { cast: false });
+  BB(M.trim, -0.95, -0.925, 2.37, 2.4, -6.6, STEP_Z, scene, { cast: false });
+  BB(M.trim, 0.925, 0.95, 2.37, 2.4, -6.6, STEP_Z, scene, { cast: false });
+  BB(M.trim, -2.4, 2.4, 2.37, 2.4, 5.975, 6, scene, { cast: false });
+}
+
 function buildLights() {
-  L.hemi = new THREE.HemisphereLight(0xfff1e0, 0x5a4636, 0.75);
+  // 窓からの自然光（やや寒色）＋天井照明（暖色）の組み合わせ
+  L.hemi = new THREE.HemisphereLight(0xe6eef8, 0x8c7a66, 0.6);
   scene.add(L.hemi);
 
-  L.living = new THREE.SpotLight(0xffd9a8, 34, 0, 1.2, 0.7, 2);
+  L.living = new THREE.SpotLight(0xffd6a0, 30, 0, 1.2, 0.75, 2);
   L.living.position.set(0, 2.34, 3);
   L.living.target.position.set(0, 0, 3);
   L.living.castShadow = true;
-  L.living.shadow.mapSize.set(LOW_POWER ? 1024 : 2048, LOW_POWER ? 1024 : 2048);
+  L.living.shadow.mapSize.set(1024, 1024);
   L.living.shadow.bias = -0.0004;
   L.living.shadow.normalBias = 0.02;
   L.living.shadow.camera.near = 0.2;
   L.living.shadow.camera.far = 8;
   scene.add(L.living, L.living.target);
 
-  L.sun = new THREE.DirectionalLight(0xffc48a, 2.2);
+  L.sun = new THREE.DirectionalLight(0xe8f0ff, 1.9);
   L.sun.position.set(7, 3.4, 0.6);
   L.sun.target.position.set(0, 0, 1.9);
   L.sun.castShadow = true;
@@ -945,7 +1086,7 @@ function buildLights() {
   scene.add(L.sun, L.sun.target);
 
   // 天井・壁上部を照らす補助光（照明器具からの拡散光）
-  L.livingFill = new THREE.PointLight(0xffe2bc, 5, 0, 2);
+  L.livingFill = new THREE.PointLight(0xffdfb4, 4.2, 0, 2);
   L.livingFill.position.set(0, 2.0, 3);
   scene.add(L.livingFill);
   L.hallFill = new THREE.PointLight(0xffe2bc, 1.6, 0, 2);
@@ -986,14 +1127,18 @@ function buildLights() {
     return pl;
   });
 
-  L.base = { hemi: 0.75, living: 34, sun: 2.2, hall: 16, genkan: 3.2 };
+  L.base = { hemi: 0.6, living: 30, sun: 1.9, hall: 16, genkan: 3.2 };
 }
 
 /** 明るさ（0〜1）を照明に反映 */
 const lightLevel = { living: 1, hall: 1, genkan: 1, hemi: 1 };
 function applyLights() {
   L.living.intensity = L.base.living * lightLevel.living;
-  L.livingFill.intensity = 5 * lightLevel.living;
+  L.livingFill.intensity = 4.2 * lightLevel.living;
+  M.ceiling.emissiveIntensity = Math.max(lightLevel.living, lightLevel.hall) * 0.9;
+  // 停電時は環境光（映り込み）も落とし、懐中電灯・センサーライトが映えるように
+  const envK = 0.12 + 0.88 * Math.min(1, lightLevel.hemi);
+  for (const m of ENV_MATS) m.envMapIntensity = m.userData.envBase * envK;
   L.hallFill.intensity = 1.6 * lightLevel.hall;
   L.hall.intensity = L.base.hall * lightLevel.hall;
   L.genkan.intensity = L.base.genkan * lightLevel.genkan;
@@ -1019,7 +1164,8 @@ const ease = {
 function tween(dur, fn, e = ease.inOut) {
   return new Promise((res) => tweens.push({ t: 0, dur: Math.max(0.0001, dur), fn, e, res }));
 }
-const wait = (sec) => tween(sec, () => {}, ease.linear);
+// 待ち時間だけのトゥイーン（見た目は動かない＝影の再計算はいらない）
+const wait = (sec) => new Promise((res) => tweens.push({ t: 0, dur: Math.max(0.0001, sec), fn: () => {}, e: ease.linear, res, idle: true }));
 
 const fallers = [];
 function drop(obj, { vel, ang = new THREE.Vector3(), floorY = 0, restY = 0.02, restQuat = null, onLand = null, bounce = 0.25, sound = "tap" }) {
@@ -1190,12 +1336,13 @@ const FURN = [
 /** 動かせる箱（廊下の荷物）の当たり判定：[x1, x2, z1, z2, 箱の番号] */
 function boxObstacles() {
   if (!R.boxObst || R.boxesGone) return [];
-  return R.boxObst.map((b, i) => [...b, i]).filter((b) => !R.boxMoved[b[4]]);
+  // 地震前は上の段ボール（1番）は箱Aの上に積んであるので、床の当たり判定はなし
+  return R.boxObst.map((b, i) => [...b, i]).filter((b) => !R.boxMoved[b[4]] && (isQuake() || b[4] !== 1));
 }
 function obstacles() {
   const list = FURN.slice();
   list.push(...boxObstacles());
-  if (world.part === 2 && R.doorObst) list.push(...R.doorObst);
+  if ((world.part === 2 || isPractice()) && R.doorObst) list.push(...R.doorObst);
   return list;
 }
 /** その場所に立てない理由：null（立てる）| "area" | "furn" | "box" */
@@ -1423,7 +1570,7 @@ function updateMarkers(t) {
     if (m.kind === "item") m.sprite.visible = m.follow.visible && (m.id === "dummy" ? !attempt.dummy : !eq[m.id]) && (state === "play" || state === "action");
     if (m.kind === "measure") {
       const done = has(m.id);
-      m.sprite.material.map = done ? getTex("ok", TX.okMarkerTexture) : getTex("wrench", () => TX.iconMarkerTexture("🔧"));
+      m.sprite.material.map = done ? getTex("ok", TX.okMarkerTexture) : getTex("wrench", () => TX.iconMarkerTexture("wrench", "rgba(31, 78, 71, 0.95)"));
       m.sprite.scale.setScalar(done ? 0.17 : m.size + Math.sin(t * 4) * 0.025);
     }
   }
@@ -1432,14 +1579,17 @@ function updateMarkers(t) {
 /* ---------------------------------------------------------
  * 世界の作り直し（パート切り替え・リトライ）
  * --------------------------------------------------------- */
-const SHARED_MATS = new Set([...Object.values(M), ...bookMats]);
+const SHARED_MATS = new Set([...Object.values(M), ...bookMats, ...spineMats]);
 function disposeTree(o) {
   o.traverse((c) => {
     if (c.geometry) c.geometry.dispose();
     const mats = c.material ? (Array.isArray(c.material) ? c.material : [c.material]) : [];
     for (const m of mats) {
       if (SHARED_MATS.has(m)) continue;
-      if (m.map && !Object.values(markerTex).includes(m.map)) m.map.dispose();
+      for (const k of ["map", "bumpMap", "roughnessMap"]) {
+        const t = m[k];
+        if (t && !t.userData?.cached && !Object.values(markerTex).includes(t)) t.dispose();
+      }
       m.dispose();
     }
     if (c.isLight && c.shadow && c.shadow.map) c.shadow.map.dispose();
@@ -1454,6 +1604,7 @@ function resetWorld() {
   markers.length = 0;
   pendSwing = { amp: 0, t: 0 };
   shake = 0;
+  shadowDirty = 4;
   timeScale = 1;
   blackout = false;
   SND.stopRumble();
@@ -1473,8 +1624,15 @@ function resetWorld() {
   buildLiving();
   buildHallway();
   buildGenkan();
+  buildDetails();
   buildLights();
   applyLights();
+  // 小さな物は影を落とさない（シャドウ計算の負荷を減らす）
+  scene.traverse((o) => {
+    if (!o.isMesh || !o.castShadow) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    if (o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z) < 0.09) o.castShadow = false;
+  });
   R.doorObst = [[-0.86, -0.5, -6.06, -5.64], [-0.87, -0.63, -6.5, -6.26]]; // 第2部の収納ケース・傘立て
   R.doorCleared = false;
   R.headFell = false;
@@ -1515,13 +1673,16 @@ function resetWorld() {
   if (isQuake()) {
     for (const id of [...Object.keys(ITEMS), "dummy"]) {
       const icon = id === "dummy" ? DUMMY.icon : ITEMS[id].icon;
-      addMarker(getTex("item-" + id, () => TX.iconMarkerTexture(icon, "rgba(111, 174, 159, 0.95)")), null, {
+      addMarker(getTex("item-" + id, () => TX.iconMarkerTexture(icon, "rgba(228, 111, 46, 0.95)")), null, {
         follow: R[id], kind: "item", id, dy: id === "cushion" ? 0.32 : id === "dummy" ? 0.3 : 0.42, size: 0.24,
       });
     }
-  } else {
+  } else if (world.part === 2) {
     for (const m of MEASURES) addMarker(null, MPOINT[m.id].marker, { kind: "measure", id: m.id, size: 0.3 });
   }
+  if (isPractice()) R.doorCleared = true; // れんしゅう：ドアの前はすっきり
+  practice = { moved: 0, looked: 0, hall: false };
+  lastPractice = "";
 
   player.x = -0.45;
   player.z = 4.85;
@@ -1551,7 +1712,8 @@ const ui = {
 };
 let toastTimer = 0;
 function toast(msg, good = false, ms = 2800) {
-  ui.toast.innerHTML = furi(msg);
+  const m = String(msg);
+  ui.toast.innerHTML = (m.startsWith("[[i:") ? "" : svg(good ? "check" : "info")) + `<span>${furi(m)}</span>`;
   ui.toast.classList.toggle("is-good", good);
   ui.toast.classList.add("is-show");
   clearTimeout(toastTimer);
@@ -1645,16 +1807,12 @@ function drawMinimap() {
       const done = has(m.id);
       c.beginPath();
       c.arc(mx(px), mz(pz), Math.max(4, S * 0.32), 0, Math.PI * 2);
-      c.fillStyle = done ? "#5fb18c" : "#f2a03d";
+      c.fillStyle = done ? "#2e9f7c" : "#e46f2e";
       c.fill();
       c.strokeStyle = "#fff";
       c.lineWidth = 1.5;
       c.stroke();
-      c.fillStyle = "#fff";
-      c.font = `bold ${Math.max(8, Math.round(S * 0.5))}px sans-serif`;
-      c.textBaseline = "middle";
-      c.fillText(done ? "✓" : "!", mx(px), mz(pz) + 0.5);
-      c.textBaseline = "alphabetic";
+      drawIcon(c, done ? "check" : "wrench", mx(px), mz(pz), Math.max(6, S * 0.42), "#fff", 3);
     }
   }
   // プレイヤー（向きつき矢印）
@@ -1682,7 +1840,7 @@ function drawMinimap() {
 let lastDir = "";
 function updateExitDir() {
   const el = $("exit-dir");
-  const show = isQuake() && (state === "play" || state === "action");
+  const show = (isQuake() || isPractice()) && (state === "play" || state === "action");
   if (!show) {
     if (!el.hidden) { el.hidden = true; lastDir = ""; layoutVars(); }
     return;
@@ -1695,15 +1853,16 @@ function updateExitDir() {
   let dist = Math.hypot(dx, dz) + (inLiving ? 6.3 : 0);
   const d = angleDelta(player.yaw, Math.atan2(-dx, -dz));
   let arrow;
-  if (Math.abs(d) < 0.45) arrow = "▲";
-  else if (Math.abs(d) > 2.5) arrow = "▼";
-  else arrow = d > 0 ? "◀" : "▶";
+  if (Math.abs(d) < 0.45) arrow = "up";
+  else if (Math.abs(d) > 2.5) arrow = "down";
+  else arrow = d > 0 ? "left" : "right";
   dist = Math.max(0, Math.round(dist));
   const key = `${arrow}${dist}`;
   if (key === lastDir) return;
   lastDir = key;
-  const label = `<span class="ed-arrow">${arrow}</span> げんかん <b>EXIT</b> <small>あと${dist}m</small>${arrow === "▼" ? "<small>（うしろ）</small>" : ""}`;
-  el.innerHTML = arrow === "▶" ? `げんかん <b>EXIT</b> <small>あと${dist}m</small> <span class="ed-arrow">▶</span>` : label;
+  const ar = `<span class="ed-arrow">${svg(arrow)}</span>`;
+  const body = `<span>${furi("{玄関|げんかん}")} <b>EXIT</b></span> <small>あと${dist}m${arrow === "down" ? furi("（{後|うし}ろ）") : ""}</small>`;
+  el.innerHTML = arrow === "right" ? `${body}${ar}` : `${ar}${body}`;
   el.dataset.dir = arrow;
   if (el.hidden) { el.hidden = false; layoutVars(); }
 }
@@ -1733,7 +1892,8 @@ function guide(msg, warn = false) {
     return;
   }
   ui.guide.hidden = false;
-  ui.guide.innerHTML = furi(msg);
+  const m = String(msg);
+  ui.guide.innerHTML = (m.startsWith("[[i:") ? "" : svg(warn ? "warn" : "route")) + `<span>${furi(m)}</span>`;
   ui.guide.classList.toggle("is-warn", warn);
   layoutVars();
 }
@@ -1746,20 +1906,24 @@ function fmtClock(sec) {
   const s = Math.floor(sec);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
-const fmtSec = (sec) => `${sec.toFixed(1)}<small>びょう</small>`;
+const fmtSec = (sec) => `${sec.toFixed(1)}<small>${furi("{秒|びょう}")}</small>`;
 
 function renderHUD() {
   const p2 = world.part === 2;
+  const pr = isPractice();
   const labels = {
-    1: `<b>第1部</b> {子|こ}ども{編|へん}<small>👧100cm</small>`,
-    2: `<b>第2部</b> おとな{編|へん}<small>🧑170cm</small>`,
-    3: `<b>第3部</b> {検証|けんしょう}ラン<small>👧100cm</small>`,
+    1: `<b>第1部</b><span>{子|こ}ども{編|へん}</span><small>[[i:child]] 100cm</small>`,
+    2: `<b>第2部</b><span>おとな{編|へん}</span><small>[[i:adult]] 170cm</small>`,
+    3: `<b>第3部</b><span>{検証|けんしょう}ラン</span><small>[[i:child]] 100cm</small>`,
+    0: `<b>れんしゅう</b><span>オリエンテーション</span><small>[[i:child]] 100cm</small>`,
   };
   $("hud-part").innerHTML = furi(labels[world.part]);
   $("hud-part").dataset.part = world.part;
-  $("hud-equip").hidden = p2;
-  $("hud-stat").hidden = p2;
-  $("hud-timer").hidden = p2;
+  $("hud-equip").hidden = p2 || pr;
+  $("hud-stat").hidden = p2 || pr;
+  $("hud-timer").hidden = p2 || pr;
+  $("hud-practice").hidden = !pr;
+  if (pr) renderPractice();
   $("hud-prep").hidden = !p2;
   $("btn-test").hidden = !p2;
   document.body.classList.toggle("is-part2", p2);
@@ -1774,10 +1938,10 @@ function renderHUD() {
       li.className = "is-on";
       li.dataset.item = id;
       li.title = plain(it.name);
-      li.innerHTML = `<span class="eq-icon">${it.icon}</span><span class="eq-name">${furi(it.name)}</span>`;
+      li.innerHTML = `<span class="eq-icon">${svg(it.icon)}</span><span class="eq-name">${furi(it.name)}</span>`;
     } else {
       li.className = "is-empty";
-      li.innerHTML = `<span class="eq-icon">＋</span><span class="eq-name">あき</span>`;
+      li.innerHTML = `<span class="eq-icon">${svg("bag")}</span><span class="eq-name">${furi("{空|あ}き")}</span>`;
     }
     ul.appendChild(li);
   }
@@ -1785,7 +1949,7 @@ function renderHUD() {
     const li = document.createElement("li");
     li.className = "is-dummy";
     li.title = "ゲーム機（役に立たない）";
-    li.innerHTML = `<span class="eq-icon">${DUMMY.icon}</span><span class="eq-name">${furi("{役|やく}に{立|た}たない")}</span>`;
+    li.innerHTML = `<span class="eq-icon">${svg(DUMMY.icon)}</span><span class="eq-name">${furi("{役|やく}に{立|た}たない")}</span>`;
     ul.appendChild(li);
   }
   $("hud-hurt").textContent = run.injuries;
@@ -1917,7 +2081,7 @@ async function quakeIntro({ quick = false } = {}) {
   SND.playClick();
   tween(1.2, (k) => {
     lightLevel.hemi = 1 - k * 0.78;
-    L.sun.intensity = L.base.sun * (1 - k * 0.55);
+    L.sun.intensity = L.base.sun * (1 - k * 0.65);
     scene.fog.color.lerpColors(FOG_DAY, FOG_DARK, k);
     scene.background.copy(scene.fog.color);
   });
@@ -2076,7 +2240,7 @@ async function cushionGuard() {
   });
   await wait(0.35);
   SND.playThud(0.4);
-  toast("ゴツン！ {余震|よしん}で{物|もの}が{落|お}ちてきたけど、クッションで{頭|あたま}を{守|まも}れた！", true, 3200);
+  toast("ゴツン！ {余震|よしん}で{物|もの}が{落|お}ちてきたが、クッションで{頭|あたま}を{守|まも}れました。", true, 3200);
   await wait(1.2);
   if (g !== gen) return;
   shake = 0;
@@ -2160,7 +2324,7 @@ async function die(id) {
 function showGameOver(id) {
   const h = id === "timeout" ? TIMEOUT : HAZARDS[id];
   const mono = id === "timeout" && attempt.dummy; // ダミーを拾って時間切れ →「モノより いのち！」
-  $("go-icon").textContent = mono ? DUMMY.icon : h.icon;
+  $("go-icon").innerHTML = svg(mono ? DUMMY.icon : h.icon);
   $("go-name").innerHTML = furi(h.name);
   $("go-why").innerHTML = furi(h.why);
   $("go-hint").innerHTML = furi(h.hint);
@@ -2202,6 +2366,7 @@ function findAction() {
     if ((has("door") || R.doorCleared) && z < -5.62) return { type: "door" };
     return null;
   }
+  if (isPractice()) return z < -5.62 ? { type: "door" } : null;
   let best = null;
   for (const m of MEASURES) {
     const p = MPOINT[m.id];
@@ -2218,7 +2383,7 @@ async function runGauge(sec, label) {
   $("act-info").hidden = true;
   ui.actBtn.hidden = true;
   $("gauge").hidden = false;
-  $("gauge-label").innerHTML = furi(label);
+  $("gauge-label").innerHTML = furi(String(label).replace(/^((?:\[\[i:[a-z]+\]\])?)([\s\S]*)$/, "$1<span>$2</span>"));
   const fill = $("gauge-fill");
   fill.style.width = "0%";
   await tween(sec, (k) => { fill.style.width = `${(k * 100).toFixed(1)}%`; }, ease.linear);
@@ -2231,6 +2396,7 @@ async function runGauge(sec, label) {
 const ITEM_FLOOR_Y = { slippers: 0, flashlight: 0.04, cushion: 0.25 };
 /** アイテムを床に置く（持ちかえのとき） */
 function putDown(id, x, z) {
+  shadowDirty = Math.max(shadowDirty, 2);
   const o = R[id];
   o.visible = true;
   o.scale.setScalar(o.userData.baseScale || 1);
@@ -2247,9 +2413,9 @@ function wrapLabel(el) {
   el.appendChild(span);
 }
 function setBtn(el, html) {
-  el.innerHTML = `<span class="btn-label">${html}</span>`;
+  el.innerHTML = html;
 }
-document.querySelectorAll(".btn").forEach(wrapLabel);
+
 
 function updateAction() {
   const a = findAction();
@@ -2269,36 +2435,36 @@ function updateAction() {
   ui.act.hidden = false;
   if (a.type === "item") {
     const it = ITEMS[a.id];
-    setBtn(btn, `${it.icon} ${it.verb}<small>（${furi(it.name)}）</small>`);
+    setBtn(btn, `${svg(it.icon)}拾う<small>${plain(it.name)}</small>`);
     btn.classList.add("is-item");
   } else if (a.type === "dummy") {
-    setBtn(btn, `${DUMMY.icon} ${DUMMY.verb}<small>（${furi(DUMMY.name)}）</small>`);
+    setBtn(btn, `${svg(DUMMY.icon)}拾う<small>${plain(DUMMY.name)}</small>`);
     btn.classList.add("is-item");
   } else if (a.type === "box") {
-    setBtn(btn, furi("📦 どかす<small>（{荷物|にもつ}）</small>"));
+    setBtn(btn, `${svg("box")}どかす<small>荷物</small>`);
     btn.classList.add("is-clear");
   } else if (a.type === "clear") {
-    setBtn(btn, furi("☂️ どかす<small>（{傘立|かさた}て・{荷物|にもつ}）</small>"));
+    setBtn(btn, `${svg("umbrella")}どかす<small>傘立て・荷物</small>`);
     btn.classList.add("is-clear");
   } else if (a.type === "door") {
-    setBtn(btn, furi("🚪 ドアをあけて{外|そと}へ！"));
+    setBtn(btn, `${svg("exit")}ドアを開けて外へ`);
     btn.classList.add("is-door");
   } else {
     const m = MEASURES.find((mm) => mm.id === a.id);
     const done = has(a.id);
     info.hidden = false;
-    $("act-place").innerHTML = furi(`${m.icon} ${m.place}`);
+    $("act-place").innerHTML = `${svg(m.icon)}<span>${furi(m.place)}</span>`;
     $("act-name").innerHTML = furi(m.name);
     $("act-cost").innerHTML = m.cost === 0
-      ? furi("{目安|めやす}：<b>0{円|えん}</b> <span class=\"tag-zero\">{今日|きょう}からできる！</span>")
-      : furi(`{目安|めやす}：<b>${yen(m.cost)}{円|えん}</b>`);
+      ? furi("[[i:yen]]<span>{費用|ひよう}の{目安|めやす} <b>0{円|えん}</b></span> <span class=\"tag-zero\">{今日|きょう}からできる</span>")
+      : furi(`[[i:yen]]<span>{費用|ひよう}の{目安|めやす} <b>${yen(m.cost)}{円|えん}</b></span>`);
     $("act-desc").innerHTML = furi(m.desc);
     if (done) {
-      setBtn(btn, furi("✓ {対策|たいさく}ずみ"));
+      setBtn(btn, `${svg("check")}対策済み`);
       btn.disabled = true;
       btn.classList.add("is-done");
     } else {
-      setBtn(btn, furi("🔧 {対策|たいさく}する"));
+      setBtn(btn, `${svg("wrench")}対策する`);
       btn.classList.add("is-measure");
     }
   }
@@ -2311,7 +2477,7 @@ async function doAction() {
   if (a.type === "item") {
     state = "action";
     const it = ITEMS[a.id];
-    if (!(await runGauge(1.6, `${it.icon} ${it.name}を {手|て}に とっている…`))) return;
+    if (!(await runGauge(1.6, `[[i:${it.icon}]]${it.name}を{手|て}に{取|と}っています…`))) return;
     ui.act.hidden = true;
     const o = R[a.id];
     if (o.userData.baseScale == null) o.userData.baseScale = o.scale.x;
@@ -2340,7 +2506,7 @@ async function doAction() {
     }
     SND.playPickup();
     if (dropped) {
-      toast(`🎒 もてるのは2つまで！ ${ITEMS[dropped].icon}${ITEMS[dropped].name}を {置|お}いて、${it.icon}${it.name}に もちかえた`, false, 3400);
+      toast(`[[i:bag]]{持|も}てるのは2つまで。${ITEMS[dropped].name}を{置|お}いて、${it.name}に{持|も}ち{替|か}えました。`, false, 3400);
     } else {
       toast(it.got, true, 3000);
     }
@@ -2352,7 +2518,7 @@ async function doAction() {
   } else if (a.type === "dummy") {
     // 誘惑ダミー：時間だけ大きく消費（もちもの枠は使わない）
     state = "action";
-    if (!(await runGauge(3.0, `${DUMMY.icon} ${DUMMY.name}を ひろっている…`))) return;
+    if (!(await runGauge(3.0, `[[i:${DUMMY.icon}]]${DUMMY.name}を{拾|ひろ}っています…`))) return;
     ui.act.hidden = true;
     R.dummy.visible = false;
     attempt.dummy = true;
@@ -2363,7 +2529,7 @@ async function doAction() {
     lastAction = "";
   } else if (a.type === "box") {
     state = "action";
-    if (!(await runGauge(1.5, "📦 {荷物|にもつ}を どかしている…"))) return;
+    if (!(await runGauge(1.5, "[[i:box]]{荷物|にもつ}をどかしています…"))) return;
     ui.act.hidden = true;
     const i = a.id;
     R.boxMoved[i] = true;
@@ -2376,12 +2542,12 @@ async function doAction() {
     });
     o.visible = false;
     if (g !== gen) return;
-    toast("{荷物|にもつ}を どかした！ ゆっくり {進|すす}もう", true, 2000);
+    toast("{荷物|にもつ}をどかしました。ゆっくり{進|すす}もう。", true, 2000);
     state = "play";
     lastAction = "";
   } else if (a.type === "clear") {
     state = "action";
-    if (!(await runGauge(1.5, "☂️ {傘立|かさた}てと {荷物|にもつ}を どかしている…"))) return;
+    if (!(await runGauge(1.5, "[[i:umbrella]]{傘立|かさた}てと{荷物|にもつ}をどかしています…"))) return;
     ui.act.hidden = true;
     const us = R.umbrella;
     const sc = R.storage;
@@ -2399,7 +2565,7 @@ async function doAction() {
     SND.playTap(0.3);
     R.doorCleared = true;
     SND.playChime();
-    toast("ドアの{前|まえ}をすっきり{片|かた}づけた！ これでドアを{開|あ}けられる", true, 2600);
+    toast("ドアの{前|まえ}を{片|かた}づけました。これでドアを{開|あ}けられます。", true, 2600);
     state = "play";
     lastAction = "";
   } else if (a.type === "door") {
@@ -2413,11 +2579,11 @@ async function doAction() {
     await MEASURE_FX[a.id](true);
     if (g !== gen) return;
     SND.playPickup();
-    toast(`✅ ${m.done}`, true, 3000);
+    toast(m.done, true, 3000);
     state = "play";
     lastAction = "";
     if (world.measures.size === MEASURES.length) {
-      guide("5つすべて{対策|たいさく}できた！「じゅんび{完了|かんりょう}！{地震|じしん}テストを{開始|かいし}」をおそう");
+      guide("5つすべて{対策|たいさく}できました。「{準備|じゅんび}{完了|かんりょう}！{地震|じしん}テストを{開始|かいし}」を{押|お}そう。");
       $("btn-test").classList.add("is-ready");
     }
   }
@@ -2461,9 +2627,15 @@ function showClear() {
   state = "clear";
   SND.playFanfare();
   showPlayUI(false);
-  const sec = elapsed;
+  const sec = isPractice() ? (performance.now() - startTime) / 1000 : elapsed;
   const r = { time: sec, left: remaining(), injuries: run.injuries, picks: attempt.picks, dummy: attempt.dummy, at: Date.now() };
   const ko = furi("{個|こ}");
+  if (isPractice()) {
+    $("c0-time").innerHTML = fmtSec(sec);
+    $("clear0").hidden = false;
+    $("clear0").scrollTop = 0;
+    return;
+  }
   if (world.part === 1) {
     saveRec({ p1: r });
     $("c1-time").innerHTML = fmtSec(sec);
@@ -2472,7 +2644,7 @@ function showClear() {
     $("c1-items").innerHTML = `${r.picks}<small>${ko}</small>`;
     const dn = $("c1-dummy");
     dn.hidden = !r.dummy;
-    if (r.dummy) dn.innerHTML = furi("🎮 ゲーム{機|き}を ひろって {時間|じかん}ロス（つぎは <b>モノより いのち</b> で にげよう！）");
+    if (r.dummy) dn.innerHTML = furi("[[i:game]]<span>ゲーム{機|き}を{拾|ひろ}って{時間|じかん}をロスしました。{次|つぎ}は<b>モノより{命|いのち}</b>で{逃|に}げよう。</span>");
     $("clear1").hidden = false;
     $("clear1").scrollTop = 0;
   } else {
@@ -2493,30 +2665,30 @@ function showResult(rec) {
   const na = "<span class=\"na\">きろくなし</span>";
   $("ba-l1").innerHTML = p1 && p1.left != null ? fmtSec(p1.left) : na;
   $("ba-l3").innerHTML = fmtSec(p3.left ?? 0);
-  $("ba-i1").innerHTML = p1 && p1.picks != null ? `${p1.picks}<small>${ko}</small>${p1.dummy ? "<small class=\"ba-dummy\">＋🎮</small>" : ""}` : na;
-  $("ba-i3").innerHTML = `${p3.picks ?? 0}<small>${ko}</small>${p3.dummy ? "<small class=\"ba-dummy\">＋🎮</small>" : ""}`;
+  $("ba-i1").innerHTML = p1 && p1.picks != null ? `${p1.picks}<small>${ko}</small>${p1.dummy ? `<small class="ba-dummy" title="ゲーム機">＋${svg("game")}</small>` : ""}` : na;
+  $("ba-i3").innerHTML = `${p3.picks ?? 0}<small>${ko}</small>${p3.dummy ? `<small class="ba-dummy" title="ゲーム機">＋${svg("game")}</small>` : ""}`;
   const msgs = [];
   if (p1) {
     const dt = p1.time - p3.time;
-    if (dt > 0.5) msgs.push(`⏱ {脱出|だっしゅつ}が <b>${dt.toFixed(1)}びょう</b> はやくなった！`);
-    else if (dt < -0.5) msgs.push(`⏱ {脱出|だっしゅつ}は ${(-dt).toFixed(1)}びょう おそくなったよ`);
-    else msgs.push("⏱ {脱出|だっしゅつ}タイムはほぼ{同|おな}じ");
+    if (dt > 0.5) msgs.push(`{脱出|だっしゅつ}が<b>${dt.toFixed(1)}{秒|びょう}</b>{早|はや}くなりました。`);
+    else if (dt < -0.5) msgs.push(`{脱出|だっしゅつ}は${(-dt).toFixed(1)}{秒|びょう}{遅|おそ}くなりました。`);
+    else msgs.push("{脱出|だっしゅつ}タイムはほぼ{同|おな}じです。");
     const dh = p1.injuries - p3.injuries;
-    if (dh > 0) msgs.push(`🩹 ケガが <b>${dh}{回|かい}</b> へった！`);
-    else if (p3.injuries === 0) msgs.push("🩹 ケガは0{回|かい}！");
+    if (dh > 0) msgs.push(`ケガが<b>${dh}{回|かい}</b>{減|へ}りました。`);
+    else if (p3.injuries === 0) msgs.push("ケガは0{回|かい}でした。");
     if (p1.picks != null) {
-      msgs.push(`<br>🎒 {対策|たいさく}なし：<b>${p1.picks}{個|こ}</b> さがして${p1.left < 10 ? "ギリギリ" : "{脱出|だっしゅつ}"} → {対策|たいさく}あり：<b>${p3.picks ?? 0}{個|こ}</b>${(p3.picks ?? 0) === 0 ? "で {即|そく}{脱出|だっしゅつ}！" : ""}`);
+      msgs.push(`<br>{対策|たいさく}なし：アイテムを<b>${p1.picks}{個|こ}</b>{探|さが}して${p1.left < 10 ? "ギリギリ" : "{脱出|だっしゅつ}"} → {対策|たいさく}あり：<b>${p3.picks ?? 0}{個|こ}</b>${(p3.picks ?? 0) === 0 ? "で{即|そく}{脱出|だっしゅつ}！" : ""}`);
     }
   } else {
-    msgs.push("{第1部|だいいちぶ}を{遊|あそ}ぶと「{対策|たいさく}まえ」と{比|くら}べられるよ");
+    msgs.push("{第1部|だいいちぶ}を{遊|あそ}ぶと「{対策|たいさく}まえ」と{比較|ひかく}できます。");
   }
-  $("ba-diff").innerHTML = furi(msgs.join("　"));
+  $("ba-diff").innerHTML = furi(msgs.join(" "));
   const ids = new Set(p3.measures);
   const c = costSummary(ids);
   $("rs-lead").innerHTML = furi(c.count === 5
     ? "5つすべての{対策|たいさく}で、{安全|あんぜん}に{避難|ひなん}できました！"
-    : `${c.count}つの{対策|たいさく}で、{安全|あんぜん}な{場所|ばしょ}がふえました。のこりの{対策|たいさく}もやってみよう！`);
-  $("rs-cost").innerHTML = furi(`かかった{費用|ひよう}の{目安|めやす}：<b>{合計|ごうけい}${yen(c.total)}{円|えん}</b>（うち0{円|えん}{対策|たいさく} <b>${c.zero}{件|けん}</b>）`);
+    : `${c.count}つの{対策|たいさく}で、{安全|あんぜん}な{場所|ばしょ}が{増|ふ}えました。{残|のこ}りの{対策|たいさく}も{試|ため}してみよう。`);
+  $("rs-cost").innerHTML = furi(`[[i:yen]] かかった{費用|ひよう}の{目安|めやす}：<b>{合計|ごうけい}${yen(c.total)}{円|えん}</b>（うち0{円|えん}{対策|たいさく} <b>${c.zero}{件|けん}</b>）`);
   const ul = $("rs-list");
   ul.innerHTML = "";
   for (const m of MEASURES) {
@@ -2524,11 +2696,11 @@ function showResult(rec) {
     const li = document.createElement("li");
     li.className = done ? "is-done" : "is-todo";
     li.innerHTML = `
-      <span class="rs-mark">${done ? "✓" : "—"}</span>
+      <span class="rs-mark">${svg(done ? "check" : "warn")}</span>
       <span class="rs-body">
-        <span class="rs-place">${furi(m.icon + " " + m.place)}</span>
+        <span class="rs-place">${svg(m.icon)}<span>${furi(m.place)}</span></span>
         <span class="rs-name">${furi(m.name)}</span>
-        <span class="rs-effect">${furi(done ? "→ " + m.effect : "→ まだ{対策|たいさく}していない（{危険|きけん}が{残|のこ}ったまま）")}</span>
+        <span class="rs-effect">${furi(done ? m.effect : "まだ{対策|たいさく}していません（{危険|きけん}が{残|のこ}ったまま）")}</span>
       </span>
       <span class="rs-cost-one">${m.cost === 0 ? furi("0{円|えん}<small>{今日|きょう}からできる</small>") : furi(yen(m.cost) + "{円|えん}")}</span>`;
     ul.appendChild(li);
@@ -2541,7 +2713,7 @@ function showResult(rec) {
  * パートの開始
  * --------------------------------------------------------- */
 function hideOverlays() {
-  for (const id of ["intro", "partintro", "gameover", "confirm", "clear1", "result", "eew", "quake-msg"]) $(id).hidden = true;
+  for (const id of ["intro", "partintro", "gameover", "confirm", "clear0", "clear1", "result", "eew", "quake-msg"]) $(id).hidden = true;
 }
 
 /**
@@ -2561,7 +2733,7 @@ function startPart(part, { retry = false } = {}) {
     showPlayUI(false);
     quakeIntro({ quick: retry });
   } else {
-    showStory(2);
+    showStory(part);
   }
 }
 
@@ -2572,22 +2744,22 @@ function showStory(part) {
   $("partintro").dataset.part = part;
   $("pi-badge").innerHTML = furi(d.badge);
   $("pi-title").innerHTML = furi(d.title);
-  $("pi-eye").innerHTML = furi(d.eye);
+  $("pi-eye").innerHTML = `${svg(d.eye[0])}<span>${furi(d.eye[1])}</span>`;
   $("pi-story").innerHTML = furi(d.story);
   const ul = $("pi-list");
   ul.innerHTML = "";
   const list = d.goal.slice();
   if (part === 3) {
     const c = costSummary(world.measures);
-    list.push(`こんかいの{対策|たいさく}：<b>${c.count} / 5</b>　${MEASURES.map((m) => `<span class="pi-m ${has(m.id) ? "on" : ""}">${m.icon}</span>`).join("")}`);
+    list.push(["check", `{今回|こんかい}の{対策|たいさく}：<b>${c.count} / 5</b>　${MEASURES.map((m) => `<span class="pi-m ${has(m.id) ? "on" : ""}" title="${plain(m.place)}">${svg(m.icon)}</span>`).join("")}`]);
   }
   for (const t of list) {
     const li = document.createElement("li");
-    li.innerHTML = furi(t);
+    li.innerHTML = `${svg(t[0])}<span>${furi(t[1])}</span>`;
     ul.appendChild(li);
   }
   $("pi-rule").hidden = !d.rule;
-  $("pi-rule").innerHTML = furi(d.rule || "");
+  $("pi-rule").innerHTML = d.rule ? `${svg(d.rule[0])}<span>${furi(d.rule[1])}</span>` : "";
   $("partintro").hidden = false;
   $("partintro").scrollTop = 0;
   setTimeout(() => $("pi-start").focus({ preventScroll: true }), 60);
@@ -2599,36 +2771,90 @@ function startPlay() {
   startTime = performance.now();
   elapsed = 0;
   showPlayUI(true);
+  if (isPractice()) {
+    showHints();
+    hintsShown = true;
+    toast("まだ{地震|じしん}は{来|き}ていません。{安心|あんしん}して{練習|れんしゅう}しよう。", false, 3200);
+    return;
+  }
   if (!isQuake()) {
     $("btn-test").classList.remove("is-ready");
-    toast("{地震|じしん}の{前|まえ}の{部屋|へや}だよ。🔧マークの{場所|ばしょ}を{見回|みまわ}って{対策|たいさく}しよう", false, 3600);
+    toast("{地震|じしん}の{前|まえ}の{部屋|へや}です。[[i:wrench]]マークの{場所|ばしょ}を{見回|みまわ}って{対策|たいさく}しよう。", false, 3600);
     return;
   }
   timerOn = true;
   lastTimerText = "";
   updateTimerHUD();
   if (world.part === 1) {
-    toast("いそげ！ のこり45びょう。アイテムは 2つまで！", false, 3000);
+    toast("{急|いそ}げ！ {残|のこ}り45{秒|びょう}。{持|も}てるアイテムは2つまで。", false, 3000);
     if (!hintsShown) {
       hintsShown = true;
       showHints();
     }
   } else {
     const n = world.measures.size;
-    toast(n ? `{対策|たいさく}した${n}か{所|しょ}は{安全|あんぜん}になったかな？ {玄関|げんかん}へ いそげ！` : "{対策|たいさく}なしの{部屋|へや}…{第1部|だいいちぶ}と{同|おな}じ{危険|きけん}が{残|のこ}っているよ！", false, 3200);
+    toast(n ? `{対策|たいさく}した${n}か{所|しょ}は{安全|あんぜん}になったかな？ {玄関|げんかん}へ{急|いそ}ごう。` : "{対策|たいさく}なしの{部屋|へや}です。{第1部|だいいちぶ}と{同|おな}じ{危険|きけん}が{残|のこ}っています。", false, 3200);
+  }
+}
+
+/* ---------------------------------------------------------
+ * れんしゅう（オリエンテーション）：地震なし・時間制限なし・ゴールするだけ
+ * --------------------------------------------------------- */
+let practice = { moved: 0, looked: 0, hall: false };
+const PRACTICE_STEPS = [
+  ["move", "{移動|いどう}"],
+  ["hand", "{見回|みまわ}す"],
+  ["map", "{玄関|げんかん}へ"],
+  ["door", "ドアを{開|あ}ける"],
+];
+function practiceDone() {
+  return [practice.moved > 1.0, practice.looked > 0.6, practice.hall || player.z < -5.4, state === "exit" || state === "clear"];
+}
+/** いま取り組む手順（0〜3） */
+function practiceStep() {
+  const d = practiceDone();
+  if (!d[0]) return 0;
+  if (!d[1]) return 1;
+  if (player.z > -5.62) return 2;
+  return 3;
+}
+let lastPractice = "";
+function renderPractice() {
+  const d = practiceDone();
+  const cur = practiceStep();
+  const key = d.join() + cur;
+  if (key === lastPractice) return;
+  const prev = lastPractice;
+  lastPractice = key;
+  const ul = $("practice-list");
+  ul.innerHTML = PRACTICE_STEPS.map(([ic, t], i) =>
+    `<li class="${d[i] ? "is-done" : i === cur ? "is-cur" : ""}"><span class="ps-ic">${svg(d[i] ? "check" : ic)}</span><span class="ps-t">${furi(t)}</span></li>`).join("");
+  if (prev && state === "play") {
+    const was = prev.split(",").map((v) => v.startsWith("true"));
+    if (d[0] && !was[0]) { SND.playChime(); toast("できました！ パッドで{歩|ある}けました。", true, 1800); }
+    else if (d[1] && !was[1]) { SND.playChime(); toast("できました！ まわりを{見回|みまわ}せました。", true, 1800); }
   }
 }
 
 function defaultGuide() {
+  if (isPractice()) {
+    const st = practiceStep();
+    return [
+      "{練習|れんしゅう} 1／4：{左下|ひだりした}のパッドを{動|うご}かして{歩|ある}いてみよう",
+      "{練習|れんしゅう} 2／4：{画面|がめん}をドラッグして、まわりを{見回|みまわ}してみよう",
+      "{練習|れんしゅう} 3／4：{右上|みぎうえ}の{地図|ちず}と「{玄関|げんかん} EXIT」の{案内|あんない}を{見|み}ながら{進|すす}もう",
+      "{練習|れんしゅう} 4／4：ドアの{前|まえ}のボタンで、ドアを{開|あ}けよう",
+    ][st];
+  }
   if (world.part === 2) {
     const n = world.measures.size;
     return n >= 5
-      ? "5つすべて{対策|たいさく}できた！「じゅんび{完了|かんりょう}！{地震|じしん}テストを{開始|かいし}」をおそう"
-      : "🔧マークの{場所|ばしょ}へ{歩|ある}いて{対策|たいさく}しよう（{時間|じかん}{制限|せいげん}なし）";
+      ? "5つすべて{対策|たいさく}できました。「{準備|じゅんび}{完了|かんりょう}！{地震|じしん}テストを{開始|かいし}」を{押|お}そう。"
+      : "[[i:wrench]]マークの{場所|ばしょ}へ{歩|ある}いて{対策|たいさく}しよう（{時間|じかん}{制限|せいげん}なし）";
   }
-  if (player.z < -5.4) return "ドアをあけて{外|そと}へ！";
-  if (player.z > 0.3) return world.part === 1 ? "{玄関|げんかん}（EXIT）へ いそごう！ アイテムは 2つまで" : "{玄関|げんかん}（EXIT）へ いそごう！";
-  return "{廊下|ろうか}をとおって{玄関|げんかん}へ いそごう！";
+  if (player.z < -5.4) return "ドアを{開|あ}けて{外|そと}へ！";
+  if (player.z > 0.3) return world.part === 1 ? "{玄関|げんかん}（EXIT）へ{急|いそ}ごう。{持|も}てるアイテムは2つまで。" : "{玄関|げんかん}（EXIT）へ{急|いそ}ごう。";
+  return "{廊下|ろうか}を{通|とお}って{玄関|げんかん}へ{急|いそ}ごう。";
 }
 
 function tryStartTest() {
@@ -2640,7 +2866,7 @@ function tryStartTest() {
   }
   state = "confirm";
   stopInput();
-  $("cf-text").innerHTML = furi(`まだ{対策|たいさく}していない{場所|ばしょ}が <b>${left.length}か{所|しょ}</b> あります（${left.map((m) => m.icon + m.place).join("・")}）。{対策|たいさく}していない{場所|ばしょ}は、{危険|きけん}がそのまま{残|のこ}ります。`);
+  $("cf-text").innerHTML = furi(`まだ{対策|たいさく}していない{場所|ばしょ}が<b>${left.length}か{所|しょ}</b>あります（${left.map((m) => m.place).join("・")}）。{対策|たいさく}していない{場所|ばしょ}は、{危険|きけん}がそのまま{残|のこ}ります。`);
   $("confirm").hidden = false;
 }
 function goPart3() {
@@ -2718,6 +2944,10 @@ canvas.addEventListener("pointermove", (e) => {
     if (Math.abs(dx) + Math.abs(dy) > 2) {
       $("look-hint").classList.add("is-used");
       if (!$("hint-look").hidden) hideHints("hint-look");
+      if (isPractice()) {
+        practice.looked += Math.abs(dx) * sens;
+        renderPractice();
+      }
     }
   }
 });
@@ -2779,6 +3009,11 @@ function updateMovement(dt) {
   }
   const moved = Math.hypot(player.x - x0, player.z - z0);
   if (moved > 0.15 * dt && !$("hint-move").hidden) hideHints("hint-move");
+  if (isPractice()) {
+    practice.moved += moved;
+    if (player.z < -0.3) practice.hall = true;
+    renderPractice();
+  }
   player.bob += moved * 9;
   stepAcc += moved;
   if (stepAcc > 0.5) {
@@ -2801,17 +3036,37 @@ function updateSensors(dt) {
 }
 
 /* ---------------------------------------------------------
+ * ふりがな ON／OFF（初期値 OFF・端末に保存）
+ * --------------------------------------------------------- */
+function setFuri(on) {
+  document.documentElement.classList.toggle("furi-on", on);
+  document.querySelectorAll(".furi-toggle").forEach((b) => {
+    b.setAttribute("aria-checked", on ? "true" : "false");
+    const st = b.querySelector(".ft-state");
+    if (st) st.textContent = on ? "ON" : "OFF";
+  });
+  try { localStorage.setItem("kiken3d-furi", on ? "1" : "0"); } catch { /* 保存できない環境 */ }
+  requestAnimationFrame(layoutVars);
+}
+document.querySelectorAll(".furi-toggle").forEach((b) =>
+  b.addEventListener("click", () => setFuri(!document.documentElement.classList.contains("furi-on"))));
+setFuri(document.documentElement.classList.contains("furi-on"));
+
+/* ---------------------------------------------------------
  * ボタン
  * --------------------------------------------------------- */
 ui.actBtn.addEventListener("click", doAction);
 $("btn-sound3d").addEventListener("click", (e) => {
   const on = !SND.isSoundEnabled();
   SND.setSoundEnabled(on);
-  e.currentTarget.textContent = on ? "🔊" : "🔇";
+  e.currentTarget.innerHTML = svg(on ? "sound" : "mute");
   e.currentTarget.setAttribute("aria-pressed", on ? "true" : "false");
 });
 $("btn-part1").addEventListener("click", () => { SND.initAudio(); startPart(1); });
 $("btn-part2").addEventListener("click", () => { SND.initAudio(); startPart(2); });
+$("btn-part0").addEventListener("click", () => { SND.initAudio(); startPart(0); });
+$("btn-0to1").addEventListener("click", () => { SND.initAudio(); startPart(1); });
+$("btn-0again").addEventListener("click", () => { SND.initAudio(); startPart(0); });
 $("pi-start").addEventListener("click", () => { SND.initAudio(); startPlay(); });
 $("btn-retry").addEventListener("click", () => { SND.initAudio(); startPart(world.part, { retry: true }); });
 $("btn-to-part2").addEventListener("click", () => startPart(2));
@@ -2834,6 +3089,15 @@ function showTitle() {
 /* ---------------------------------------------------------
  * リサイズ・ループ
  * --------------------------------------------------------- */
+/** ぼかした背景として見せている間（タイトル・案内カード）は解像度を下げて描画負荷を抑える */
+const BASE_PR = LQ ? 0.5 : Math.min(window.devicePixelRatio || 1, 2);
+let renderScale = 1;
+function setRenderScale(k) {
+  if (k === renderScale) return;
+  renderScale = k;
+  renderer.setPixelRatio(BASE_PR * k);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+}
 function resize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
@@ -2861,6 +3125,7 @@ function loop() {
     if (k >= 1) {
       const idx = tweens.indexOf(tw);
       if (idx >= 0) tweens.splice(idx, 1);
+      if (!tw.idle) shadowDirty = Math.max(shadowDirty, 2); // 動き終わりの状態でも影を描き直す
       tw.res();
     }
   }
@@ -2868,7 +3133,7 @@ function loop() {
   updateWobble(dt);
   updateTimer(dt);
   updateHeadCycle(dt);
-  if (state === "title" || (state === "partintro" && world.part === 2)) {
+  if (state === "title" || (state === "partintro" && (world.part === 2 || isPractice()))) {
     titleSpin += dt;
     player.yaw = Math.sin(titleSpin * 0.25) * 0.5 + 0.1;
     player.pitch = -0.08;
@@ -2895,6 +3160,18 @@ function loop() {
   const tt = performance.now() / 1000;
   updateMarkers(tt);
   if (R.sparkle && R.sparkle.material.opacity > 0) R.sparkle.material.size = 0.05 + Math.abs(Math.sin(tt * 3)) * 0.05;
+  // 不透明なクリア／結果画面で3Dが完全に隠れている間は描画しない
+  const covered = !$("clear0").hidden || !$("clear1").hidden || !$("result").hidden;
+  setRenderScale(state === "title" || state === "partintro" ? 0.6 : 1);
+  if (covered) {
+    requestAnimationFrame(loop);
+    return;
+  }
+  const moving = fallers.length > 0 || shake > 0.001 || pendSwing.amp > 0.003 || tweens.some((t) => !t.idle) || (R.dust && R.dust.material.opacity > 0.02);
+  if (moving || shadowDirty > 0) {
+    renderer.shadowMap.needsUpdate = true;
+    if (!moving) shadowDirty--;
+  }
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
@@ -2954,7 +3231,7 @@ async function aftershock() {
   SND.setRumble(0.5);
   pendSwing.amp = 0.35;
   const tel = $("telop");
-  tel.innerHTML = furi("ガタガタッ！ {余震|よしん}が ちかづいている！ いそいで！");
+  tel.innerHTML = furi("ガタガタッ！ {余震|よしん}が{近|ちか}づいている。{急|いそ}いで！");
   tel.hidden = false;
   await tween(1.4, (k) => { shake = 0.5 * (1 - k * k); }, ease.linear);
   if (g !== gen) return;
@@ -2999,17 +3276,22 @@ function updateHeadCycle(dt) {
  * --------------------------------------------------------- */
 resetWorld();
 resize();
+// シェーダーを先にまとめてコンパイル（対応GPUでは並列で行われ、最初の操作時のカクつきを防ぐ）
+try {
+  if (renderer.extensions.has("KHR_parallel_shader_compile")) await renderer.compileAsync(scene, camera);
+  else renderer.compile(scene, camera);
+} catch { /* 非対応環境はそのまま */ }
 loop();
 window.__g3dReady = true;
 // テスト・デバッグ用
 window.__g3d = {
   get state() { return state; },
-  world, player, eq, R, L,
+  world, player, eq, R, L, scene, renderer, M,
   startPart, startPlay, doAction, tryStartTest,
   get elapsed() { return elapsed; }, set elapsed(v) { elapsed = v; },
   get remaining() { return remaining(); }, held, get attempt() { return attempt; }, nearestBox,
   get headPhase() { return headT % HEAD_CYCLE; }, get timerOn() { return timerOn; },
-  mapColors(x, z, r = 5) { const d = Math.min(2, window.devicePixelRatio || 1); const cx = Math.round(mx(x) * d), cy = Math.round(mz(z) * d); const px = mapCtx.getImageData(cx - r, cy - r, r * 2 + 1, r * 2 + 1).data; let orange = 0, green = 0; for (let i = 0; i < px.length; i += 4) { const [R, G, B] = [px[i], px[i + 1], px[i + 2]]; if (R > 220 && G > 130 && G < 190 && B < 110) orange++; if (G > 150 && R < 130 && B > 110 && B < 170) green++; } return { orange, green }; },
+  mapColors(x, z, r = 5) { const d = Math.min(2, window.devicePixelRatio || 1); const cx = Math.round(mx(x) * d), cy = Math.round(mz(z) * d); const px = mapCtx.getImageData(cx - r, cy - r, r * 2 + 1, r * 2 + 1).data; let orange = 0, green = 0; for (let i = 0; i < px.length; i += 4) { const [R, G, B] = [px[i], px[i + 1], px[i + 2]]; if (R > 200 && G > 80 && G < 150 && B < 90) orange++; if (G > 140 && R < 110 && B > 100 && B < 160) green++; } return { orange, green }; },
   mapPixel(x, z) { const d = Math.min(2, window.devicePixelRatio || 1); const p = mapCtx.getImageData(Math.round(mx(x) * d), Math.round(mz(z) * d), 1, 1).data; return [p[0], p[1], p[2], p[3]]; },
   get action() { return curAction; },
   get injuries() { return run.injuries; },
@@ -3019,7 +3301,7 @@ window.__g3d = {
 $("loading").classList.add("is-done");
 setTimeout(() => ($("loading").hidden = true), 500);
 const startParam = parseInt(params.get("part"), 10);
-if ([1, 2, 3].includes(startParam)) {
+if ([0, 1, 2, 3].includes(startParam)) {
   if (startParam === 3) world.measures = new Set(loadRec().measures || []);
   startPart(startParam);
 } else {

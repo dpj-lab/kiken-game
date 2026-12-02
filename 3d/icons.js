@@ -1,0 +1,86 @@
+/* =========================================================
+ * 3D防災RPG：SVGアイコン（24×24・線画で統一）
+ *  - HTML では <svg><use href="#i-名前"></svg> で使う（スプライトを起動時に挿入）
+ *  - 3Dのマーカー（Canvas）には Path2D で同じ形を描く
+ * ========================================================= */
+export const ICONS = {
+  back: "M15 18l-6-6 6-6",
+  sound: "M11 5L6 9H3v6h3l5 4V5z M15.5 8.5a5 5 0 010 7 M18.5 5.5a9 9 0 010 13",
+  mute: "M11 5L6 9H3v6h3l5 4V5z M16 9l5 6 M21 9l-5 6",
+  timer: "M12 21a8 8 0 100-16 8 8 0 000 16z M12 9v4l2.5 2 M9 2h6",
+  slippers: "M7 3C4.5 3 3.5 5.5 3.5 9S4.5 21 7 21s3.5-8.5 3.5-12S9.5 3 7 3z M4 9h6 M17 3c-2.5 0-3.5 2.5-3.5 6s1 12 3.5 12 3.5-8.5 3.5-12S19.5 3 17 3z M14 9h6",
+  flashlight: "M7 3h10l-2 5H9L7 3z M9 8h6v12a1 1 0 01-1 1h-4a1 1 0 01-1-1V8z M12 12v2.5",
+  cushion: "M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3z M9 12l2 2 4-4",
+  game: "M7 8h10a5 5 0 015 5v.5a3.5 3.5 0 01-6.3 2.1L14.5 14h-5l-1.2 1.6A3.5 3.5 0 012 13.5V13a5 5 0 015-5z M7.5 10.5v4 M5.5 12.5h4 M16 11.5h.01 M18 13.5h.01",
+  injury: "M4.6 13.4l8.8-8.8a3.5 3.5 0 015 5l-8.8 8.8a3.5 3.5 0 01-5-5z M9 9l6 6 M11 13h.01 M13 11h.01",
+  map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z M9 3v15 M15 6v15",
+  exit: "M14 3h5a2 2 0 012 2v14a2 2 0 01-2 2h-5 M10 17l5-5-5-5 M15 12H3",
+  door: "M6 21V4a1 1 0 011-1h10a1 1 0 011 1v17 M3 21h18 M14.5 12h.01",
+  up: "M12 19V5 M5 12l7-7 7 7",
+  down: "M12 5v14 M19 12l-7 7-7-7",
+  left: "M19 12H5 M12 19l-7-7 7-7",
+  right: "M5 12h14 M12 5l7 7-7 7",
+  wrench: "M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.8-3.8a6 6 0 01-7.9 7.9l-6.9 6.9a2.1 2.1 0 01-3-3l6.9-6.9a6 6 0 017.9-7.9l-3.8 3.8z",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  box: "M3 7.5l9-4.5 9 4.5v9L12 21l-9-4.5v-9z M3 7.5l9 4.5 9-4.5 M12 12v9",
+  umbrella: "M3 12a9 9 0 0118 0H3z M12 12v6.5a2 2 0 01-4 0 M12 3V2",
+  books: "M4 4h4v16H4z M10 4h4v16h-4z M15.4 5.3l3.8-1 4 15.4-3.8 1z",
+  window: "M4 3h16v18H4z M12 3v18 M4 12h16",
+  bulb: "M9 18h6 M10 21h4 M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0012 3z",
+  lower: "M12 3v12 M6 10l6 6 6-6 M4 21h16",
+  hand: "M9 11V5a1.5 1.5 0 013 0v5 M12 10V4a1.5 1.5 0 013 0v6 M15 10V6.5a1.5 1.5 0 013 0V14c0 4-2.5 7-6.5 7-3 0-4.8-1.6-6-4l-1.8-3.6a1.5 1.5 0 012.6-1.5L9 14",
+  move: "M5 9l-3 3 3 3 M9 5l3-3 3 3 M15 19l-3 3-3-3 M19 9l3 3-3 3 M2 12h20 M12 2v20",
+  info: "M12 21a9 9 0 100-18 9 9 0 000 18z M12 11v5 M12 7.5h.01",
+  warn: "M12 3l10 18H2L12 3z M12 10v4.5 M12 17.5h.01",
+  home: "M3 11l9-8 9 8 M5 9.5V21h14V9.5 M10 21v-6h4v6",
+  award: "M12 15a6 6 0 100-12 6 6 0 000 12z M8.2 13.9L7 22l5-3 5 3-1.2-8.1",
+  retry: "M3 12a9 9 0 103-6.7L3 8 M3 3v5h5",
+  play: "M7 4.5l12 7.5-12 7.5v-15z",
+  yen: "M6 3l6 8 6-8 M12 11v10 M7.5 13h9 M7.5 17h9",
+  smoke: "M7 18h10a4 4 0 000-8 6 6 0 00-11.6 1.6A3.3 3.3 0 007 18z",
+  quake: "M2 12h3l2-5 3 10 3-14 3 12 2-3h4",
+  eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z M12 15a3 3 0 100-6 3 3 0 000 6z",
+  child: "M12 7a2.5 2.5 0 100-5 2.5 2.5 0 000 5z M8 22v-6H6.5L8 10h8l1.5 6H16v6 M12 16v6",
+  adult: "M12 6a2.5 2.5 0 100-5 2.5 2.5 0 000 5z M9 22v-8H7V9a2 2 0 012-2h6a2 2 0 012 2v5h-2v8 M12 14v8",
+  bag: "M6 8h12l1 13H5L6 8z M9 8V6a3 3 0 016 0v2",
+  shelf: "M5 3h14v18H5z M5 9h14 M5 15h14",
+  route: "M6 19a2 2 0 100-4 2 2 0 000 4z M18 9a2 2 0 100-4 2 2 0 000 4z M6 15V9a4 4 0 014-4h2 M18 9v6a4 4 0 01-4 4h-2",
+  heart: "M12 20s-7.5-4.6-9.3-9.2C1.5 7.5 3.6 4.5 7 4.5c2 0 3.6 1.1 5 3 1.4-1.9 3-3 5-3 3.4 0 5.5 3 4.3 6.3C19.5 15.4 12 20 12 20z",
+  sparkle: "M12 3v4 M12 17v4 M3 12h4 M17 12h4 M6 6l2.5 2.5 M15.5 15.5L18 18 M6 18l2.5-2.5 M15.5 8.5L18 6",
+};
+
+/** <svg> 文字列（currentColor で色が付く） */
+export function svg(name, cls = "") {
+  return `<svg class="ic${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+
+/** スプライト（<symbol> 一式）を body 先頭へ挿入 */
+export function injectSprite() {
+  if (document.getElementById("ic-sprite")) return;
+  const symbols = Object.entries(ICONS)
+    .map(([k, d]) => `<symbol id="i-${k}" viewBox="0 0 24 24"><path d="${d}"/></symbol>`)
+    .join("");
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `<svg id="ic-sprite" xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><defs>${symbols}</defs></svg>`;
+  document.body.prepend(wrap.firstChild);
+}
+
+/** Canvas にアイコンを描く（中心 cx, cy・一辺 size） */
+export function drawIcon(ctx, name, cx, cy, size, color = "#fff", lineWidth = 2) {
+  const d = ICONS[name];
+  if (!d) return;
+  ctx.save();
+  ctx.translate(cx - size / 2, cy - size / 2);
+  ctx.scale(size / 24, size / 24);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.stroke(new Path2D(d));
+  ctx.restore();
+}
+
+/** `[[i:名前]]` をSVGに置き換える */
+export function iconTokens(s) {
+  return String(s).replace(/\[\[i:([a-z]+)\]\]/g, (_, n) => svg(n));
+}
