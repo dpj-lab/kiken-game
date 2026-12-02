@@ -262,3 +262,43 @@ export function playSuccess() {
   [659, 880, 1047, 1319].forEach((f, i) => tone(f, t + i * 0.06, 0.18, { type: "triangle", vol: 0.1 }));
   tone(1760, t + 0.26, 0.25, { type: "sine", vol: 0.05 });
 }
+
+/* ---- 通学路編（tsugakuro）で追加 ---- */
+/** 防災ホイッスル（高い音の2回吹き） */
+export function playWhistle() {
+  if (!ctx || !enabled) return;
+  const t = ctx.currentTime;
+  for (const [st, d] of [[0, 0.32], [0.42, 0.5]]) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(3100, t + st);
+    const lfo = ctx.createOscillator();
+    const lg = ctx.createGain();
+    lfo.frequency.value = 42;
+    lg.gain.value = 90;
+    lfo.connect(lg).connect(o.frequency);
+    g.gain.setValueAtTime(0, t + st);
+    g.gain.linearRampToValueAtTime(0.16, t + st + 0.02);
+    g.gain.setValueAtTime(0.16, t + st + d - 0.05);
+    g.gain.linearRampToValueAtTime(0, t + st + d);
+    o.connect(g).connect(master);
+    o.start(t + st); lfo.start(t + st);
+    o.stop(t + st + d + 0.05); lfo.stop(t + st + d + 0.05);
+  }
+}
+/** 電線の火花（バチバチッ） */
+export function playZap(vol = 0.3) {
+  if (!ctx || !enabled) return;
+  for (let i = 0; i < 4; i++) burst(0.05 + Math.random() * 0.05, { freq: 2500 + Math.random() * 2500, q: 1.2, vol: vol * (0.6 + Math.random() * 0.4), type: "highpass", delay: i * (0.05 + Math.random() * 0.06) });
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.type = "square";
+  o.frequency.value = 120;
+  g.gain.setValueAtTime(vol * 0.12, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + 0.4);
+}

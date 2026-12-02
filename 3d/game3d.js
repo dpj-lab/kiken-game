@@ -6,10 +6,10 @@
  * Three.js（CDN / ES Modules）・ビルド不要
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TX from "./textures.js?v=20261203-2";
-import * as SND from "./audio3d.js?v=20261203-2";
-import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261203-2";
-import { svg, injectSprite, drawIcon } from "./icons.js?v=20261203-2";
+import * as TX from "./textures.js?v=20261204";
+import * as SND from "./audio3d.js?v=20261204";
+import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261204";
+import { svg, injectSprite, drawIcon } from "./icons.js?v=20261204";
 
 injectSprite();
 

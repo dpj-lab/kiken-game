@@ -7,6 +7,12 @@
   <meta name="description" content="親子・防災イベントで遊べる「危険発見ゲーム」。リビングにひそむ6つの危険を見つけて、今日からできる対策を学ぼう。">
   <title>おうちの危険をさがせ！〜リビング編〜｜危険発見ゲーム</title>
   <link rel="stylesheet" href="style.css">
+  <style>
+    /* 通学路編への導線（style.css のキャッシュに左右されないよう、ここに直接書く） */
+    .mode3d-stage { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; padding: 6px 10px; border-radius: 10px; color: #1F4E47; font-weight: 700; font-size: 0.9rem; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; }
+    .mode3d-stage:hover { background: rgba(31, 78, 71, 0.08); }
+    .mode3d-lock { width: 16px; height: 16px; flex: 0 0 auto; }
+  </style>
 </head>
 <body>
   <div class="app" id="app">
@@ -43,6 +49,7 @@
           <p class="mode3d-lead"><span class="mode3d-new">NEW</span> 地震からにげろ！ おうち防災RPG</p>
           <a class="btn btn-3d btn-xl" id="btn-3d" href="3d.html">🏠 3D避難モードで遊ぶ</a>
           <p class="mode3d-note">子ども編（にげる）→ おとな編（地震の前に対策）→ 検証ラン の3ステップ（音が出ます）</p>
+          <a class="mode3d-stage" href="tsugakuro.html"><svg class="mode3d-lock" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11h12v10H6z M8.5 11V7.5a3.5 3.5 0 017 0V11 M12 15v2.5"/></svg><span>新ステージ「地震からにげろ！通学路編」（講義導入校・体験者向け）</span></a>
         </div>
       </div>
       <footer class="brand-footer">DISASTER PREP JAPAN｜実践防災・あんしんラボ</footer>
