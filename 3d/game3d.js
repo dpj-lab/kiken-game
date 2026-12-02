@@ -1906,7 +1906,7 @@ function fmtClock(sec) {
   const s = Math.floor(sec);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
-const fmtSec = (sec) => `${sec.toFixed(1)}<small>びょう</small>`;
+const fmtSec = (sec) => `${sec.toFixed(1)}<small>${furi("{秒|びょう}")}</small>`;
 
 function renderHUD() {
   const p2 = world.part === 2;
