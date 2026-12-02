@@ -671,6 +671,10 @@ body.is-part2 .look-hint { bottom: calc(146px + var(--sb)); }
   body.is-part2 .look-hint { bottom: calc(110px + var(--sb)); }
 }
 
+/* 説明カード・ゲージは指を通す（その奥の3Dの対象を直接タップできるように）。ボタンだけが反応する */
+.act, .act-info, .gauge { pointer-events: none; }
+.act-btn { pointer-events: auto; }
+
   </style>
 </head>
 <body>
