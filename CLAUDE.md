@@ -1,0 +1,278 @@
+# CLAUDE.md — kiken-game（3D防災学習教材）開発ガイド
+
+このファイルは、Claude Code が本リポジトリで作業するときに最初に読む「開発標準・禁止事項・テスト基準」です。
+新ステージ（保育室・教室編、お散歩・通学路編など）を、既存の「おうち編」と同じ品質と操作感で作るための前提をまとめています。
+
+---
+
+## 1. プロジェクト概要
+
+- **屋号**：DISASTER PREP JAPAN｜実践防災・あんしんラボ
+- **位置づけ**：ブラウザだけで動く3D防災学習教材。インストール不要で、URLを共有すればすぐ使えます。ビルド工程はなく、静的ファイルを GitHub Pages で配信します。
+- **主な対象**
+  - 保育・教育系養成校の学生（90分講義でのスクリーン投影、スマホでの体験）
+  - 親子
+- **トーン＆マナー**
+  - 「手作り感・素人感」を出さない。大学・専門学校の授業でも信頼される、洗練された教育シミュレーターの品質にする。
+  - 教育効果（なぜ危ないか・どう備えるか）と、iPad・スマホでの操作のしやすさを最優先にする。
+
+### 現在のコンテンツ
+| URL | 内容 |
+|---|---|
+| `index.html` | 2D版「おうちの危険をさがせ！リビング編」（タップで危険を見つける） |
+| `3d.html` | 3D版「地震からにげろ！おうち防災RPG」（＝おうち編。本ガイドの基準実装） |
+
+---
+
+## 2. ファイル構成と関数設計（2026-12 時点）
+
+```
+3d.html            画面のHTML＋UI用CSSのすべて（<style> 内）。タイトル・ストーリーカード・HUD・オーバーレイ・結果
+3d/game3d.js       本体（約3,600行）。三次元シーン・入力・ゲーム進行。下表を参照
+3d/hazards3d.js    文言データ：ITEMS / DUMMY / TIME_LIMIT / TIMEOUT / HAZARDS / MEASURES / STORY ＋ furi() / plain()
+3d/icons.js        SVGアイコン：ICONS（パス）, svg(), injectSprite(), drawIcon(Canvas用), iconTokens()
+3d/textures.js     プロシージャルテクスチャ（Canvas 生成＋memo キャッシュ）：floorMaps / wallMaps / woodMaps / fabricMaps / rugMaps / tileMaps / spineTexture / contactShadowTexture / aoStripTexture / iconMarkerTexture ほか
+3d/audio3d.js      効果音（Web Audio で合成。音声ファイルなし）：playAlarm / startRumble / playSelect / playNope / playSuccess / playHurt / playHeart ほか
+index.html, app.js, style.css, data/stages.js, assets/   2D版
+README.md          遊び方・仕様の説明（利用者向け）
+```
+
+- **外部依存**
+  - Three.js 0.170：jsDelivr から ES Modules を直接 import
+  - Google Fonts：Noto Sans JP（400 / 500 / 700）
+
+### game3d.js の主な構造（上から順）
+| 区分 | 主な定義 | メモ |
+|---|---|---|
+| 設定 | `EYE`（adult 1.58 / child 0.92）, `PR`, `STEP_Z`, `GENKAN_Y`, `LQ`, `SPEED` | `?lq` は低画質（テスト用）、`?speed=N` は演出の倍速 |
+| 描画 | renderer 設定, `M`（共有マテリアル）, PMREM 環境マップ（`ENV_MATS` だけに適用） | 影は `shadowDirty` と `renderer.shadowMap.autoUpdate=false` で必要なときだけ更新 |
+| 形状ヘルパー | `B`, `BB`, `cyl`, `plane`, `floorPlane`, `ceilingPlane`, `baseboard`, `lightSwitch`, `leverHandle`, `worldUV` | 箱は「底面基準」で置く。UV は 1m＝テクスチャ1枚 |
+| 建物 | `buildShell` → `buildLiving` → `buildHallway` → `buildGenkan` → `buildDetails`（接地影・壁際AO・廻り縁）→ `buildLights` | `R` にシーン内の参照、`L` にライトを入れる |
+| 世界状態 | `world = { part, measures }`, `has(id)`, `isQuake()`, `isPractice()` | part：0＝れんしゅう / 1＝子ども編 / 2＝おとな編 / 3＝検証ラン |
+| 当たり判定 | `AREAS`（歩ける範囲）, `FURN`（家具）, `blockedBy()`, `walkable()` | 移動は X / Z を別々に判定（壁ずり） |
+| 進行状態 | `state`（title / partintro / intro / play / action / dead / exit / clear / confirm）, `gen`, `elapsed`, `held`, `attempt`, `run` | `gen` は `resetWorld()` のたびに増える。古い async 処理は `if (g !== gen) return` で止める |
+| 事前対策 | `MEASURE_FX[id](animate)`, `MPOINT` | 第2部はアニメ付き、第3部は `animate=false` で即反映 |
+| 直接タップ | `TAP_RANGE`, `buildTapTargets()`, `addProxy()`, `actionFor()`, `targetDistance()`, `pickTarget()`, `handleTap()`, `updateTapRings()` | 透明なヒットボックスは `proxyMat({visible:false})`。壁による遮へいは `shellCount` で判定 |
+| 世界の再構築 | `resetWorld()` | シーンの子を破棄（`disposeTree`、キャッシュ済みテクスチャは破棄しない）→ 再構築 → 状態リセット |
+| UI | `toast`, `guide`, `layoutVars`（上部UIの実高さを CSS 変数へ）, ミニマップ（`drawMinimap`）, `updateExitDir`, `showHints`, `renderHUD`, `showPlayUI` | ルビ入りの文は `<span>` で包んでから flex に入れる |
+| 災害演出 | `quakeIntro({quick})`, `aftershock`, `updateTimer`（煙・心拍）, `updateHeadCycle` | |
+| 危険 | `inZone`, `hazardActive`, `checkHazards`, `warnings`, `speedFactor`, `DEATH[id]`, `die`, `showGameOver` | |
+| アクション | `findAction`（ボタン用の近距離判定）, `updateAction`, `doAction`, `runGauge`（円ゲージ・移動で中止）, `putDown`, `exitHouse` | |
+| 進行 | `startPart`, `showStory`, `startPlay`, `showClear`, `showResult`, `tryStartTest`, `goPart3` | 記録は localStorage の `kiken3d-rpg-v1` |
+| 入力 | 移動パッド（`joy`）, キー（`keys`）, `touches`（pointerId ごと）, `endPointer`, `updateHover`, `turnAround`, `setFuri` | |
+| ループ | `loop()`（トゥイーン → 落下物 → タイマー → 移動 → 危険判定 → UI → 描画） | 覆う画面（クリア・結果）の表示中は描画しない |
+| テスト用フック | `window.__g3d`（state, teleport, lookAt, screenOf, pick, elapsed, eq, world, mapColors など） | 自動テストが使う。名前を変えるときはテストも直す |
+
+---
+
+## 3. 全ステージ共通のコア学習ループ（3部構成）
+
+新ステージでも、この流れと仕組みを必ず守ります。
+
+| パート | 視点 | 状況 | 必須要素 |
+|---|---|---|---|
+| れんしゅう（任意） | 100cm | 災害なし | 操作の練習（移動・見回し・ゴール・ドア）。危険・時間制限なし。記録は保存しない |
+| **第1部 子ども編** | **100cm** | 災害直後 | 急ぐ理由のあるストーリーと制限時間（基準45秒）。余震・煙などの演出。**持てるアイテムは2つまで**（3つ目は持ちかえ）、拾うのに約2秒、**誘惑ダミー**（例：ゲーム機。3秒ロス、時間切れで「モノより命！」）。**アイテムなしでも突破できる自力回避ルート**を必ず用意。失敗したら即ゲームオーバー＋短い理由とヒント＋**1タップでリトライ** |
+| **第2部 おとな編** | **170cm** | 災害前の日常 | 時間制限なし。**0円で今日からできる対策**と**有料グッズ（目安金額）**の費用を見える化（「対策済み n/5」「合計◯円（うち0円対策◯件）」）。対策すると3D空間の見た目が変わる |
+| **第3部 検証ラン** | **100cm** | 第1部と同じ災害 | 対策した場所は安全、対策し忘れた場所だけ危険が残る。アイテムを探さず短時間（目安10〜15秒）で脱出できる体験。最終画面で第1部と比較（脱出タイム・残り時間・ケガ回数・拾ったアイテム数・実施した対策と目安費用） |
+
+- **講義・確認用の近道**
+  - タイトル画面から「第2部（おとな編）から試す」で直接始められること。
+  - URL の `?part=0|1|2|3` でもそのパートから直接始められること。
+- **難易度の目安**（自動テストのロボット操作。人はおよそ1.5倍かかる）
+
+  | 遊び方 | 目安タイム |
+  |---|---|
+  | アイテム0個 | 約17秒 |
+  | アイテム2個 | 約24秒 |
+  | 3つすべて回収 | 約31秒（人なら45秒ギリギリ〜間に合わない） |
+  | 第3部・全対策 | 約10秒 |
+
+  新ステージでも、同じ水準になるようにルート計測で調整する。
+
+---
+
+## 4. UI・タイポグラフィ・レイアウト規約（過去の崩れの再発防止）
+
+### 必須
+- **フォント**：Noto Sans JP。**絵文字は禁止**（UI・3D空間のマーカー・文言データのすべて）。アイコンは `3d/icons.js` の線画SVGだけを使う。
+  - HTML：`svg(name, cls, size)` か、スプライトの `<use href="#i-…">`
+  - Canvas：`drawIcon()`
+  - 文言データ：`[[i:名前]]` 記法
+- **【重要】すべての `<svg>` に `width` / `height`（と `fill="none" stroke="currentColor"` などの属性）をHTMLに直接書く。** CSS でも `svg.ic { width; height; flex-shrink: 0; max-width/max-height: 48px }` を指定する。
+  - 理由：CSS が当たらない状態で SVG が130px以上に膨らみ、ボタンが巨大な円になった（iPad Safari で実際に発生）。
+- **【重要】キャッシュの食い違い対策**
+  - ステージのUIのCSSは、そのステージのHTML内の `<style>` に書く。外部CSSにする場合は、必ず `?v=` を付けて読み込む。
+  - JS モジュールは `3d/game3d.js?v=YYYYMMDD` のようにバージョン付きで読み込み、**モジュール同士の import にも同じ `?v=` を付ける**（そろえないと同じモジュールが二重に読み込まれる）。
+  - **JS を変更したら、すべての `?v=` を新しい値にそろえて更新する**（`3d.html` の `<script>` と各 `import`）。
+  - ※ 2026-12 時点で `?v=20261203` のまま、#8 で JS を変更済み。次に JS を触るときに必ず値を上げること。
+- **ふりがな**
+  - 画面にON/OFFスイッチを置く（タイトル・各カードの右上、HUDの右上）。**初期値は OFF** で、`html:not(.furi-on) rt, rp { display: none !important }` で確実に隠す。設定は localStorage の `kiken3d-furi` に保存する。
+  - ON のときは本文の行間を 2.05（`--lh`）にして、ルビが上下の行に触れないようにする（必要なら見出し直下に余白を足す）。
+  - 文言は標準的な漢字かな交じり文で書き、ふりがなは `{漢字|かんじ}` 記法で付ける（`furi()` が `<ruby>` に変換）。
+  - **ボタンのラベルにはルビを付けない**（`plain()` の平易な表記にし、`.btn rt { display: none }` で隠す）。ラベルは `display: inline-flex; align-items: center; justify-content: center` で上下中央に揃える。
+- **ルビと flex**：ルビ入りの文を flex / grid コンテナに直接入れると、`<ruby>` が1文字ずつの要素になって間が開く。**必ず `<span>` で包む**。セレクタは `.x > span` のように直下だけに当てる。
+- **タイトルカードは、PC と iPad（横・縦）でスクロールなしの1画面に収める。** スマホ縦だけはカード内のスクロールを許す。
+  - リストの既定の黒丸・番号は `list-style: none !important; padding-left: 0` で消す。
+  - ボタンの優先度は3段階：
+    1. 最優先：横幅いっぱいのメインボタン
+    2. 第2：枠線ボタン
+    3. 補助：一番下に控えめなテキストリンク
+- **案内とナビゲーションの標準**
+  - 各パートの最初に、1画面のストーリー＆ゴールカード（「わかった！スタート」）を出す。
+  - 右上のミニマップに、現在地と向き・ゴール（EXIT）・第2部の未対策マーカー（オレンジ→緑の✓）を出す。
+  - ゴール方向インジケーター（上／左／右／下＋残り距離）と、ゴール側の3Dの「EXIT」サインを置く。
+  - 初回だけの操作ヒントは、操作した瞬間に消す。リトライ時は出さない。
+- **デザイントークン**（`3d.html` の `:root`）
+  - 色：白・オフホワイト（`--bg` / `--card`）、深緑（`--green`）、ネイビー（`--navy`）、アクセントのオレンジ（`--orange`）
+  - 角丸：`--r-lg` 20px / `--r-md` 14px / `--r-sm` 10px
+  - 影：`--shadow` / `--shadow-lg`
+  - HUD：すりガラス（`.glass`：`backdrop-filter` ＋ `-webkit-backdrop-filter`）
+- **安全域**：画面端のUIは `env(safe-area-inset-*)`（`--st/--sb/--sl/--sr`）を加味する。
+
+### 禁止
+- 絵文字。サイズ属性のない `<svg>`。バージョンなしの外部CSS・JS。
+- ボタン内のルビ。`.btn` の汎用ルールで個別ボタンの幅・形を上書きしてしまうこと（例：`.btn { max-width: 100% }` が `.btn-test` の幅制限を消した）。
+- 画面中央の説明カードやゲージがタップを奪うこと。`.act, .act-info, .gauge` は `pointer-events: none` にし、ボタンだけ `auto` にする。
+
+---
+
+## 5. 操作性・UX規約（iPad / スマホ / PC 共通）
+
+- **直接タップ／クリック（Raycaster）とアクションボタンを両立する**
+  - 対象には見た目より大きい透明なヒットボックスを付ける（`addProxy`）。壁などにさえぎられた物は反応させない。
+  - `TAP_RANGE`（2.6m）以内なら実行し、遠い場合は「もう少し近づこう！」トーストと控えめな音を出す。無反応にはしない。
+  - **タップの判定**：12px 未満の移動、かつ 350ms 以内に離したときだけタップとする。時間は `event.timeStamp`（入力の時刻）で測る。6px 動くまでは視点を回さない。
+  - 近くの操作できる対象には光るリング、タップした位置には波紋を出し、選択音・完了音を鳴らす。完了時は「〇〇を装備した！」「対策完了！」と表示する。PCでは対象の上でカーソルを `pointer` にする。
+- **同時操作**：移動パッド（左手）と見回しのドラッグ（右手）を pointerId ごとに独立して管理する。パッドは `setPointerCapture` を使い、指が枠の外に出ても離すまで移動を続ける。入力はなめらかに追従させる（`moveVec`）。
+- **壁ずり**：衝突は X / Z を別々に判定し、細かく分けて動かす（すり抜け防止）。
+- **約2秒の動作（拾う・どかす）**：1タップで進む円ゲージにする（長押し不要）。移動の操作をすると中止し、「動いたので中止しました」と表示する。ゲージの間も残り時間は減る。
+- **ふりかえる**：画面右下のボタン（キーボードは `R`）で、なめらかに180°向きを変える。
+- **キーボード**：WASD・矢印キー・Q/E（向きを変える）、Enter / Space / F（アクション）。
+- **演出の時間**：時間切れ・余震・煙・心拍の演出は、ゲーム内の経過時間（`elapsed`）に合わせて進める。
+
+---
+
+## 6. 3Dグラフィック・パフォーマンス規約
+
+- **Three.js の設定**
+  - `antialias: true`、`setPixelRatio(min(devicePixelRatio, 2))`（`?lq` のときは 0.5）
+  - `outputColorSpace = SRGBColorSpace`、`toneMapping = ACESFilmicToneMapping`、`shadowMap.type = PCFSoftShadowMap`、シャドウマップは 1024²
+  - **PMREM の環境マップは、映り込みが見える素材（ガラス・金属・床・木部・陶器）にだけ適用する。**`scene.environment` を全体にかけると重い。
+- **照明**
+  - 窓からの寒色寄りの自然光（平行光源＋半球光）と、天井の暖色照明（スポット＋補助光＋光るシェード）を組み合わせる。
+  - 停電時は環境光と天井の照り返しも落とし、懐中電灯・センサーライトが映えるようにする。
+- **質感**
+  - 単色のブロックは避け、Canvas で作る高精細テクスチャ（カラー＋バンプ）を使う。テクスチャは `memo()` でキャッシュし、起動時に1回だけ生成する。キャッシュ済みのものは `userData.cached` が付き、`disposeTree` で破棄しない。
+  - 建築のディテール（巾木・廻り縁・ドア枠・スイッチ・照明器具・カーテン）と陰影（接地影・壁際の簡易AO）で本物らしさを出す。
+- **負荷を抑える**
+  - 小さな物（半径0.09m未満）は影を落とさない。
+  - 影は、動きがあるときだけ描き直す（`shadowDirty`。待ち時間だけのトゥイーンには `idle: true` を付ける）。
+  - タイトル・カードの背景表示中は、描画解像度を 0.6 倍に下げる。不透明な画面で隠れている間は描画しない。
+  - シェーダーの種類を増やしすぎない（例：ラフネスマップは使わず、バンプマップに統一）。
+  - 並列シェーダーコンパイルの拡張機能（`KHR_parallel_shader_compile`）があれば `compileAsync`、なければ `compile` を使う（警告を出さない）。
+- **古い Safari への配慮**：`CanvasRenderingContext2D.roundRect` などの新しいAPIには、使えない場合の代替処理を用意する（描画ループを止めない）。
+
+---
+
+## 7. 新ステージ追加（横展開）の方針
+
+### 原則
+- **既存の「おうち編」（`3d.html` と `3d/*.js`）を壊さない。** 公開済みのURL `3d.html` は維持する。
+- 共通部分（入力・HUD・ミニマップ・ゲージ・ふりがな・進行・結果画面・テクスチャ・アイコン・音）は、作り直さずに再利用する。
+- 分割は段階的に行い、1段階ごとに既存の回帰テストがすべて合格することを確認する。
+
+### 推奨するディレクトリと命名（2作目から段階的に移行）
+```
+3d.html                         おうち編（既存のURLのまま。中身は stages/ouchi を読む形へ段階的に移す）
+stage.html?s=<stage-id>         または stages/<stage-id>.html（どちらかに統一する）
+3d/core/                        全ステージ共通のエンジン
+  engine.js                     renderer・シーン・ループ・トゥイーン・resetWorld の骨組み
+  input.js                      移動パッド・ドラッグ・タップ・キーボード・ふりかえる
+  ui.js                         toast / guide / HUD / ミニマップ / 方向ガイド / ヒント / 円ゲージ / ふりがな
+  flow.js                       startPart / showStory / startPlay / 結果・比較画面 / 記録
+  ui.css                        共通のUIスタイル（外部にするなら必ず ?v= を付ける。ステージ固有のCSSは各HTMLにインライン）
+3d/shared/                      icons.js / textures.js / audio3d.js（今の 3d/ 直下から移す）
+3d/stages/<stage-id>/
+  stage.js                      ステージ定義（下記のインターフェース）
+  world.js                      建物・家具・照明の生成、AREAS / FURN、タップ対象、MPOINT
+  data.js                       ITEMS / DUMMY / HAZARDS / MEASURES / STORY / TIMEOUT（文言・費用・ふりがな）
+```
+- **stage-id**：ローマ字の小文字（例：`ouchi`（おうち）、`hoikushitsu`（保育室）、`kyoshitsu`（教室）、`tsugakuro`（通学路）、`osanpo`（お散歩））
+- **記録のキー**：`kiken3d-<stage-id>-v1`（おうち編は互換のため `kiken3d-rpg-v1` のまま）
+- **画像・音声ファイル**：使わない（プロシージャル生成）。どうしても必要な場合は `assets/<stage-id>/` に置く。
+
+### ステージ定義のインターフェース（案）
+```js
+export default {
+  id: "hoikushitsu",
+  title: "保育室編",
+  timeLimit: 45,
+  spawn: { x, z, look: [x, y, z] },
+  goal: { x, z, label: "EXIT" },          // 方向ガイド・ミニマップ・ドア
+  map: { bounds, rooms: [...], labels },   // ミニマップの間取り
+  build(ctx) {},                           // ctx = { scene, M, TX, B, BB, cyl, R, world } など
+  areas: [...], furniture: [...],          // 歩ける範囲・家具（壁ずり判定に使う）
+  items, dummy, hazards, measures, story,  // data.js から
+  hazardLogic: { inZone, active, death, warnings, speedFactor },
+  measureFx: { [id]: async (animate) => {} },
+  tapTargets(ctx) {},                      // addProxy で当たり判定を登録
+};
+```
+- 第1部の「自力回避ルート」「誘惑ダミー」「2つまで」、第2部の「0円対策と有料グッズ」「見た目の変化」、第3部の「比較」は、どのステージでも必須（3章を参照）。
+- 屋外ステージ（通学路など）では、`buildShell` の代わりに地面・塀・車道などを作り、ミニマップの間取りデータをステージ側で持つ。
+
+### 講義導入校向けの「合言葉（簡易パスコード）」による解放（設計指針）
+- タイトル画面のステージ選択で、ロック中のステージにはSVGの鍵アイコンと合言葉の入力欄を出す。
+- `3d/stages/index.js` にステージ一覧を置き、`{ id, title, locked: true, passHash }` を持たせる。`passHash` は SHA-256（ソルト＋合言葉）。`crypto.subtle.digest` で照合し、解放状態を localStorage の `kiken3d-unlock-<stage-id>` に保存する。
+- 講義では、`?code=合言葉` 付きのURL（QRコード）で一度に解放できるようにする。
+- **これは本当の保護ではない**（静的配信なので、ファイル自体は誰でも取得できる）。有料・限定コンテンツを守る必要がある場合は、サーバー側の認証が必要であることを明記する。
+
+---
+
+## 8. 自動テスト・Git 運用（完了条件）
+
+### 進め方
+- 作業中は確認や質問で止まらない。教育効果と iPad・スマホでの操作性を優先して自分で判断し、実装・テスト・修正まで終える。判断した点はPR本文に書く。
+
+### 自動テスト（Playwright・Chromium。完了の必須条件）
+- **環境**
+  - Three.js の CDN には直接つながらないことがある。`npm pack three@0.170.0` で取得した `build/three.module.min.js` を、`page.route` で jsDelivr のURLの代わりに返す。
+  - 静的サーバー：`python3 -m http.server 8765`
+  - `?lq&speed=2`（低画質・2倍速）で動かす。ソフトウェア描画なので fps は 3〜10 程度しか出ない。
+    - 時間に厳しいタップの判定は、ページ内で `PointerEvent` を発行して、入力の時刻を制御して検証する。
+    - 待ちは `waitForFunction(() => window.__g3d.state === …)` を使い、固定時間の待ちに頼らない。
+- **画面サイズ**：PC 1440×900・1280×720、iPad 横 1024×768・1180×820、iPad 縦 768×1024・820×1180、iPhone 13 縦・横
+- **数値で検証すること**（`getBoundingClientRect()` / `getComputedStyle()`）
+  - ボタンの高さが 40〜64px（HUDのボタンは34px以上）、角丸が24px以下、文字や子要素がはみ出さない
+  - 画面内のすべての `<svg>` が 48px 以下
+  - タイトルカードが PC・iPad でビューポート内に収まり、縦スクロールが 0px（iPad 横 1024×768 を必ず含める）
+  - ふりがな OFF では `<rt>` の高さが 0、ON では表示され、ルビが他の行の字面と重ならず、本文の行間が1.85以上
+  - リストの記号が `none`、リンクの色・下線、Noto Sans JP が当たっていること
+  - HUD・ミニマップ・方向ガイド・ガイド・トースト・パッド・アクション・ボタン類が互いに重ならず、画面外にはみ出さない
+- **機能**
+  - 全パートの通しプレイ：第1部のゲームオーバー（各危険・時間切れ）→ 1タップでリトライ → クリア → 第2部の対策 → 第3部 → 比較画面。れんしゅうモードも含む
+  - アイテム0〜3個のルートでクリアでき、進めなくなる箇所がないこと
+  - 直接タップ、ドラッグで暴発しないこと、遠いときのトースト、ゲージの中止、ふりかえる、壁ずり、マルチタッチ（CDP の `Input.dispatchTouchEvent`）
+- **コンソールのエラー・警告が 0 件**であること（ソフトウェア描画の `GPU stall` 系の警告は除外してよい）
+- 性能：変更前のバージョンと起動時間・fps を比べ、極端に重くなっていないことを確認し、数値をPRに書く。
+- テストスクリプトは今はリポジトリにない（作業セッションの一時領域で作成）。今後は `tests/e2e/` にまとめてコミットすることを推奨する（その場合、`node_modules` はコミットしない）。
+
+### Git 運用
+- **`main` に直接プッシュしない。** 必ず作業用ブランチ（例：`claude/<内容>`）にコミットし、プルリクエストを作る。マージは人が行う。
+- 強制プッシュはしない。マージ済みのブランチを再利用するときは、最新の `main` から作り直す。
+- コミットメッセージとPR本文は日本語。PR本文には概要・変更点・判断したこと・テスト結果（数値）・確認のお願い（実機確認など）を書く。
+- JS を変更したら、`?v=` のキャッシュバスターを更新する（4章）。README も利用者向けの説明として更新する。
+
+---
+
+## 9. 既知の落とし穴（チェックリスト）
+- [ ] 新しい `<svg>` に `width` / `height` 属性と CSS サイズがあるか
+- [ ] ルビ入りの文を flex / grid に直接入れていないか（`<span>` で包む）
+- [ ] JS を変えたのに `?v=` を上げ忘れていないか
+- [ ] 非同期の演出が、`resetWorld()` 後に古い世界を動かしていないか（`gen` のチェック）
+- [ ] 待ち時間だけのトゥイーンに `idle` を付けたか（付けないと影を毎フレーム描き直す）
+- [ ] 新しい当たり判定（ヒットボックス）が、別の対象の前をふさいでいないか（例：第2部「高い所の小物」の大きな箱が玄関前の対策のタップを奪った）
+- [ ] 画面中央のカード類が `pointer-events: none` になっているか
+- [ ] `.btn` などの汎用ルールが、個別のボタンの指定を上書きしていないか
+- [ ] 3D演出が強すぎて文字が読めなくなっていないか（煙・赤いフラッシュの上でも、カードの文字は読めること）
