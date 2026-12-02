@@ -50,8 +50,10 @@ export const ICONS = {
 };
 
 /** <svg> 文字列（currentColor で色が付く） */
-export function svg(name, cls = "") {
-  return `<svg class="ic${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+/** CSS が読み込めない環境でも巨大化しないよう、幅・高さ・線の属性を必ず直接書く */
+export const SVG_ATTRS = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"';
+export function svg(name, cls = "", size = 18) {
+  return `<svg class="ic${cls ? " " + cls : ""}" width="${size}" height="${size}" viewBox="0 0 24 24" ${SVG_ATTRS}><use href="#i-${name}"/></svg>`;
 }
 
 /** スプライト（<symbol> 一式）を body 先頭へ挿入 */
