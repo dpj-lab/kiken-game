@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1F3A36">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="description" content="3D防災教材・通学路編。第1部：子ども目線で下校中の地震から逃げる／第2部：おとな目線で通学路を下見して事前対策／第3部：対策の成果をビフォー・アフターで体感。">
+  <title>地震からにげろ！通学路編｜3D避難シミュレーション｜危険発見ゲーム</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+  <!-- 共通のUIスタイル（キャッシュの食い違いを防ぐため、必ず ?v= を付ける）＋このステージだけの指定 -->
+  <link rel="stylesheet" href="3d/core/ui.css?v=20261204">
+  <style>
+/* ===== 通学路編だけの指定（共通は 3d/core/ui.css） ===== */
+.eyebrow { display: inline-flex; align-items: center; gap: 6px; }
+.stage-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: var(--navy); color: #fff; font-size: 0.72rem; letter-spacing: 0.04em; white-space: nowrap; }
+.stage-tag svg.ic { width: 14px; height: 14px; }
+/* 合言葉（講義導入校・体験者向けステージ） */
+.lock-panel { margin: 0 0 4px; padding: 16px 18px; border-radius: var(--r-md); background: #F1F3F6; border: 1px solid #D9DEE8; }
+.lock-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.lock-icon { flex: none; width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--navy); color: #fff; }
+.lock-icon svg.ic { width: 22px; height: 22px; }
+.lock-title { margin: 0; font-size: 1.02rem; font-weight: 700; color: var(--navy); line-height: 1.5; }
+.lock-text { font-size: 0.86rem; color: var(--ink-2); line-height: var(--lh); margin-bottom: 10px !important; }
+.lock-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.lock-input { min-height: 48px; padding: 0 14px; border-radius: var(--r-md); border: 1.5px solid #BFC7D6; background: #fff; font: inherit; font-size: 16px; color: var(--ink); -webkit-user-select: text; user-select: text; min-width: 0; }
+.lock-input:focus { outline: 3px solid #7FB3FF; outline-offset: 1px; border-color: var(--navy); }
+.lock-msg { margin-top: 8px !important; display: flex; align-items: center; gap: 6px; color: var(--red); font-weight: 700; font-size: 0.86rem; line-height: var(--lh); }
+.lock-note { margin-top: 8px !important; font-size: 0.74rem; color: var(--ink-3); line-height: 1.6; }
+/* ロック中は操作説明（解放後に読む情報）を隠し、合言葉の入力を1画面に収める */
+.intro[data-locked="1"] .info-box { display: none; }
+.intro-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; margin-top: 6px; }
+/* HUD：つまずき回数・目線の切り替え */
+.hud-trip { border-radius: 12px; min-height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 14px; font-size: 0.82rem; white-space: nowrap; }
+.hud-trip b { font-size: 1.1rem; color: #FFC58A; font-variant-numeric: tabular-nums; }
+.btn-eye { min-height: 44px; border-radius: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.btn-eye[aria-pressed="true"] { background: rgba(228, 111, 46, 0.88); border-color: rgba(255, 210, 170, 0.8); }
+.btn-eye svg.ic { width: 18px; height: 18px; }
+.equip-list li.is-prep { background: rgba(30, 46, 72, 0.92); border: 1px solid rgba(160, 190, 255, 0.6); }
+@media (max-width: 760px) {
+  .hud-trip { min-height: 40px; padding: 0 10px; }
+  .hud-trip span { display: none; }
+  .btn-eye { min-height: 40px; padding: 0 9px; }
+  .btn-eye .eye-label { font-size: 0.72rem; }
+}
+@media (max-width: 560px) {
+  .btn-eye .eye-label { display: none; }
+  .btn-eye { width: 40px; padding: 0; justify-content: center; }
+  .lock-form { grid-template-columns: 1fr; }
+  .stage-tag { display: none; }
+}
+@media (max-height: 500px) {
+  /* スマホ横：タイトルは要点だけにして、ボタンを下のブランド帯に重ねない */
+  .intro { scroll-padding-bottom: 56px; }
+  .intro .intro-sub, .intro .info-box, .stage-tag { display: none; }
+  .intro-title { font-size: 1.45rem; }
+  .steps { margin: 8px 0 8px; }
+  .intro-actions .btn { font-size: 0.82rem; }
+  /* 第2部：対策名が長いので、説明カードを少し上げて「じゅんび完了」ボタンと重ねない */
+  body.is-part2 .act { top: 51%; }
+  body.is-part2 .act-name { font-size: 0.88rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hud-trip, .btn-eye { min-height: 36px; }
+  .hud-trip span { display: none; }
+  .btn-eye .eye-label { display: none; }
+  .btn-eye { width: 36px; padding: 0; justify-content: center; }
+  .lock-panel { padding: 8px 12px; }
+  .lock-head { margin-bottom: 4px; }
+  .lock-icon { width: 32px; height: 32px; }
+  .lock-text { margin-bottom: 6px !important; font-size: 0.78rem; }
+  .lock-note { display: none; }
+  .lock-input, .lock-form .btn { min-height: 42px; }
+  .intro-links { margin-top: 2px; }
+  .intro-links .text-link { padding: 2px 6px; }
+}
+@media (min-width: 900px) and (max-height: 820px) {
+  .lock-panel { padding: 12px 16px; }
+}
+.score-row { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <canvas id="c3d" aria-label="通学路の3D空間。ドラッグで見回し、左下の移動パッドで歩きます。"></canvas>
+  </div>
+
+  <!-- 読み込み中／エラー -->
+  <div class="loading" id="loading" role="status">
+    <div class="loading-spinner" aria-hidden="true"></div>
+    <p id="loading-text">3Dの通学路を準備しています…</p>
+    <a class="btn btn-outline-light" id="loading-back" href="index.html" hidden>タイトルへ戻る</a>
+  </div>
+
+  <!-- ========== タイトル ========== -->
+  <section class="intro" id="intro" aria-labelledby="intro-heading" hidden>
+    <div class="card intro-card">
+      <div class="card-top">
+        <p class="eyebrow">3D避難シミュレーション｜通学路編<span class="stage-tag"><svg width="14" height="14" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-lock"/></svg>講義導入校・体験者向け</span></p>
+        <button type="button" class="furi-toggle" role="switch" aria-checked="false"><span class="ft-label">ふりがな</span><span class="ft-track"><span class="ft-knob"></span></span><span class="ft-state">OFF</span></button>
+      </div>
+      <h1 class="intro-title" id="intro-heading"><ruby>地震<rt>じしん</rt></ruby>からにげろ！<ruby>通学路<rt>つうがくろ</rt></ruby><ruby>編<rt>へん</rt></ruby></h1>
+      <p class="intro-sub"><ruby>夕方<rt>ゆうがた</rt></ruby>の<ruby>住宅街<rt>じゅうたくがい</rt></ruby>〜<ruby>商店街<rt>しょうてんがい</rt></ruby>〜<ruby>公園<rt>こうえん</rt></ruby>。<ruby>子<rt>こ</rt></ruby>ども<ruby>目線<rt>めせん</rt></ruby>100cmとおとな<ruby>目線<rt>めせん</rt></ruby>170cmで<ruby>学<rt>まな</rt></ruby>ぶ、<ruby>通学路<rt>つうがくろ</rt></ruby>の<ruby>避難<rt>ひなん</rt></ruby>と<ruby>事前<rt>じぜん</rt></ruby><ruby>対策<rt>たいさく</rt></ruby></p>
+      <ol class="steps">
+        <li class="step step1">
+          <span class="step-badge">第1部</span>
+          <span class="step-body"><b class="step-title"><ruby>子<rt>こ</rt></ruby>ども<ruby>編<rt>へん</rt></ruby>：<ruby>逃<rt>に</rt></ruby>げる</b><span class="step-desc"><ruby>下校中<rt>げこうちゅう</rt></ruby>の<ruby>地震<rt>じしん</rt></ruby><ruby>直後<rt>ちょくご</rt></ruby>、45<ruby>秒<rt>びょう</rt></ruby><ruby>以内<rt>いない</rt></ruby>にさくら<ruby>公園<rt>こうえん</rt></ruby>へ。アイテムは2つまで、<ruby>倒<rt>たお</rt></ruby>れた<ruby>物<rt>もの</rt></ruby>にも<ruby>注意<rt>ちゅうい</rt></ruby>。</span></span>
+        </li>
+        <li class="step step2">
+          <span class="step-badge">第2部</span>
+          <span class="step-body"><b class="step-title">おとな<ruby>編<rt>へん</rt></ruby>：<ruby>下見<rt>したみ</rt></ruby>する</b><span class="step-desc"><ruby>地震<rt>じしん</rt></ruby>の<ruby>前<rt>まえ</rt></ruby>の<ruby>通学路<rt>つうがくろ</rt></ruby>で、7つの<ruby>危険<rt>きけん</rt></ruby>に<ruby>事前<rt>じぜん</rt></ruby><ruby>対策<rt>たいさく</rt></ruby>。<ruby>子<rt>こ</rt></ruby>ども<ruby>目線<rt>めせん</rt></ruby>（100cm）と<ruby>比<rt>くら</rt></ruby>べられる。</span></span>
+        </li>
+        <li class="step step3">
+          <span class="step-badge">第3部</span>
+          <span class="step-body"><b class="step-title"><ruby>検証<rt>けんしょう</rt></ruby>ラン：<ruby>確<rt>たし</rt></ruby>かめる</b><span class="step-desc"><ruby>対策<rt>たいさく</rt></ruby>した<ruby>通学路<rt>つうがくろ</rt></ruby>で<ruby>同<rt>おな</rt></ruby>じ<ruby>地震<rt>じしん</rt></ruby>。<ruby>避難<rt>ひなん</rt></ruby>タイム・ケガ・つまずきをビフォー・アフターで<ruby>比較<rt>ひかく</rt></ruby>。</span></span>
+        </li>
+      </ol>
+      <ul class="info-box">
+        <li><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-move"/></svg><span><ruby>左下<rt>ひだりした</rt></ruby>のパッド（キーボードは WASD・<ruby>矢印<rt>やじるし</rt></ruby>キー）で<ruby>移動<rt>いどう</rt></ruby>、<ruby>画面<rt>がめん</rt></ruby>のドラッグで<ruby>見回<rt>みまわ</rt></ruby>し。<ruby>近<rt>ちか</rt></ruby>づくと<ruby>操作<rt>そうさ</rt></ruby>ボタンが<ruby>出<rt>で</rt></ruby>ます。</span></li>
+        <li><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-sound"/></svg><span><ruby>音<rt>おと</rt></ruby>が<ruby>出<rt>で</rt></ruby>ます。<ruby>地震<rt>じしん</rt></ruby>の<ruby>揺<rt>ゆ</rt></ruby>れ・<ruby>警報音<rt>けいほうおん</rt></ruby>の<ruby>演出<rt>えんしゅつ</rt></ruby>があります（<ruby>訓練用<rt>くんれんよう</rt></ruby>）。</span></li>
+      </ul>
+      <!-- 合言葉（ロック中だけ表示） -->
+      <div class="lock-panel" id="lock-panel" hidden>
+        <div class="lock-head"><span class="lock-icon"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-lock"/></svg></span><h2 class="lock-title"><ruby>講義<rt>こうぎ</rt></ruby><ruby>導入校<rt>どうにゅうこう</rt></ruby>・<ruby>体験者<rt>たいけんしゃ</rt></ruby><ruby>向<rt>む</rt></ruby>けステージ</h2></div>
+        <p class="lock-text">このステージは、<ruby>講義<rt>こうぎ</rt></ruby>を<ruby>導入<rt>どうにゅう</rt></ruby>している<ruby>学校<rt>がっこう</rt></ruby>や<ruby>体験会<rt>たいけんかい</rt></ruby>の<ruby>参加者<rt>さんかしゃ</rt></ruby><ruby>向<rt>む</rt></ruby>けです。<ruby>配布<rt>はいふ</rt></ruby>された<ruby>合言葉<rt>あいことば</rt></ruby>を<ruby>入力<rt>にゅうりょく</rt></ruby>してください（この<ruby>端末<rt>たんまつ</rt></ruby>に<ruby>保存<rt>ほぞん</rt></ruby>されます）。</p>
+        <form class="lock-form" id="lock-form" autocomplete="off">
+          <input class="lock-input" id="lock-code" type="text" inputmode="latin" autocapitalize="off" spellcheck="false" placeholder="合言葉を入力" aria-label="合言葉">
+          <button type="submit" class="btn btn-primary" id="lock-go"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-unlock"/></svg><span>解放する</span></button>
+        </form>
+        <p class="lock-msg" id="lock-msg" hidden role="alert"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-warn"/></svg><span><ruby>合言葉<rt>あいことば</rt></ruby>がちがいます。もう<ruby>一度<rt>いちど</rt></ruby><ruby>確<rt>たし</rt></ruby>かめてください。</span></p>
+        <p class="lock-note">※ <ruby>本格的<rt>ほんかくてき</rt></ruby>な<ruby>保護<rt>ほご</rt></ruby>ではなく、<ruby>講義<rt>こうぎ</rt></ruby>・<ruby>体験会<rt>たいけんかい</rt></ruby>での<ruby>案内<rt>あんない</rt></ruby><ruby>用<rt>よう</rt></ruby>の<ruby>簡易<rt>かんい</rt></ruby><ruby>的<rt>てき</rt></ruby>なしくみです。</p>
+      </div>
+      <div class="intro-actions" id="intro-actions">
+        <button type="button" class="btn btn-primary btn-block" id="btn-part1"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-play"/></svg><span>第1部（子ども編）からスタート</span></button>
+        <div class="btn-row">
+          <button type="button" class="btn btn-outline" id="btn-part0"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-hand"/></svg><span>はじめての方：操作れんしゅう</span></button>
+          <button type="button" class="btn btn-outline" id="btn-part2"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-wrench"/></svg><span>第2部（おとな編）から試す</span></button>
+        </div>
+      </div>
+      <div class="intro-links">
+        <a class="text-link" href="3d.html"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-home"/></svg>おうち編（3D）へ</a>
+        <a class="text-link" href="index.html"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-back"/></svg>2D版タイトルへ戻る</a>
+      </div>
+    </div>
+    <footer class="brand">DISASTER PREP JAPAN｜実践防災・あんしんラボ</footer>
+  </section>
+
+  <!-- ========== 各パートのはじめの説明（ストーリー＆ゴール） ========== -->
+  <section class="partintro" id="partintro" hidden aria-labelledby="pi-title">
+    <div class="card partintro-card">
+      <div class="card-top">
+        <p class="pill pi-badge" id="pi-badge"></p>
+        <button type="button" class="furi-toggle" role="switch" aria-checked="false"><span class="ft-label">ふりがな</span><span class="ft-track"><span class="ft-knob"></span></span><span class="ft-state">OFF</span></button>
+      </div>
+      <h2 class="pi-title" id="pi-title"></h2>
+      <p class="pi-eye" id="pi-eye"></p>
+      <p class="pi-story" id="pi-story"></p>
+      <ul class="pi-list" id="pi-list"></ul>
+      <p class="pi-rule" id="pi-rule" hidden></p>
+      <button type="button" class="btn btn-primary btn-block" id="pi-start"><span>わかった！スタート</span></button>
+    </div>
+  </section>
+
+  <!-- ========== 緊急地震速報“風”演出（スマホの警報） ========== -->
+  <div class="eew" id="eew" hidden role="alert">
+    <div class="eew-bar">
+      <span class="eew-tag"><ruby>緊急<rt>きんきゅう</rt></ruby><ruby>地震<rt>じしん</rt></ruby><ruby>速報<rt>そくほう</rt></ruby>（<ruby>訓練<rt>くんれん</rt></ruby>）</span>
+      <span class="eew-text"><ruby>強<rt>つよ</rt></ruby>い<ruby>揺<rt>ゆ</rt></ruby>れに<ruby>警戒<rt>けいかい</rt></ruby>してください</span>
+    </div>
+    <p class="eew-note">※ これはゲームの<ruby>演出<rt>えんしゅつ</rt></ruby>です</p>
+  </div>
+  <div class="quake-msg" id="quake-msg" hidden>
+    <p class="quake-msg-main"><ruby>頭<rt>あたま</rt></ruby>を<ruby>守<rt>まも</rt></ruby>って！</p>
+    <p class="quake-msg-sub"><ruby>塀<rt>へい</rt></ruby>や<ruby>電柱<rt>でんちゅう</rt></ruby>から<ruby>離<rt>はな</rt></ruby>れて、<ruby>揺<rt>ゆ</rt></ruby>れがおさまるまで<ruby>低<rt>ひく</rt></ruby>い<ruby>姿勢<rt>しせい</rt></ruby>で</p>
+  </div>
+
+  <!-- ========== HUD ========== -->
+  <header class="hud" id="hud" hidden>
+    <a class="glass hud-btn hud-back" href="tsugakuro.html" aria-label="タイトルへ戻る"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-back"/></svg></a>
+    <div class="glass hud-part" id="hud-part"></div>
+    <div class="glass hud-timer" id="hud-timer" aria-live="off">
+      <svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-timer"/></svg>
+      <span class="ht-label"><ruby>残<rt>のこ</rt></ruby>り<ruby>時間<rt>じかん</rt></ruby></span>
+      <b class="ht-num"><span id="hud-time">45</span><small><ruby>秒<rt>びょう</rt></ruby></small></b>
+      <span class="ht-sub"><ruby>余震<rt>よしん</rt></ruby>・<ruby>砂<rt>すな</rt></ruby>ぼこり<ruby>警報<rt>けいほう</rt></ruby></span>
+    </div>
+    <div class="glass hud-equip" id="hud-equip" aria-label="持ち物（2つまで）">
+      <span class="hud-equip-label"><span><ruby>持<rt>も</rt></ruby>ち<ruby>物<rt>もの</rt></ruby></span><small>2つまで</small></span>
+      <ul class="equip-list" id="equip-list"></ul>
+    </div>
+    <div class="glass hud-stat" id="hud-stat">
+      <svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-injury"/></svg><span>ケガ</span><b id="hud-hurt">0</b>
+    </div>
+    <div class="glass hud-trip" id="hud-trip" title="つまずき回数">
+      <svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-trip"/></svg><span>つまずき</span><b id="hud-trips">0</b>
+    </div>
+    <div class="glass hud-practice" id="hud-practice" hidden aria-label="れんしゅうの手順">
+      <ul class="practice-list" id="practice-list"></ul>
+    </div>
+    <div class="glass hud-prep" id="hud-prep" aria-live="polite">
+      <span class="hp-count"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-check"/></svg><span><ruby>対策済<rt>たいさくず</rt></ruby>み <b id="prep-count">0</b> / 7</span></span>
+      <span class="hp-cost"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-yen"/></svg><span><ruby>費用<rt>ひよう</rt></ruby>の<ruby>目安<rt>めやす</rt></ruby> <ruby>合計<rt>ごうけい</rt></ruby><b id="prep-cost">0</b><ruby>円<rt>えん</rt></ruby><small>（うち0<ruby>円<rt>えん</rt></ruby><ruby>対策<rt>たいさく</rt></ruby> <b id="prep-zero">0</b><ruby>件<rt>けん</rt></ruby>）</small></span></span>
+    </div>
+    <div class="hud-right">
+      <button type="button" class="glass btn-eye" id="btn-eye" hidden aria-pressed="false" aria-label="目線の高さを切り替え（おとな170cm／子ども100cm）"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-adult"/></svg><span class="eye-label">おとな目線 170cm</span></button>
+      <button type="button" class="glass furi-toggle furi-hud" role="switch" aria-checked="false" aria-label="ふりがな オン／オフ"><span class="ft-label">ふりがな</span><span class="ft-track"><span class="ft-knob"></span></span></button>
+      <button type="button" class="glass hud-btn hud-sound" id="btn-sound3d" aria-pressed="true" aria-label="効果音 オン／オフ"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-sound"/></svg></button>
+    </div>
+  </header>
+  <button type="button" class="btn btn-test" id="btn-test" hidden><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-quake"/></svg><span>じゅんび完了！地震テストを開始</span></button>
+
+  <p class="exit-dir" id="exit-dir" hidden></p>
+  <p class="guide" id="guide" hidden></p>
+  <canvas class="minimap" id="minimap" hidden aria-label="通学路の地図（ミニマップ）"></canvas>
+
+  <!-- 移動パッド -->
+  <div class="pad" id="pad" hidden aria-label="移動パッド（前後左右）">
+    <svg width="18" height="18" class="ic pad-arrow pa-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+    <svg width="18" height="18" class="ic pad-arrow pa-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    <svg width="18" height="18" class="ic pad-arrow pa-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+    <svg width="18" height="18" class="ic pad-arrow pa-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+    <span class="pad-knob" id="pad-knob"></span>
+  </div>
+  <p class="glass look-hint" id="look-hint" hidden><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-hand"/></svg><span>ドラッグで<ruby>見回<rt>みまわ</rt></ruby>す</span></p>
+  <button type="button" class="glass hud-btn btn-turn" id="btn-turn" hidden aria-label="ふりかえる（180度回転）"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-turn"/></svg><span class="turn-label">ふりかえる</span></button>
+  <div class="ripples" id="ripples" aria-hidden="true"></div>
+  <!-- 初回だけの操作ヒント -->
+  <div class="hint-move" id="hint-move" hidden aria-hidden="true"><span class="hint-finger"><svg width="24" height="24" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-hand"/></svg></span><span class="hint-text">動かして進む</span></div>
+  <div class="hint-look" id="hint-look" hidden aria-hidden="true"><span class="hint-swipe"><svg width="24" height="24" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-hand"/></svg></span><span class="hint-text">なぞって見回す</span></div>
+
+  <!-- アクション -->
+  <div class="act" id="act" hidden>
+    <div class="act-info" id="act-info" hidden>
+      <p class="act-place" id="act-place"></p>
+      <p class="act-name" id="act-name"></p>
+      <p class="act-cost" id="act-cost"></p>
+      <p class="act-desc" id="act-desc"></p>
+    </div>
+    <button type="button" class="btn act-btn" id="act-btn"></button>
+    <div class="gauge" id="gauge" hidden>
+      <svg class="gauge-ring" width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="22" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="5"/><circle id="gauge-arc" cx="26" cy="26" r="22" fill="none" stroke="#F2B441" stroke-width="5" stroke-linecap="round" stroke-dasharray="138.2" stroke-dashoffset="138.2" transform="rotate(-90 26 26)"/></svg>
+      <div class="gauge-text"><p class="gauge-label" id="gauge-label"></p><p class="gauge-hint">動くと中止できます</p></div>
+    </div>
+  </div>
+
+  <div class="toast3d" id="toast3d" role="status" aria-live="polite"></div>
+  <div class="head-guard" id="head-guard" hidden aria-hidden="true"><span><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-helmet"/></svg><span>ヘルメットで<ruby>頭<rt>あたま</rt></ruby>を<ruby>守<rt>まも</rt></ruby>っています</span></span></div>
+  <div class="smoke" id="smoke" aria-hidden="true"></div>
+  <div class="pulse" id="pulse" aria-hidden="true"></div>
+  <p class="telop" id="telop" hidden></p>
+  <div class="hurt" id="hurt" aria-hidden="true"></div>
+  <div class="fade" id="fade" aria-hidden="true"></div>
+
+  <!-- ========== ゲームオーバー ========== -->
+  <section class="overlay gameover" id="gameover" hidden aria-labelledby="go-title" role="dialog" aria-modal="true">
+    <div class="card go-card">
+      <div class="card-top">
+        <p class="pill pill-danger">ゲームオーバー</p>
+        <button type="button" class="furi-toggle" role="switch" aria-checked="false"><span class="ft-label">ふりがな</span><span class="ft-track"><span class="ft-knob"></span></span><span class="ft-state">OFF</span></button>
+      </div>
+      <div class="go-head">
+        <span class="go-icon" id="go-icon" aria-hidden="true"></span>
+        <div>
+          <h2 class="go-title" id="go-title">ケガをしてしまった</h2>
+          <p class="go-hazard" id="go-name"></p>
+        </div>
+      </div>
+      <p class="go-mono" id="go-mono" hidden></p>
+      <div class="sec"><h3><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-info"/></svg>なぜケガをしたの？</h3><p id="go-why"></p></div>
+      <div class="sec sec-hint"><h3><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-bulb"/></svg>次のヒント</h3><p id="go-hint"></p></div>
+      <button type="button" class="btn btn-primary btn-block" id="btn-retry"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-retry"/></svg><span>もう一度、最初から挑戦する</span></button>
+    </div>
+  </section>
+
+  <!-- ========== 第2部：テスト開始の確認 ========== -->
+  <section class="overlay confirm" id="confirm" hidden role="dialog" aria-modal="true" aria-labelledby="cf-title">
+    <div class="card cf-card">
+      <h2 class="cf-title" id="cf-title"><ruby>地震<rt>じしん</rt></ruby>テストを<ruby>始<rt>はじ</rt></ruby>めますか？</h2>
+      <p class="cf-text" id="cf-text"></p>
+      <div class="cf-actions">
+        <button type="button" class="btn btn-primary" id="cf-go"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-quake"/></svg><span>地震テストを開始</span></button>
+        <button type="button" class="btn btn-outline" id="cf-back"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-wrench"/></svg><span>戻って対策する</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== れんしゅうクリア ========== -->
+  <section class="clear3d" id="clear0" hidden aria-labelledby="clear0-heading">
+    <div class="clear3d-inner">
+      <div class="clear3d-hero">
+        <div class="medal" aria-hidden="true"><svg width="36" height="36" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-park"/></svg></div>
+        <p class="pill pill-teal">れんしゅう（オリエンテーション）</p>
+        <h2 class="clear3d-heading" id="clear0-heading">れんしゅうクリア！</h2>
+        <p class="clear3d-lead"><ruby>移動<rt>いどう</rt></ruby>・<ruby>見回<rt>みまわ</rt></ruby>し・<ruby>地図<rt>ちず</rt></ruby>を<ruby>見<rt>み</rt></ruby>て<ruby>進<rt>すす</rt></ruby>む・<ruby>公園<rt>こうえん</rt></ruby>に<ruby>入<rt>はい</rt></ruby>る、ができました。</p>
+      </div>
+      <div class="score-row">
+        <div class="score"><span class="score-label">ゴールまでの<ruby>時間<rt>じかん</rt></ruby></span><b class="score-val" id="c0-time"></b></div>
+      </div>
+      <p class="clear3d-note"><ruby>次<rt>つぎ</rt></ruby>は<b><ruby>本番<rt>ほんばん</rt></ruby></b>です。<ruby>地震<rt>じしん</rt></ruby>のあと、45<ruby>秒<rt>びょう</rt></ruby><ruby>以内<rt>いない</rt></ruby>にさくら<ruby>公園<rt>こうえん</rt></ruby>へ<ruby>逃<rt>に</rt></ruby>げよう。<ruby>持<rt>も</rt></ruby>てるアイテムは2つまでです。</p>
+      <div class="clear3d-actions">
+        <button type="button" class="btn btn-primary btn-block" id="btn-0to1"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-play"/></svg><span>第1部（子ども編）へ進む</span></button>
+        <div class="btn-row">
+          <button type="button" class="btn btn-outline" id="btn-0again"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-retry"/></svg><span>もう一度れんしゅう</span></button>
+        </div>
+        <a class="text-link" href="tsugakuro.html"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-back"/></svg>タイトルへ戻る</a>
+      </div>
+    </div>
+    <footer class="brand">DISASTER PREP JAPAN｜実践防災・あんしんラボ</footer>
+  </section>
+
+  <!-- ========== 第1部クリア ========== -->
+  <section class="clear3d" id="clear1" hidden aria-labelledby="clear1-heading">
+    <div class="clear3d-inner">
+      <div class="clear3d-hero">
+        <div class="medal" aria-hidden="true"><svg width="36" height="36" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-park"/></svg></div>
+        <p class="pill pill-orange">第1部 子ども編</p>
+        <h2 class="clear3d-heading" id="clear1-heading"><ruby>避難<rt>ひなん</rt></ruby><ruby>成功<rt>せいこう</rt></ruby>！</h2>
+        <p class="clear3d-lead"><ruby>一時<rt>いちじ</rt></ruby><ruby>避難<rt>ひなん</rt></ruby><ruby>場所<rt>ばしょ</rt></ruby>の「さくら<ruby>公園<rt>こうえん</rt></ruby>」に<ruby>着<rt>つ</rt></ruby>きました。</p>
+      </div>
+      <div class="score-row">
+        <div class="score"><span class="score-label"><ruby>避難<rt>ひなん</rt></ruby>タイム</span><b class="score-val" id="c1-time"></b></div>
+        <div class="score"><span class="score-label"><ruby>残<rt>のこ</rt></ruby>り<ruby>時間<rt>じかん</rt></ruby></span><b class="score-val" id="c1-left"></b></div>
+        <div class="score"><span class="score-label">ケガ（やり<ruby>直<rt>なお</rt></ruby>し）</span><b class="score-val" id="c1-hurt"></b></div>
+        <div class="score"><span class="score-label">つまずき</span><b class="score-val" id="c1-trips"></b></div>
+        <div class="score"><span class="score-label"><ruby>拾<rt>ひろ</rt></ruby>ったアイテム</span><b class="score-val" id="c1-items"></b></div>
+      </div>
+      <p class="c1-dummy" id="c1-dummy" hidden></p>
+      <p class="clear3d-note"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-check"/></svg><span><ruby>記録<rt>きろく</rt></ruby>を<ruby>保存<rt>ほぞん</rt></ruby>しました。<ruby>第3部<rt>だいさんぶ</rt></ruby>で「<ruby>対策<rt>たいさく</rt></ruby>まえ」として<ruby>比較<rt>ひかく</rt></ruby>します。</span></p>
+      <div class="clear3d-actions">
+        <button type="button" class="btn btn-primary btn-block" id="btn-to-part2"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-wrench"/></svg><span>次は「おとな編」で、地震の前に通学路を下見しよう</span></button>
+        <a class="text-link" href="tsugakuro.html"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-back"/></svg>タイトルへ戻る</a>
+      </div>
+    </div>
+    <footer class="brand">DISASTER PREP JAPAN｜実践防災・あんしんラボ</footer>
+  </section>
+
+  <!-- ========== 第3部：最終結果（ビフォー・アフター） ========== -->
+  <section class="clear3d" id="result" hidden aria-labelledby="result-heading">
+    <div class="clear3d-inner">
+      <div class="clear3d-hero">
+        <div class="medal" aria-hidden="true"><svg width="36" height="36" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-award"/></svg></div>
+        <p class="pill pill-indigo">第3部 検証ラン</p>
+        <h2 class="clear3d-heading" id="result-heading"><ruby>対策<rt>たいさく</rt></ruby>の<ruby>成果<rt>せいか</rt></ruby></h2>
+        <p class="clear3d-lead" id="rs-lead"></p>
+      </div>
+      <h3 class="clear3d-sub">ビフォー・アフター</h3>
+      <table class="ba">
+        <thead>
+          <tr><th></th><th class="ba-before"><ruby>対策<rt>たいさく</rt></ruby>まえ<small>第1部</small></th><th class="ba-after"><ruby>対策<rt>たいさく</rt></ruby>あと<small>第3部</small></th></tr>
+        </thead>
+        <tbody>
+          <tr><th><ruby>避難<rt>ひなん</rt></ruby>タイム</th><td id="ba-t1"></td><td id="ba-t3"></td></tr>
+          <tr><th><ruby>残<rt>のこ</rt></ruby>り<ruby>時間<rt>じかん</rt></ruby></th><td id="ba-l1"></td><td id="ba-l3"></td></tr>
+          <tr><th>ケガ<ruby>回数<rt>かいすう</rt></ruby></th><td id="ba-h1"></td><td id="ba-h3"></td></tr>
+          <tr><th>つまずき<ruby>回数<rt>かいすう</rt></ruby></th><td id="ba-r1"></td><td id="ba-r3"></td></tr>
+          <tr><th><ruby>拾<rt>ひろ</rt></ruby>ったアイテム</th><td id="ba-i1"></td><td id="ba-i3"></td></tr>
+        </tbody>
+      </table>
+      <p class="ba-diff" id="ba-diff"></p>
+      <h3 class="clear3d-sub"><ruby>実施<rt>じっし</rt></ruby>した<ruby>事前<rt>じぜん</rt></ruby><ruby>対策<rt>たいさく</rt></ruby></h3>
+      <p class="rs-cost" id="rs-cost"></p>
+      <ul class="rs-list" id="rs-list"></ul>
+      <div class="clear3d-actions">
+        <button type="button" class="btn btn-primary btn-block" id="btn-again"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-retry"/></svg><span>もう一度遊ぶ</span></button>
+        <a class="text-link" href="3d.html"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><use href="#i-home"/></svg>おうち編（3D）へ</a>
+      </div>
+    </div>
+    <footer class="brand">DISASTER PREP JAPAN｜実践防災・あんしんラボ</footer>
+  </section>
+
+  <noscript><p class="noscript">このゲームを遊ぶには JavaScript を有効にしてください。</p></noscript>
+
+  <script>
+    // ふりがな設定（初期値 OFF）を描画前に反映
+    try { if (localStorage.getItem("kiken3d-furi") === "1") document.documentElement.classList.add("furi-on"); } catch (e) {}
+    window.__g3dFail = function (msg) {
+      var t = document.getElementById("loading-text");
+      if (t) t.textContent = msg;
+      var b = document.getElementById("loading-back");
+      if (b) b.hidden = false;
+      var s = document.querySelector(".loading-spinner");
+      if (s) s.style.display = "none";
+    };
+    setTimeout(function () {
+      if (!window.__g3dReady) window.__g3dFail("3Dの読み込みに失敗しました。通信環境を確認して、ページを再読み込みしてください。");
+    }, 25000);
+  </script>
+  <script type="module" src="3d/tsugakuro/game.js?v=20261204"></script>
+</body>
+</html>

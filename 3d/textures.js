@@ -3,7 +3,7 @@
  * Canvas で木目・壁紙・タイルなどを描いて Three.js のテクスチャにする
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { drawIcon } from "./icons.js?v=20261203-2";
+import { drawIcon } from "./icons.js?v=20261204";
 
 /** 同じ引数のテクスチャは1回だけ生成して使い回す（起動時・パート切り替え時の負荷を減らす） */
 const CACHE = new Map();
@@ -792,3 +792,6 @@ export function aoStripTexture() {
     return new THREE.CanvasTexture(c);
   });
 }
+
+/* 各ステージのテクスチャ生成から使う共通の道具（キャッシュ・乱数・Canvas・テクスチャ化） */
+export { memo, rng, makeCanvas, toTexture, grayTexture, noiseFill, hsl };
