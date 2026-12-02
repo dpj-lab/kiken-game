@@ -1602,12 +1602,13 @@ function ringTexture() {
   });
 }
 /** 見た目よりひと回り大きい透明な当たり判定を作る */
-function addProxy(target, geo, parent, pos, ringAt, ringSize = 0.5) {
+function addProxy(target, geo, parent, pos, ringAt, ringSize = 0.5, ring = true) {
   const m = new THREE.Mesh(geo, proxyMat);
   m.position.set(...pos);
   (parent || scene).add(m);
   m.userData.tapTarget = target;
   tapProxies.push({ mesh: m, target });
+  if (!ring) return;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTexture(), transparent: true, depthWrite: false, depthTest: false, fog: false, opacity: 0 }));
   sp.renderOrder = 9;
   sp.scale.setScalar(ringSize);
@@ -1639,10 +1640,12 @@ function buildTapTargets() {
       shelf: [box(0.5, 2.0, 1.1), [-2.22, 1.0, 2.6]],
       window: [box(0.3, 1.9, 2.0), [2.32, 1.25, 1.5]],
       hall: [box(1.3, 1.0, 2.6), [0, 0.5, -2.8]],
-      high: [box(1.9, 1.2, 1.0), [0, GENKAN_Y + 1.3, -5.45]],
+      high: [box(0.4, 0.55, 0.65), [-0.8, GENKAN_Y + 1.85, -5.38]], // 壁の高い棚（靴箱の上は下で追加）
       door: [box(1.5, 1.1, 0.8), [-0.2, GENKAN_Y + 0.55, -6.05]],
     };
     for (const m of MEASURES) addProxy({ type: "measure", id: m.id }, M2[m.id][0], null, M2[m.id][1], MPOINT[m.id].marker, 0.7);
+    // 高い所の小物：靴箱の上も（ドアの前をふさがないよう、靴箱の上だけの細い箱）
+    addProxy({ type: "measure", id: "high" }, box(0.5, 0.6, 1.3), null, [0.75, GENKAN_Y + 1.25, -5.7], null, 0.7, false);
   }
 }
 /** その対象に、いま実行できるアクション（距離は問わない）。できないときは null */
@@ -3138,7 +3141,7 @@ canvas.addEventListener("pointerdown", (e) => {
   // 時間は「入力が起きた時刻」（event.timeStamp）で測る。描画が重い端末でも判定がぶれない
   touches.set(e.pointerId, { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: 0, look: false });
   if (lookId === null) lookId = e.pointerId;
-  canvas.setPointerCapture?.(e.pointerId);
+  try { canvas.setPointerCapture?.(e.pointerId); } catch { /* 取り込めないポインタはそのまま */ }
 });
 canvas.addEventListener("pointermove", (e) => {
   const p = touches.get(e.pointerId);
@@ -3555,6 +3558,7 @@ window.__g3dReady = true;
 window.__g3d = {
   get state() { return state; },
   world, player, eq, R, L, scene, renderer, M, camera, tapProxies, TAP_RANGE,
+  pick(x, y) { const t = pickTarget(x, y); return t ? { ...t, can: !!actionFor(t), dist: targetDistance(t) } : null; },
   screenOf(type, id) { const p = tapProxies.find((q) => q.target.type === type && q.target.id === id); if (!p) return null; const v = p.mesh.getWorldPosition(new THREE.Vector3()).project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, z: v.z, dist: targetDistance(p.target) }; },
   lookAt(x, y, z) { const a = lookAngles(player.x, player.z, floorAt(player.z) + player.eye, x, y, z); player.yaw = a.yaw; player.pitch = a.pitch; },
   startPart, startPlay, doAction, tryStartTest,
