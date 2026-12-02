@@ -126,6 +126,7 @@ DISASTER PREP JAPAN｜実践防災・あんしんラボ
 - 描画：Three.js 0.170（jsDelivr CDN の ES Modules を直接 import）。ビルド不要です。テクスチャと効果音はすべてプログラムで生成しています。
 - 文言・費用は `3d/hazards3d.js` だけで編集できます（`{漢字|かんじ}` と書くとルビ、`[[i:名前]]` と書くとSVGアイコンになります）。
 - 初回はCDNからThree.jsを読み込むため、インターネット接続が必要です。
+- **キャッシュ対策**：3D版のUIスタイルは `3d.html` の `<style>` に直接書いています（外部CSSだと、iPad Safari などが古いCSSをキャッシュしてHTMLと食い違い、レイアウトが崩れることがあったため）。JavaScript は `3d/game3d.js?v=日付` のようにバージョン付きで読み込み、モジュール同士の import にも同じ `?v=` を付けています。**JS を更新したときは、`3d.html` と各 `3d/*.js` の `?v=` をそろえて新しい値に変えてください。**
 - 開発・テスト用URLパラメータ：`?part=0|1|2|3`（そのパートから開始。0はれんしゅう）、`?speed=3`（演出の時間を3倍速）、`?lq`（影なし・低解像度）。
 
 ## 動かし方
@@ -157,7 +158,7 @@ assets/living-adult.svg リビングのイラスト（大人目線）
 3d/icons.js             SVGアイコン（UIのスプライトと3Dマーカー用の描画）
 3d/textures.js          木目・壁紙・タイルなどのテクスチャ生成
 3d/audio3d.js           効果音（Web Audio で合成）
-3d/style3d.css          3D避難モードのUI
+（3D版のUIスタイルは 3d.html 内の <style> に直接記述。外部CSSのキャッシュずれ対策）
 .nojekyll               GitHub Pages 用
 ```
 

@@ -6,10 +6,10 @@
  * Three.js（CDN / ES Modules）・ビルド不要
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TX from "./textures.js";
-import * as SND from "./audio3d.js";
-import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js";
-import { svg, injectSprite, drawIcon } from "./icons.js";
+import * as TX from "./textures.js?v=20261203";
+import * as SND from "./audio3d.js?v=20261203";
+import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261203";
+import { svg, injectSprite, drawIcon } from "./icons.js?v=20261203";
 
 injectSprite();
 
@@ -1769,7 +1769,8 @@ function drawMinimap() {
   c.clearRect(0, 0, MAP.w, MAP.h);
   c.fillStyle = "rgba(36, 28, 22, 0.72)";
   c.beginPath();
-  c.roundRect(0, 0, MAP.w, MAP.h, 10);
+  if (c.roundRect) c.roundRect(0, 0, MAP.w, MAP.h, 10);
+  else c.rect(0, 0, MAP.w, MAP.h); // 古い Safari（iPadOS 15 以前）向け
   c.fill();
   // 部屋
   c.lineWidth = 1.5;
