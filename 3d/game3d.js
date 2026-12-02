@@ -3277,7 +3277,10 @@ function updateHeadCycle(dt) {
 resetWorld();
 resize();
 // シェーダーを先にまとめてコンパイル（対応GPUでは並列で行われ、最初の操作時のカクつきを防ぐ）
-try { await renderer.compileAsync(scene, camera); } catch { /* 非対応環境はそのまま */ }
+try {
+  if (renderer.extensions.has("KHR_parallel_shader_compile")) await renderer.compileAsync(scene, camera);
+  else renderer.compile(scene, camera);
+} catch { /* 非対応環境はそのまま */ }
 loop();
 window.__g3dReady = true;
 // テスト・デバッグ用
