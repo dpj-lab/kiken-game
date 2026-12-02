@@ -39,6 +39,9 @@ const LQ = params.has("lq"); // テスト用：低画質（影なし・低解像
 renderer.setPixelRatio(LQ ? 0.5 : Math.min(window.devicePixelRatio || 1, 2));
 renderer.shadowMap.enabled = !LQ;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// 影は「何かが動いているとき」だけ描き直す（歩いているだけなら影は変わらない）
+renderer.shadowMap.autoUpdate = false;
+let shadowDirty = 4;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -82,11 +85,11 @@ const M = {
   cushion: std({ ...TX.fabricMaps("#d9b38c", 5), bumpScale: 1.2, roughness: 0.95 }),
   curtain: std({ ...TX.fabricMaps("#ddcfb3", 3), bumpScale: 0.8, roughness: 0.95, side: THREE.DoubleSide }),
   rug: std({ ...TX.rugMaps(), bumpScale: 1.5, roughness: 1 }),
-  floor: std({ ...TX.floorMaps(), bumpScale: 0.9, roughness: 1, metalness: 0 }),
+  floor: std({ map: TX.floorMaps().map, bumpMap: TX.floorMaps().bumpMap, bumpScale: 0.9, roughness: 0.55, metalness: 0 }),
   pages: std({ color: 0xefe6d2, roughness: 0.9 }),
   leaf: std({ color: 0x4f7a4a, roughness: 0.8, side: THREE.DoubleSide }),
   pot: std({ color: 0xc4b6a2, roughness: 0.7 }),
-  tile: std({ ...TX.tileMaps(), bumpScale: 1.2, roughness: 1 }),
+  tile: std({ map: TX.tileMaps().map, bumpMap: TX.tileMaps().bumpMap, bumpScale: 1.2, roughness: 0.7 }),
   door: std({ ...TX.woodMaps(24, 36, 9), bumpScale: 0.7, roughness: 0.42 }),
   roomDoor: std({ ...TX.woodMaps(33, 72, 10), bumpScale: 0.6, roughness: 0.5 }),
   coffee: std({ color: 0x3b2314, roughness: 0.2 }),
@@ -102,7 +105,7 @@ const M = {
 };
 // 廊下の床：板の向きを90°回転（画像はキャッシュを共有）
 M.floorHall = M.floor.clone();
-for (const k of ["map", "bumpMap", "roughnessMap"]) {
+for (const k of ["map", "bumpMap"]) {
   const t = M.floor[k].clone();
   t.center.set(0.5, 0.5);
   t.rotation = Math.PI / 2;
@@ -117,6 +120,7 @@ M.ao = new THREE.MeshBasicMaterial({ map: TX.aoStripTexture(), transparent: true
  * 環境マップ（PMREM）：室内の柔らかな映り込み
  * --------------------------------------------------------- */
 const ENV_BASE = 0.55;
+const ENV_MATS = [];
 (function makeEnvironment() {
   const pm = new THREE.PMREMGenerator(renderer);
   const es = new THREE.Scene();
@@ -136,9 +140,21 @@ const ENV_BASE = 0.55;
   win.rotation.y = -Math.PI / 2;
   win.position.set(4.95, 2.3, 0);
   es.add(win);
-  scene.environment = pm.fromScene(es, 0.04).texture;
-  scene.environmentIntensity = ENV_BASE;
+  // 映り込みが見える素材（ガラス・金属・床・木部・陶器など）にだけ環境マップを使う。
+  // マットな壁・天井・布は半球光で十分なので、描画負荷を抑えるために対象外にする。
+  const env = pm.fromScene(es, 0.04).texture;
   pm.dispose();
+  const list = [
+    [M.glass, 1.6], [M.metal, 1.0], [M.darkMetal, 0.9], [M.alu, 1.0], [M.screen, 1.2], [M.ceramic, 0.8], [M.white, 0.5],
+    [M.floor, 0.7], [M.floorHall, 0.7], [M.tile, 0.5], [M.woodLight, 0.6], [M.woodMid, 0.6], [M.woodDark, 0.7], [M.trim, 0.5],
+    [M.door, 0.7], [M.roomDoor, 0.6], [M.plasticClear, 0.8], [M.black, 0.6],
+  ];
+  for (const [m, k] of list) {
+    m.envMap = env;
+    m.envMapIntensity = k * ENV_BASE * 1.6;
+    m.userData.envBase = m.envMapIntensity;
+  }
+  ENV_MATS.push(...list.map(([m]) => m));
 })();
 
 const bookPalette = [0x7a3b2e, 0x2f4f6f, 0xb8902a, 0x4c6b4a, 0xd8cfc0, 0x6f4f78, 0xa6582f, 0x30343a, 0x8e2f3a, 0x5f7f99, 0xe1d3b1, 0x3f5f5a];
@@ -1121,7 +1137,8 @@ function applyLights() {
   L.livingFill.intensity = 4.2 * lightLevel.living;
   M.ceiling.emissiveIntensity = Math.max(lightLevel.living, lightLevel.hall) * 0.9;
   // 停電時は環境光（映り込み）も落とし、懐中電灯・センサーライトが映えるように
-  scene.environmentIntensity = ENV_BASE * (0.12 + 0.88 * Math.min(1, lightLevel.hemi));
+  const envK = 0.12 + 0.88 * Math.min(1, lightLevel.hemi);
+  for (const m of ENV_MATS) m.envMapIntensity = m.userData.envBase * envK;
   L.hallFill.intensity = 1.6 * lightLevel.hall;
   L.hall.intensity = L.base.hall * lightLevel.hall;
   L.genkan.intensity = L.base.genkan * lightLevel.genkan;
@@ -1147,7 +1164,8 @@ const ease = {
 function tween(dur, fn, e = ease.inOut) {
   return new Promise((res) => tweens.push({ t: 0, dur: Math.max(0.0001, dur), fn, e, res }));
 }
-const wait = (sec) => tween(sec, () => {}, ease.linear);
+// 待ち時間だけのトゥイーン（見た目は動かない＝影の再計算はいらない）
+const wait = (sec) => new Promise((res) => tweens.push({ t: 0, dur: Math.max(0.0001, sec), fn: () => {}, e: ease.linear, res, idle: true }));
 
 const fallers = [];
 function drop(obj, { vel, ang = new THREE.Vector3(), floorY = 0, restY = 0.02, restQuat = null, onLand = null, bounce = 0.25, sound = "tap" }) {
@@ -1586,6 +1604,7 @@ function resetWorld() {
   markers.length = 0;
   pendSwing = { amp: 0, t: 0 };
   shake = 0;
+  shadowDirty = 4;
   timeScale = 1;
   blackout = false;
   SND.stopRumble();
@@ -2377,6 +2396,7 @@ async function runGauge(sec, label) {
 const ITEM_FLOOR_Y = { slippers: 0, flashlight: 0.04, cushion: 0.25 };
 /** アイテムを床に置く（持ちかえのとき） */
 function putDown(id, x, z) {
+  shadowDirty = Math.max(shadowDirty, 2);
   const o = R[id];
   o.visible = true;
   o.scale.setScalar(o.userData.baseScale || 1);
@@ -3069,6 +3089,15 @@ function showTitle() {
 /* ---------------------------------------------------------
  * リサイズ・ループ
  * --------------------------------------------------------- */
+/** ぼかした背景として見せている間（タイトル・案内カード）は解像度を下げて描画負荷を抑える */
+const BASE_PR = LQ ? 0.5 : Math.min(window.devicePixelRatio || 1, 2);
+let renderScale = 1;
+function setRenderScale(k) {
+  if (k === renderScale) return;
+  renderScale = k;
+  renderer.setPixelRatio(BASE_PR * k);
+  renderer.setSize(window.innerWidth, window.innerHeight, false);
+}
 function resize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
@@ -3096,6 +3125,7 @@ function loop() {
     if (k >= 1) {
       const idx = tweens.indexOf(tw);
       if (idx >= 0) tweens.splice(idx, 1);
+      if (!tw.idle) shadowDirty = Math.max(shadowDirty, 2); // 動き終わりの状態でも影を描き直す
       tw.res();
     }
   }
@@ -3130,6 +3160,18 @@ function loop() {
   const tt = performance.now() / 1000;
   updateMarkers(tt);
   if (R.sparkle && R.sparkle.material.opacity > 0) R.sparkle.material.size = 0.05 + Math.abs(Math.sin(tt * 3)) * 0.05;
+  // 不透明なクリア／結果画面で3Dが完全に隠れている間は描画しない
+  const covered = !$("clear0").hidden || !$("clear1").hidden || !$("result").hidden;
+  setRenderScale(state === "title" || state === "partintro" ? 0.6 : 1);
+  if (covered) {
+    requestAnimationFrame(loop);
+    return;
+  }
+  const moving = fallers.length > 0 || shake > 0.001 || pendSwing.amp > 0.003 || tweens.some((t) => !t.idle) || (R.dust && R.dust.material.opacity > 0.02);
+  if (moving || shadowDirty > 0) {
+    renderer.shadowMap.needsUpdate = true;
+    if (!moving) shadowDirty--;
+  }
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
@@ -3234,12 +3276,14 @@ function updateHeadCycle(dt) {
  * --------------------------------------------------------- */
 resetWorld();
 resize();
+// シェーダーを先にまとめてコンパイル（対応GPUでは並列で行われ、最初の操作時のカクつきを防ぐ）
+try { await renderer.compileAsync(scene, camera); } catch { /* 非対応環境はそのまま */ }
 loop();
 window.__g3dReady = true;
 // テスト・デバッグ用
 window.__g3d = {
   get state() { return state; },
-  world, player, eq, R, L,
+  world, player, eq, R, L, scene, renderer, M,
   startPart, startPlay, doAction, tryStartTest,
   get elapsed() { return elapsed; }, set elapsed(v) { elapsed = v; },
   get remaining() { return remaining(); }, held, get attempt() { return attempt; }, nearestBox,

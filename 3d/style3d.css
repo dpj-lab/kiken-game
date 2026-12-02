@@ -569,3 +569,9 @@ body.is-part2 .look-hint { bottom: calc(90px + var(--sb)); }
   .step { padding: 11px 14px; }
   .info-box { margin-bottom: 16px; padding: 10px 14px; gap: 6px; }
 }
+
+/* ふりがな ON：見出しの直下にルビ付きの行が来る所は少し間をあける */
+html.furi-on .go-hazard { margin-top: 6px; }
+html.furi-on .pi-eye { margin-top: 4px; }
+html.furi-on .step-desc { margin-top: 2px; }
+html.furi-on .clear3d-lead, html.furi-on .rs-cost, html.furi-on .ba-diff { margin-top: 4px; }
