@@ -3135,7 +3135,8 @@ const LOOK_DEAD = 6;
 const touches = new Map(); // pointerId → { sx, sy, x, y, t, moved, look }
 let lookId = null;
 canvas.addEventListener("pointerdown", (e) => {
-  touches.set(e.pointerId, { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), moved: 0, look: false });
+  // 時間は「入力が起きた時刻」（event.timeStamp）で測る。描画が重い端末でも判定がぶれない
+  touches.set(e.pointerId, { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: 0, look: false });
   if (lookId === null) lookId = e.pointerId;
   canvas.setPointerCapture?.(e.pointerId);
 });
@@ -3173,7 +3174,8 @@ function endPointer(e, cancelled) {
   if (!p) return;
   touches.delete(e.pointerId);
   if (lookId === e.pointerId) lookId = touches.size ? touches.keys().next().value : null;
-  const isTap = !cancelled && p.moved < TAP_MOVE && performance.now() - p.t <= TAP_TIME;
+  p.moved = Math.max(p.moved, Math.hypot(e.clientX - p.sx, e.clientY - p.sy));
+  const isTap = !cancelled && p.moved < TAP_MOVE && e.timeStamp - p.t <= TAP_TIME;
   if (isTap) handleTap(e.clientX, e.clientY);
 }
 canvas.addEventListener("pointerup", (e) => endPointer(e, false));
