@@ -1577,6 +1577,167 @@ function updateMarkers(t) {
 }
 
 /* ---------------------------------------------------------
+ * 3D空間の直接タップ：見えない当たり判定（ヒットボックス）と「今タップできる」リング
+ * --------------------------------------------------------- */
+const TAP_RANGE = 2.6; // そのまま実行できる距離（m）
+const tapProxies = []; // { mesh, target: { type, id } }
+const tapRings = []; // { sprite, target, base }
+let shellCount = 0; // 壁・床などの建物（タップの遮へい判定用）
+const proxyMat = new THREE.MeshBasicMaterial({ visible: false });
+function ringTexture() {
+  return getTex("tap-ring", () => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const x = c.getContext("2d");
+    const g = x.createRadialGradient(64, 64, 34, 64, 64, 62);
+    g.addColorStop(0, "rgba(255,210,140,0)");
+    g.addColorStop(0.55, "rgba(255,230,180,0.95)");
+    g.addColorStop(0.75, "rgba(255,180,90,0.55)");
+    g.addColorStop(1, "rgba(255,180,90,0)");
+    x.fillStyle = g;
+    x.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  });
+}
+/** 見た目よりひと回り大きい透明な当たり判定を作る */
+function addProxy(target, geo, parent, pos, ringAt, ringSize = 0.5, ring = true) {
+  const m = new THREE.Mesh(geo, proxyMat);
+  m.position.set(...pos);
+  (parent || scene).add(m);
+  m.userData.tapTarget = target;
+  tapProxies.push({ mesh: m, target });
+  if (!ring) return;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTexture(), transparent: true, depthWrite: false, depthTest: false, fog: false, opacity: 0 }));
+  sp.renderOrder = 9;
+  sp.scale.setScalar(ringSize);
+  sp.visible = false;
+  scene.add(sp);
+  tapRings.push({ sprite: sp, target, base: ringSize, at: ringAt, proxy: m });
+}
+function buildTapTargets() {
+  tapProxies.length = 0;
+  tapRings.length = 0;
+  const sphere = (r) => new THREE.SphereGeometry(r, 12, 8);
+  const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  if (isQuake()) {
+    // アイテム（小さいので大きめの球）
+    addProxy({ type: "item", id: "slippers" }, sphere(0.36), R.slippers, [0, 0.08, 0], null, 0.55);
+    addProxy({ type: "item", id: "flashlight" }, sphere(0.32), R.flashlight, [0, 0, 0], null, 0.5);
+    addProxy({ type: "item", id: "cushion" }, sphere(0.38), R.cushion, [0, 0, 0], null, 0.6);
+    addProxy({ type: "dummy", id: "dummy" }, sphere(0.3), R.dummy, [0, 0.03, 0], null, 0.45);
+    // 暗い廊下の荷物（箱ごと）
+    R.boxes.forEach((o, i) => addProxy({ type: "box", id: i }, box(0.6, 0.6, 0.6), o, [0, 0.15, 0], null, 0.7));
+    // 玄関ドア前の傘立て・荷物／玄関ドア
+    addProxy({ type: "clear" }, box(1.5, 1.0, 0.7), null, [0, GENKAN_Y + 0.45, -6.2], [0, GENKAN_Y + 0.5, -6.15], 0.9);
+  }
+  if (isQuake() || isPractice()) {
+    addProxy({ type: "door" }, box(1.0, 2.1, 0.2), null, [0, GENKAN_Y + 1.05, -6.55], [0.2, GENKAN_Y + 1.0, -6.45], 0.8);
+  }
+  if (world.part === 2) {
+    const M2 = {
+      shelf: [box(0.5, 2.0, 1.1), [-2.22, 1.0, 2.6]],
+      window: [box(0.3, 1.9, 2.0), [2.32, 1.25, 1.5]],
+      hall: [box(1.3, 1.0, 2.6), [0, 0.5, -2.8]],
+      high: [box(0.4, 0.55, 0.65), [-0.8, GENKAN_Y + 1.85, -5.38]], // 壁の高い棚（靴箱の上は下で追加）
+      door: [box(1.5, 1.1, 0.8), [-0.2, GENKAN_Y + 0.55, -6.05]],
+    };
+    for (const m of MEASURES) addProxy({ type: "measure", id: m.id }, M2[m.id][0], null, M2[m.id][1], MPOINT[m.id].marker, 0.7);
+    // 高い所の小物：靴箱の上も（ドアの前をふさがないよう、靴箱の上だけの細い箱）
+    addProxy({ type: "measure", id: "high" }, box(0.5, 0.6, 1.3), null, [0.75, GENKAN_Y + 1.25, -5.7], null, 0.7, false);
+  }
+}
+/** その対象に、いま実行できるアクション（距離は問わない）。できないときは null */
+function actionFor(t) {
+  if (!t) return null;
+  if (t.type === "item") return R[t.id] && R[t.id].visible && !eq[t.id] ? { type: "item", id: t.id } : null;
+  if (t.type === "dummy") return R.dummy && R.dummy.visible && !attempt.dummy ? { type: "dummy", id: "dummy" } : null;
+  if (t.type === "box") return hazardActive("hall") && !R.boxMoved[t.id] && R.boxes[t.id].visible ? { type: "box", id: t.id } : null;
+  if (t.type === "clear") return isQuake() && !has("door") && !R.doorCleared ? { type: "clear" } : null;
+  if (t.type === "door") return isPractice() || has("door") || R.doorCleared ? { type: "door" } : null;
+  if (t.type === "measure") return world.part === 2 && !has(t.id) ? { type: "measure", id: t.id } : null;
+  return null;
+}
+/** プレイヤーから対象までの水平距離 */
+function targetDistance(t) {
+  const p = tapProxies.find((q) => q.target.type === t.type && q.target.id === t.id);
+  if (!p) return Infinity;
+  const w = p.mesh.getWorldPosition(new THREE.Vector3());
+  if (t.type === "measure") {
+    const [mx2, mz2] = MPOINT[t.id].at;
+    return Math.min(dist2(player.x, player.z, mx2, mz2), dist2(player.x, player.z, w.x, w.z));
+  }
+  return dist2(player.x, player.z, w.x, w.z);
+}
+const _ray = new THREE.Raycaster();
+const _ndc = new THREE.Vector2();
+/** 画面座標の先にある「タップできる対象」（壁の向こうは除く） */
+function pickTarget(cx, cy) {
+  const r = canvas.getBoundingClientRect();
+  _ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  _ray.setFromCamera(_ndc, camera);
+  _ray.far = 14;
+  const hits = _ray.intersectObjects(tapProxies.map((p) => p.mesh), false);
+  if (!hits.length) return null;
+  // 建物（壁・床・天井）にさえぎられていないか
+  const shell = scene.children.slice(0, shellCount).filter((o) => o.isMesh);
+  const wall = _ray.intersectObjects(shell, false)[0];
+  for (const h of hits) {
+    if (wall && wall.distance < h.distance - 0.15) return null;
+    return h.object.userData.tapTarget;
+  }
+  return null;
+}
+function ripple(x, y, far = false) {
+  const d = document.createElement("span");
+  d.className = "ripple" + (far ? " is-far" : "");
+  d.style.left = `${x}px`;
+  d.style.top = `${y}px`;
+  $("ripples").appendChild(d);
+  setTimeout(() => d.remove(), 650);
+}
+/** 3D画面のタップ */
+function handleTap(cx, cy) {
+  if (state !== "play") return;
+  const t = pickTarget(cx, cy);
+  if (!t) return;
+  const a = actionFor(t);
+  if (!a) {
+    if (t.type === "measure" && has(t.id)) toast("ここはもう{対策|たいさく}{済|ず}みです。", true, 1600);
+    return;
+  }
+  if (targetDistance(t) > TAP_RANGE) {
+    ripple(cx, cy, true);
+    SND.playNope();
+    toast("もう{少|すこ}し{近|ちか}づこう！", false, 1500);
+    return;
+  }
+  ripple(cx, cy);
+  curAction = a;
+  doAction();
+}
+/** 近くの操作できる対象を、ほんのり光るリングで知らせる */
+function updateTapRings(t) {
+  const active = state === "play";
+  for (const r of tapRings) {
+    const a = active && actionFor(r.target);
+    const near = a && targetDistance(r.target) <= TAP_RANGE;
+    const sp = r.sprite;
+    if (!near) {
+      if (sp.visible) { sp.material.opacity *= 0.8; if (sp.material.opacity < 0.03) sp.visible = false; }
+      continue;
+    }
+    sp.visible = true;
+    if (r.at) sp.position.set(...r.at);
+    else r.proxy.getWorldPosition(sp.position);
+    const k = 0.5 + 0.5 * Math.sin(t * 4);
+    sp.material.opacity = 0.55 + 0.35 * k;
+    sp.scale.setScalar(r.base * (0.92 + 0.16 * k));
+  }
+}
+
+/* ---------------------------------------------------------
  * 世界の作り直し（パート切り替え・リトライ）
  * --------------------------------------------------------- */
 const SHARED_MATS = new Set([...Object.values(M), ...bookMats, ...spineMats]);
@@ -1620,7 +1781,10 @@ function resetWorld() {
   scene.background.copy(FOG_DAY);
   Object.assign(lightLevel, { living: 1, hall: 1, genkan: 1, hemi: 1 });
 
+  const before = scene.children.length;
   buildShell();
+  shellCount = scene.children.length; // ここまでが建物（壁・床・天井）
+  void before;
   buildLiving();
   buildHallway();
   buildGenkan();
@@ -1684,6 +1848,7 @@ function resetWorld() {
   practice = { moved: 0, looked: 0, hall: false };
   lastPractice = "";
 
+  buildTapTargets();
   player.x = -0.45;
   player.z = 4.85;
   player.view = world.part === 2 ? "adult" : "child";
@@ -1965,7 +2130,9 @@ function showPlayUI(on) {
   $("pad").hidden = !on;
   $("look-hint").hidden = !on;
   $("minimap").hidden = !on;
+  $("btn-turn").hidden = !on;
   if (!on) {
+    canvas.classList.remove("is-hover");
     $("exit-dir").hidden = true;
     lastDir = "";
     hideHints();
@@ -2377,7 +2544,14 @@ function findAction() {
   return best;
 }
 
-/** 動作ゲージ（この間も のこり時間は へっていく）。とちゅうでケガ・時間切れなら false */
+/** 移動の入力があるか（パッドを倒している・移動キーを押している） */
+function moveInputActive() {
+  return Math.hypot(joy.x, joy.y) > 0.3 || keys.has("f") || keys.has("b") || keys.has("l") || keys.has("r");
+}
+/**
+ * 動作ゲージ（1タップで進む円ゲージ。この間も残り時間は減る）
+ * 途中で移動の操作をすると中止。ケガ・時間切れ・中止のときは false
+ */
 async function runGauge(sec, label) {
   const g = gen;
   ui.act.hidden = false;
@@ -2385,12 +2559,36 @@ async function runGauge(sec, label) {
   ui.actBtn.hidden = true;
   $("gauge").hidden = false;
   $("gauge-label").innerHTML = furi(String(label).replace(/^((?:\[\[i:[a-z]+\]\])?)([\s\S]*)$/, "$1<span>$2</span>"));
-  const fill = $("gauge-fill");
-  fill.style.width = "0%";
-  await tween(sec, (k) => { fill.style.width = `${(k * 100).toFixed(1)}%`; }, ease.linear);
+  const arc = $("gauge-arc");
+  const LEN = 138.2;
+  arc.setAttribute("stroke-dashoffset", LEN);
+  // 押した直後の移動入力はキャンセル扱いにしない（パッドに触れたままボタンを押した場合など）
+  const startedMoving = moveInputActive();
+  let cancelled = false;
+  await new Promise((resolve) => {
+    const tw = {
+      t: 0, dur: Math.max(0.0001, sec), e: ease.linear, res: resolve,
+      fn: (k) => {
+        arc.setAttribute("stroke-dashoffset", (LEN * (1 - k)).toFixed(1));
+        if (moveInputActive() && (!startedMoving || tw.t > 0.25)) {
+          cancelled = true;
+          const i = tweens.indexOf(tw);
+          if (i >= 0) tweens.splice(i, 1);
+          resolve();
+        }
+      },
+    };
+    tweens.push(tw);
+  });
   if (g !== gen) return false;
   $("gauge").hidden = true;
   ui.actBtn.hidden = false;
+  if (cancelled && state === "action") {
+    state = "play";
+    lastAction = "";
+    toast("{動|うご}いたので{中止|ちゅうし}しました", false, 1500);
+    return false;
+  }
   return state === "action";
 }
 
@@ -2475,6 +2673,7 @@ async function doAction() {
   const a = curAction;
   if (!a || state !== "play") return;
   const g = gen;
+  SND.playSelect();
   if (a.type === "item") {
     state = "action";
     const it = ITEMS[a.id];
@@ -2505,7 +2704,7 @@ async function doAction() {
       SND.playClick();
       tween(0.3, (k) => { L.flash.intensity = 16 * k; }, ease.out);
     }
-    SND.playPickup();
+    SND.playSuccess();
     if (dropped) {
       toast(`[[i:bag]]{持|も}てるのは2つまで。${ITEMS[dropped].name}を{置|お}いて、${it.name}に{持|も}ち{替|か}えました。`, false, 3400);
     } else {
@@ -2579,8 +2778,8 @@ async function doAction() {
     renderHUD();
     await MEASURE_FX[a.id](true);
     if (g !== gen) return;
-    SND.playPickup();
-    toast(m.done, true, 3000);
+    SND.playSuccess();
+    toast(`{対策|たいさく}{完了|かんりょう}！ ${m.done}`, true, 3000);
     state = "play";
     lastAction = "";
     if (world.measures.size === MEASURES.length) {
@@ -2919,6 +3118,7 @@ pad.addEventListener("pointerup", padEnd);
 pad.addEventListener("pointercancel", padEnd);
 pad.addEventListener("lostpointercapture", padEnd);
 function stopInput() {
+  moveVec.f = moveVec.s = 0;
   joy.x = joy.y = 0;
   joy.id = null;
   knob.style.transform = "";
@@ -2926,18 +3126,38 @@ function stopInput() {
   keys.clear();
 }
 
-let drag = null;
+/*
+ * 画面のドラッグ（見回し）とタップ（3D上の対象を直接操作）
+ *  - 指・マウスごとに pointerId で別々に管理（左手でパッド、右手で見回しを同時に）
+ *  - 12px 未満の移動・350ms 以内で離したら「タップ」。それ以外は見回しのドラッグ
+ *  - 6px 動くまでは視点を回さない（タップで画面がぶれないように）
+ */
+const TAP_MOVE = 12;
+const TAP_TIME = 350;
+const LOOK_DEAD = 6;
+const touches = new Map(); // pointerId → { sx, sy, x, y, t, moved, look }
+let lookId = null;
 canvas.addEventListener("pointerdown", (e) => {
-  if (drag) return;
-  drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-  canvas.setPointerCapture?.(e.pointerId);
+  // 時間は「入力が起きた時刻」（event.timeStamp）で測る。描画が重い端末でも判定がぶれない
+  touches.set(e.pointerId, { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, t: e.timeStamp, moved: 0, look: false });
+  if (lookId === null) lookId = e.pointerId;
+  try { canvas.setPointerCapture?.(e.pointerId); } catch { /* 取り込めないポインタはそのまま */ }
 });
 canvas.addEventListener("pointermove", (e) => {
-  if (!drag || drag.id !== e.pointerId) return;
-  const dx = e.clientX - drag.x;
-  const dy = e.clientY - drag.y;
-  drag.x = e.clientX;
-  drag.y = e.clientY;
+  const p = touches.get(e.pointerId);
+  if (!p) {
+    // マウスを動かしているだけ（押していない）：操作できる対象の上ならカーソルを指の形に
+    if (e.pointerType === "mouse") updateHover(e.clientX, e.clientY);
+    return;
+  }
+  const dx = e.clientX - p.x;
+  const dy = e.clientY - p.y;
+  p.x = e.clientX;
+  p.y = e.clientY;
+  p.moved = Math.max(p.moved, Math.hypot(e.clientX - p.sx, e.clientY - p.sy));
+  if (e.pointerId !== lookId) return;
+  if (!p.look && p.moved < LOOK_DEAD) return;
+  p.look = true;
   if (state === "play" || state === "intro" || state === "action") {
     const sens = (IS_TOUCH ? 0.006 : 0.0045) * (68 / camera.fov);
     player.yaw += dx * sens;
@@ -2952,9 +3172,26 @@ canvas.addEventListener("pointermove", (e) => {
     }
   }
 });
-const endDrag = (e) => { if (drag && drag.id === e.pointerId) drag = null; };
-canvas.addEventListener("pointerup", endDrag);
-canvas.addEventListener("pointercancel", endDrag);
+function endPointer(e, cancelled) {
+  const p = touches.get(e.pointerId);
+  if (!p) return;
+  touches.delete(e.pointerId);
+  if (lookId === e.pointerId) lookId = touches.size ? touches.keys().next().value : null;
+  p.moved = Math.max(p.moved, Math.hypot(e.clientX - p.sx, e.clientY - p.sy));
+  const isTap = !cancelled && p.moved < TAP_MOVE && e.timeStamp - p.t <= TAP_TIME;
+  if (isTap) handleTap(e.clientX, e.clientY);
+}
+canvas.addEventListener("pointerup", (e) => endPointer(e, false));
+canvas.addEventListener("pointercancel", (e) => endPointer(e, true));
+canvas.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") canvas.classList.remove("is-hover"); });
+let hoverAt = 0;
+function updateHover(x, y) {
+  const now = performance.now();
+  if (now - hoverAt < 50) return; // 間引き
+  hoverAt = now;
+  const t = state === "play" ? pickTarget(x, y) : null;
+  canvas.classList.toggle("is-hover", !!(t && actionFor(t)));
+}
 
 const KEYMAP = {
   w: "f", arrowup: "f", s: "b", arrowdown: "b", a: "l", d: "r", arrowleft: "tl", arrowright: "tr", q: "tl", e: "tr",
@@ -2966,7 +3203,11 @@ window.addEventListener("keydown", (e) => {
     doAction();
     return;
   }
-  if (KEYMAP[k] && state === "play") {
+  if (k === "r" && state === "play") {
+    turnAround();
+    return;
+  }
+  if (KEYMAP[k] && (state === "play" || state === "action")) {
     keys.add(KEYMAP[k]);
     if (k.startsWith("arrow")) e.preventDefault();
   }
@@ -2977,11 +3218,19 @@ document.addEventListener("gesturestart", (e) => e.preventDefault());
 document.addEventListener("dblclick", (e) => e.preventDefault());
 
 let stepAcc = 0;
+const moveVec = { f: 0, s: 0 };
 function updateMovement(dt) {
   const turn = (keys.has("tl") ? 1 : 0) - (keys.has("tr") ? 1 : 0);
   if (turn) player.yaw += turn * 1.9 * dt;
-  let f = joy.y + (keys.has("f") ? 1 : 0) - (keys.has("b") ? 1 : 0);
-  let s = joy.x + (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0);
+  // パッドの傾き（斜めもOK）を少しなめらかに追従させる
+  const tf = THREE.MathUtils.clamp(joy.y + (keys.has("f") ? 1 : 0) - (keys.has("b") ? 1 : 0), -1, 1);
+  const ts = THREE.MathUtils.clamp(joy.x + (keys.has("r") ? 1 : 0) - (keys.has("l") ? 1 : 0), -1, 1);
+  const kk = Math.min(1, dt * 14);
+  moveVec.f += (tf - moveVec.f) * kk;
+  moveVec.s += (ts - moveVec.s) * kk;
+  if (Math.abs(tf) + Math.abs(ts) < 0.01 && Math.hypot(moveVec.f, moveVec.s) < 0.08) { moveVec.f = moveVec.s = 0; }
+  let f = moveVec.f;
+  let s = moveVec.s;
   const mag = Math.min(1, Math.hypot(f, s));
   if (mag < 0.01) return;
   const n = Math.hypot(f, s);
@@ -3036,6 +3285,22 @@ function updateSensors(dt) {
   });
 }
 
+/* ふりかえる（その場で180°向きを変える） */
+let turning = false;
+async function turnAround() {
+  if (state !== "play" || turning) return;
+  turning = true;
+  SND.playSelect();
+  const y0 = player.yaw;
+  await tween(0.38, (k) => { player.yaw = y0 + Math.PI * k; }, ease.inOut);
+  turning = false;
+}
+$("btn-turn").addEventListener("click", (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  ripple(r.left + r.width / 2, r.top + r.height / 2);
+  turnAround();
+});
+
 /* ---------------------------------------------------------
  * ふりがな ON／OFF（初期値 OFF・端末に保存）
  * --------------------------------------------------------- */
@@ -3056,7 +3321,11 @@ setFuri(document.documentElement.classList.contains("furi-on"));
 /* ---------------------------------------------------------
  * ボタン
  * --------------------------------------------------------- */
-ui.actBtn.addEventListener("click", doAction);
+ui.actBtn.addEventListener("click", (e) => {
+  const r = ui.actBtn.getBoundingClientRect();
+  ripple(e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
+  doAction();
+});
 $("btn-sound3d").addEventListener("click", (e) => {
   const on = !SND.isSoundEnabled();
   SND.setSoundEnabled(on);
@@ -3160,6 +3429,7 @@ function loop() {
   updateCamera(dt);
   const tt = performance.now() / 1000;
   updateMarkers(tt);
+  updateTapRings(tt);
   if (R.sparkle && R.sparkle.material.opacity > 0) R.sparkle.material.size = 0.05 + Math.abs(Math.sin(tt * 3)) * 0.05;
   // 不透明なクリア／結果画面で3Dが完全に隠れている間は描画しない
   const covered = !$("clear0").hidden || !$("clear1").hidden || !$("result").hidden;
@@ -3287,7 +3557,10 @@ window.__g3dReady = true;
 // テスト・デバッグ用
 window.__g3d = {
   get state() { return state; },
-  world, player, eq, R, L, scene, renderer, M,
+  world, player, eq, R, L, scene, renderer, M, camera, tapProxies, TAP_RANGE,
+  pick(x, y) { const t = pickTarget(x, y); return t ? { ...t, can: !!actionFor(t), dist: targetDistance(t) } : null; },
+  screenOf(type, id) { const p = tapProxies.find((q) => q.target.type === type && q.target.id === id); if (!p) return null; const v = p.mesh.getWorldPosition(new THREE.Vector3()).project(camera); const r = canvas.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height, z: v.z, dist: targetDistance(p.target) }; },
+  lookAt(x, y, z) { const a = lookAngles(player.x, player.z, floorAt(player.z) + player.eye, x, y, z); player.yaw = a.yaw; player.pitch = a.pitch; },
   startPart, startPlay, doAction, tryStartTest,
   get elapsed() { return elapsed; }, set elapsed(v) { elapsed = v; },
   get remaining() { return remaining(); }, held, get attempt() { return attempt; }, nearestBox,

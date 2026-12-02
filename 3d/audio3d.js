@@ -238,3 +238,27 @@ export function playHeart() {
     o.stop(t + dt + 0.2);
   }
 }
+
+/** タップした・ボタンを押した瞬間の軽い音 */
+export function playSelect() {
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.005;
+  tone(880, t, 0.07, { type: "sine", vol: 0.09, attack: 0.004 });
+  tone(1320, t + 0.05, 0.08, { type: "sine", vol: 0.07, attack: 0.004 });
+}
+
+/** 遠すぎて届かないときの控えめな音 */
+export function playNope() {
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.005;
+  tone(330, t, 0.09, { type: "triangle", vol: 0.08 });
+  tone(262, t + 0.09, 0.12, { type: "triangle", vol: 0.07 });
+}
+
+/** 装備した・対策完了（明るい上昇音） */
+export function playSuccess() {
+  if (!ctx) return;
+  const t = ctx.currentTime + 0.02;
+  [659, 880, 1047, 1319].forEach((f, i) => tone(f, t + i * 0.06, 0.18, { type: "triangle", vol: 0.1 }));
+  tone(1760, t + 0.26, 0.25, { type: "sine", vol: 0.05 });
+}
