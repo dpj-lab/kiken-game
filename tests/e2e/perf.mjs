@@ -48,6 +48,8 @@ for (const q of ["lq", "hq"]) {
   rows.push([`おうち編（変更後）${q}`, await measure(`${BASE}/3d.html?speed=4`, 2, q)]);
   rows.push([`通学路編 第2部 ${q}`, await measure(`${BASE}/tsugakuro.html?speed=4&unlock=1`, 2, q)]);
   rows.push([`通学路編 第1部 ${q}`, await measure(`${BASE}/tsugakuro.html?speed=4&unlock=1`, 1, q)]);
+  rows.push([`保育室編 第2部 ${q}`, await measure(`${BASE}/hoikushitsu.html?speed=4&unlock=1`, 2, q)]);
+  rows.push([`保育室編 第1部 ${q}`, await measure(`${BASE}/hoikushitsu.html?speed=4&unlock=1`, 1, q)]);
 }
 for (const [k, v] of rows) R.info(`${k}: 起動 ${v.ready}ms / ${v.fps.toFixed(1)}fps`);
 const get = (k) => rows.find((r) => r[0] === k)?.[1];
@@ -57,6 +59,8 @@ for (const q of ["lq", "hq"]) {
   if (a && b) R.ok(`おうち編 ${q}：変更前と比べて極端に重くなっていない（起動1.5倍以内・fps 0.7倍以上）`, b.ready < a.ready * 1.5 + 500 && b.fps > a.fps * 0.7, `${a.ready}→${b.ready}ms / ${a.fps.toFixed(1)}→${b.fps.toFixed(1)}fps`);
   const t = get(`通学路編 第1部 ${q}`);
   if (b && t) R.ok(`通学路編 ${q}：おうち編と同程度の負荷（fps 0.6倍以上）`, t.fps > b.fps * 0.6, `${t.fps.toFixed(1)} vs ${b.fps.toFixed(1)}fps`);
+  const h = get(`保育室編 第1部 ${q}`);
+  if (b && h) R.ok(`保育室編 ${q}：おうち編と同程度の負荷（fps 0.6倍以上）`, h.fps > b.fps * 0.6, `${h.fps.toFixed(1)} vs ${b.fps.toFixed(1)}fps`);
 }
 await browser.close();
 if (baseSrv) baseSrv.kill();

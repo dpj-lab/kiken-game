@@ -22,6 +22,7 @@
 | `index.html` | 2D版「おうちの危険をさがせ！リビング編」（タップで危険を見つける） |
 | `3d.html` | 3D版「地震からにげろ！おうち防災RPG」（＝おうち編。本ガイドの基準実装） |
 | `tsugakuro.html` | 3D第2弾「地震からにげろ！通学路編」（屋外。講義導入校向けの合言葉ロックつき。`3d/core/` を使う最初のステージ） |
+| `hoikushitsu.html` | 3D第3弾「地震からにげろ！保育室編」（屋内。保育者向け。危険を体験→指導検査の基準で是正→危険が消える。合言葉ロックつき） |
 
 ---
 
@@ -42,6 +43,8 @@ tsugakuro.html     通学路編の画面（共通CSS 3d/core/ui.css?v= ＋ ス�
                    lock.js（合言葉）/ ui.css（3d.html の <style> と同じデザインシステム）
 3d/stages/index.js ステージ一覧・PASSCODE_ENABLED・passHash
 3d/tsugakuro/      通学路編：game.js（進行・判定）/ world.js（3D空間・当たり判定・対策ポイント）/ data.js（文言・費用）/ textures.js（屋外テクスチャ）
+hoikushitsu.html   保育室編の画面（共通CSS＋ステージ固有のCSS：指導検査バッジ・指摘リスクのHUD）
+3d/hoikushitsu/    保育室編：game.js / world.js（保育室・廊下・非常口・園庭、是正前後の両方の見た目）/ data.js（文言・指導検査バッジ・費用）/ textures.js（室内テクスチャ）
 tests/e2e/         自動テスト（node tests/e2e/run-all.mjs。README あり）
 ```
 - おうち編（`3d/game3d.js`）はまだ `3d/core/` を使っていない（単体のまま）。共通モジュールへの移行は次の段階で、回帰テスト（`tests/e2e/ouchi-regression.mjs`）を通しながら行う。
@@ -115,7 +118,7 @@ tests/e2e/         自動テスト（node tests/e2e/run-all.mjs。README あり�
   - ステージのUIのCSSは、そのステージのHTML内の `<style>` に書く。外部CSSにする場合は、必ず `?v=` を付けて読み込む。
   - JS モジュールは `3d/game3d.js?v=YYYYMMDD` のようにバージョン付きで読み込み、**モジュール同士の import にも同じ `?v=` を付ける**（そろえないと同じモジュールが二重に読み込まれる）。
   - **JS を変更したら、すべての `?v=` を新しい値にそろえて更新する**（`3d.html` の `<script>` と各 `import`）。
-  - 現在の値は `?v=20261204`（通学路編の追加時に、おうち編・通学路編・共通CSSのすべてをこの値にそろえた）。次に JS / 共通CSS を触るときは、全ファイルの値を新しくそろえること。
+  - 現在の値は `?v=20261205`（保育室編の追加時に、おうち編・通学路編・保育室編・共通CSSのすべてをこの値にそろえた）。次に JS / 共通CSS を触るときは、全ファイルの値を新しくそろえること。
 - **ふりがな**
   - 画面にON/OFFスイッチを置く（タイトル・各カードの右上、HUDの右上）。**初期値は OFF** で、`html:not(.furi-on) rt, rp { display: none !important }` で確実に隠す。設定は localStorage の `kiken3d-furi` に保存する。
   - ON のときは本文の行間を 2.05（`--lh`）にして、ルビが上下の行に触れないようにする（必要なら見出し直下に余白を足す）。
@@ -266,7 +269,8 @@ export default {
   - 直接タップ、ドラッグで暴発しないこと、遠いときのトースト、ゲージの中止、ふりかえる、壁ずり、マルチタッチ（CDP の `Input.dispatchTouchEvent`）
 - **コンソールのエラー・警告が 0 件**であること（ソフトウェア描画の `GPU stall` 系の警告は除外してよい）
 - 性能：変更前のバージョンと起動時間・fps を比べ、極端に重くなっていないことを確認し、数値をPRに書く。
-- テストスクリプトは `tests/e2e/` にある（`node tests/e2e/run-all.mjs`。`node_modules`・`.cache`・`out` はコミットしない）。合言葉の正解確認は `TSUGAKURO_CODE` 環境変数で渡す（合言葉そのものをリポジトリに書かない）。
+- テストスクリプトは `tests/e2e/` にある（`node tests/e2e/run-all.mjs`。`node_modules`・`.cache`・`out` はコミットしない）。合言葉の正解確認は `TSUGAKURO_CODE` / `HOIKUSHITSU_CODE` 環境変数で渡す（合言葉そのものをリポジトリに書かない）。
+- **保育室編の文言ルール**：第1部（子ども編）の文言（ITEMS / DUMMY / TIMEOUT / HAZARDS / TRIPS / STORY[0〜1]）には「指導検査」「文書指導」を使わない（`hoikushitsu-play.mjs` で確認）。指導検査の表現は特定の自治体の基準ではなく、一般的な指導検査チェック項目をもとにした教材用の表現にする。
 
 ### Git 運用
 - **`main` に直接プッシュしない。** 必ず作業用ブランチ（例：`claude/<内容>`）にコミットし、プルリクエストを作る。マージは人が行う。

@@ -3,8 +3,8 @@
  *  toast / guide / 上部UIの実高さ（CSS変数）/ 初回ヒント / 波紋 / 円ゲージ / ふりがな / ミニマップ / 方向ガイド
  *  HTML 側は 3d.html・tsugakuro.html と同じ id を使う（#toast3d, #guide, #exit-dir, #minimap, #gauge …）
  * ========================================================= */
-import { svg } from "../icons.js?v=20261204";
-import { tweens, ease } from "./engine.js?v=20261204";
+import { svg } from "../icons.js?v=20261205";
+import { tweens, ease } from "./engine.js?v=20261205";
 
 const $ = (id) => document.getElementById(id);
 

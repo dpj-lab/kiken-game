@@ -1,6 +1,7 @@
 /* =========================================================
  * レイアウト検証（CLAUDE.md 8章）：getBoundingClientRect / getComputedStyle で数値チェック
- *   通学路編（タイトル・合言葉・ストーリーカード・HUD・ゲームオーバー・結果）＋ おうち編タイトルの回帰
+ *   通学路編・保育室編（タイトル・合言葉・ストーリーカード・HUD・ゲームオーバー・結果）＋ おうち編タイトルの回帰
+ *   STAGE=hoikushitsu のように指定すると、そのステージだけ検証する
  *   node tests/e2e/layout.mjs
  * ========================================================= */
 import fs from "node:fs";
@@ -106,18 +107,18 @@ function checkCommon(label, d, { hudMin = false } = {}) {
   R.ok(`${label}：ボタンの高さ 40〜64px・角丸24px以下・はみ出しなし（${d.btns.length}個）`, badBtn.length === 0, JSON.stringify(badBtn.slice(0, 3)));
 }
 
-await startServer();
-const browser = await launch();
-
-// ONLY=iPhone13横 のように指定すると、その画面サイズだけ検証する
-for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0].includes(process.env.ONLY))) {
-  console.log(`\n== ${name} ==`);
-  const page = await newPage(browser, vp || {}, { device: dev });
-  await page.addInitScript(INJECT);
-  const W = () => page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
-
+/** ステージ（通学路編・保育室編）ごとのレイアウト検証 */
+const STAGES = [
+  { id: "tsugakuro", label: "通学路編", file: "tsugakuro.html", recKey: "kiken3d-tsugakuro-v1",
+    p1: { tp: [-1.2, 1.9], look: [-1.9, 0, 2.55] }, p2: { tp: [1.0, -7.2], look: [3, 0.8, -7] }, p3: [16.4, -18.4],
+    all: ["hedge", "wall", "clutter", "vending", "wire", "eaves", "corner"] },
+  { id: "hoikushitsu", label: "保育室編", file: "hoikushitsu.html", recKey: "kiken3d-hoikushitsu-v1",
+    p1: { tp: [-3.3, 0.35], look: [-4.25, 0, 0.12] }, p2: { tp: [0.4, 2.8], look: [4.7, 1.1, 3.2] }, p3: [12.9, -11.4],
+    all: ["curtain", "exit", "shelf", "high", "window", "nap", "toys"] },
+];
+async function stageLayout(page, name, kind, vw, ST, W) {
   /* ---- 合言葉ロック中のタイトル ---- */
-  await page.goto(`${BASE}/tsugakuro.html?lq&speed=2`);
+  await page.goto(`${BASE}/${ST.file}?lq&speed=2`);
   await waitReady(page, 90000);
   await waitState(page, "lock");
   let d = await page.evaluate(() => {
@@ -131,15 +132,14 @@ for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0
       svgs: L.svgs(), btns: L.buttons(), rt: L.rtHeights(),
     };
   });
-  const vw = await W();
-  R.ok(`${name} 合言葉：ロック画面（入力欄あり・開始ボタンは隠す）`, d.lockVis && !d.actVis);
-  R.ok(`${name} 合言葉：入力欄は16px以上（iOSのズーム防止）`, d.inputFont >= 16);
-  if (kind === "pc" || kind === "pad") R.ok(`${name} 合言葉：タイトルカードが1画面に収まる（縦スクロール0）`, d.scroll <= 0 && d.card.t >= 0 && d.card.b <= vw.h, `scroll=${d.scroll} card=${Math.round(d.card.t)}〜${Math.round(d.card.b)}/${vw.h}`);
-  checkCommon(`${name} 合言葉`, d);
-  await page.screenshot({ path: new URL(`lock-${kind}-${vw.w}.png`, SHOTS).pathname });
+  R.ok(`${name} ${ST.label} 合言葉：ロック画面（入力欄あり・開始ボタンは隠す）`, d.lockVis && !d.actVis);
+  R.ok(`${name} ${ST.label} 合言葉：入力欄は16px以上（iOSのズーム防止）`, d.inputFont >= 16);
+  if (kind === "pc" || kind === "pad") R.ok(`${name} ${ST.label} 合言葉：タイトルカードが1画面に収まる（縦スクロール0）`, d.scroll <= 0 && d.card.t >= 0 && d.card.b <= vw.h, `scroll=${d.scroll} card=${Math.round(d.card.t)}〜${Math.round(d.card.b)}/${vw.h}`);
+  checkCommon(`${name} ${ST.label} 合言葉`, d);
+  await page.screenshot({ path: new URL(`${ST.id}-lock-${kind}-${vw.w}.png`, SHOTS).pathname });
 
   /* ---- タイトル（解放済み）・ふりがな ---- */
-  await page.goto(`${BASE}/tsugakuro.html?lq&speed=2&unlock=1`);
+  await page.goto(`${BASE}/${ST.file}?lq&speed=2&unlock=1`);
   await waitReady(page, 90000);
   await waitState(page, "title");
   d = await page.evaluate(() => {
@@ -155,11 +155,11 @@ for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0
       svgs: L.svgs(), btns: L.buttons(), rt: L.rtHeights(), ff, lists, link: { color: ls.color, deco: ls.textDecorationLine },
     };
   });
-  if (kind === "pc" || kind === "pad") R.ok(`${name} タイトル：1画面に収まる（縦スクロール0）`, d.scroll <= 0 && d.card.t >= 0 && d.card.b <= vw.h, `scroll=${d.scroll} card=${Math.round(d.card.t)}〜${Math.round(d.card.b)}/${vw.h}`);
-  checkCommon(`${name} タイトル`, d);
-  R.ok(`${name} タイトル：ふりがなOFFで <rt> の高さ0`, d.rt.length > 10 && d.rt.every((h) => h === 0), `${d.rt.length}個`);
-  R.ok(`${name} タイトル：Noto Sans JP・リストの記号なし・リンクの色/下線`, d.ff.includes("Noto Sans JP") && d.lists.every((l) => l === "none") && d.link.deco === "none" && d.link.color !== "rgb(0, 0, 238)", `${d.lists} ${d.link.color} ${d.link.deco}`);
-  await page.screenshot({ path: new URL(`title-${kind}-${vw.w}.png`, SHOTS).pathname });
+  if (kind === "pc" || kind === "pad") R.ok(`${name} ${ST.label} タイトル：1画面に収まる（縦スクロール0）`, d.scroll <= 0 && d.card.t >= 0 && d.card.b <= vw.h, `scroll=${d.scroll} card=${Math.round(d.card.t)}〜${Math.round(d.card.b)}/${vw.h}`);
+  checkCommon(`${name} ${ST.label} タイトル`, d);
+  R.ok(`${name} ${ST.label} タイトル：ふりがなOFFで <rt> の高さ0`, d.rt.length > 10 && d.rt.every((h) => h === 0), `${d.rt.length}個`);
+  R.ok(`${name} ${ST.label} タイトル：Noto Sans JP・リストの記号なし・リンクの色/下線`, d.ff.includes("Noto Sans JP") && d.lists.every((l) => l === "none") && d.link.deco === "none" && d.link.color !== "rgb(0, 0, 238)", `${d.lists} ${d.link.color} ${d.link.deco}`);
+  await page.screenshot({ path: new URL(`${ST.id}-title-${kind}-${vw.w}.png`, SHOTS).pathname });
   await page.click(".intro-card .furi-toggle");
   await page.waitForTimeout(200);
   d = await page.evaluate(() => {
@@ -172,8 +172,8 @@ for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0
       scroll: intro.scrollHeight - intro.clientHeight, sub: sd.getBoundingClientRect().height,
     };
   });
-  R.ok(`${name} ふりがなON：ルビ表示・行間1.85以上・ルビが他の行に重ならない`, d.rt.some((h) => h > 0) && d.lh >= 1.85 && d.over === 0, `lh=${d.lh.toFixed(2)} 重なり=${d.over}`);
-  await page.screenshot({ path: new URL(`title-furi-${kind}-${vw.w}.png`, SHOTS).pathname });
+  R.ok(`${name} ${ST.label} ふりがなON：ルビ表示・行間1.85以上・ルビが他の行に重ならない`, d.rt.some((h) => h > 0) && d.lh >= 1.85 && d.over === 0, `lh=${d.lh.toFixed(2)} 重なり=${d.over}`);
+  await page.screenshot({ path: new URL(`${ST.id}-title-furi-${kind}-${vw.w}.png`, SHOTS).pathname });
   await page.click(".intro-card .furi-toggle");
 
   /* ---- 第1部：ストーリーカード ---- */
@@ -185,14 +185,14 @@ for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0
     const c = document.querySelector(".partintro-card").getBoundingClientRect();
     return { scroll: pi.scrollHeight - pi.clientHeight, b: c.bottom, svgs: L.svgs(), btns: L.buttons(), lists: getComputedStyle(document.getElementById("pi-list")).listStyleType };
   });
-  if (kind === "pc" || kind === "pad") R.ok(`${name} ストーリーカード：1画面に収まる`, d.scroll <= 0 && d.b <= vw.h, `scroll=${d.scroll}`);
-  checkCommon(`${name} ストーリーカード`, d);
-  await page.screenshot({ path: new URL(`story1-${kind}-${vw.w}.png`, SHOTS).pathname });
+  if (kind === "pc" || kind === "pad") R.ok(`${name} ${ST.label} ストーリーカード：1画面に収まる`, d.scroll <= 0 && d.b <= vw.h, `scroll=${d.scroll}`);
+  checkCommon(`${name} ${ST.label} ストーリーカード`, d);
+  await page.screenshot({ path: new URL(`${ST.id}-story1-${kind}-${vw.w}.png`, SHOTS).pathname });
 
   /* ---- 第1部：プレイ中のHUD（アクション・トースト・ガイド・方向・ミニマップ・パッド） ---- */
   await page.click("#pi-start");
   await waitState(page, "play");
-  await page.evaluate(() => { const G = window.__g3d; G.teleport(-1.2, 1.9); G.lookAt(-1.9, 0, 2.55); });
+  await page.evaluate((o) => { const G = window.__g3d; G.teleport(...o.tp); G.lookAt(...o.look); }, ST.p1);
   await page.waitForFunction(() => !document.getElementById("act").hidden, null, { timeout: 10000 });
   await page.evaluate(() => document.getElementById("toast3d").classList.add("is-show"));
   await page.waitForTimeout(400);
@@ -201,10 +201,10 @@ for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0
     const L = window.__lay;
     return { ov: L.overlaps(sels), svgs: L.svgs(), btns: L.buttons(".act-btn, .btn-turn"), hudBtns: L.buttons(".hud-btn, .furi-hud") };
   }, HUD_SELS);
-  R.ok(`${name} 第1部HUD：UI同士が重ならず画面外にはみ出さない（${d.ov.n}要素）`, d.ov.bad.length === 0, d.ov.bad.join(", "));
-  R.ok(`${name} 第1部HUD：HUDのボタン34px以上`, d.hudBtns.every((b) => b.h >= 34), d.hudBtns.map((b) => b.h).join(","));
-  checkCommon(`${name} 第1部HUD`, d, { hudMin: true });
-  await page.screenshot({ path: new URL(`play1-${kind}-${vw.w}.png`, SHOTS).pathname });
+  R.ok(`${name} ${ST.label} 第1部HUD：UI同士が重ならず画面外にはみ出さない（${d.ov.n}要素）`, d.ov.bad.length === 0, d.ov.bad.join(", "));
+  R.ok(`${name} ${ST.label} 第1部HUD：HUDのボタン34px以上`, d.hudBtns.every((b) => b.h >= 34), d.hudBtns.map((b) => b.h).join(","));
+  checkCommon(`${name} ${ST.label} 第1部HUD`, d, { hudMin: true });
+  await page.screenshot({ path: new URL(`${ST.id}-play1-${kind}-${vw.w}.png`, SHOTS).pathname });
 
   /* ---- ゲームオーバー ---- */
   await page.evaluate(() => { window.__g3d.elapsed = 44.9; });
@@ -215,16 +215,16 @@ for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0
     const c = document.querySelector(".go-card").getBoundingClientRect();
     return { scroll: o.scrollHeight - o.clientHeight, b: c.bottom, svgs: L.svgs(), btns: L.buttons() };
   });
-  if (kind === "pc" || kind === "pad") R.ok(`${name} ゲームオーバー：1画面に収まる`, d.scroll <= 0 && d.b <= vw.h, `scroll=${d.scroll}`);
-  checkCommon(`${name} ゲームオーバー`, d);
-  await page.screenshot({ path: new URL(`gameover-${kind}-${vw.w}.png`, SHOTS).pathname });
+  if (kind === "pc" || kind === "pad") R.ok(`${name} ${ST.label} ゲームオーバー：1画面に収まる`, d.scroll <= 0 && d.b <= vw.h, `scroll=${d.scroll}`);
+  checkCommon(`${name} ${ST.label} ゲームオーバー`, d);
+  await page.screenshot({ path: new URL(`${ST.id}-gameover-${kind}-${vw.w}.png`, SHOTS).pathname });
 
   /* ---- 第2部：HUD（対策の費用・子ども目線・じゅんび完了） ---- */
   await page.evaluate(() => window.__g3d.startPart(2));
   await waitState(page, "partintro");
   await page.click("#pi-start");
   await waitState(page, "play");
-  await page.evaluate(() => { const G = window.__g3d; G.teleport(1.0, -7.2); G.lookAt(3, 0.8, -7); });
+  await page.evaluate((o) => { const G = window.__g3d; G.teleport(...o.tp); G.lookAt(...o.look); }, ST.p2);
   await page.waitForFunction(() => !document.getElementById("act").hidden, null, { timeout: 10000 });
   await page.waitForTimeout(400);
   const HUD2 = ["#hud .hud-back", "#hud-part", "#hud-prep", "#hud .hud-right", "#guide", "#minimap", "#pad", "#act-info", "#act-btn", "#btn-turn", "#btn-test"];
@@ -232,22 +232,21 @@ for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0
     const L = window.__lay;
     return { ov: L.overlaps(sels), svgs: L.svgs(), btns: L.buttons(".act-btn, .btn-test, .btn-turn"), hudBtns: L.buttons(".hud-btn, .furi-hud, .btn-eye") };
   }, HUD2);
-  R.ok(`${name} 第2部HUD：UI同士が重ならず画面外にはみ出さない（${d.ov.n}要素）`, d.ov.bad.length === 0, d.ov.bad.join(", "));
-  R.ok(`${name} 第2部HUD：HUDのボタン（子ども目線など）34px以上`, d.hudBtns.every((b) => b.h >= 34), d.hudBtns.map((b) => `${b.id}:${b.h}`).join(","));
-  checkCommon(`${name} 第2部HUD`, d, { hudMin: true });
-  await page.screenshot({ path: new URL(`play2-${kind}-${vw.w}.png`, SHOTS).pathname });
+  R.ok(`${name} ${ST.label} 第2部HUD：UI同士が重ならず画面外にはみ出さない（${d.ov.n}要素）`, d.ov.bad.length === 0, d.ov.bad.join(", "));
+  R.ok(`${name} ${ST.label} 第2部HUD：HUDのボタン（子ども目線など）34px以上`, d.hudBtns.every((b) => b.h >= 34), d.hudBtns.map((b) => `${b.id}:${b.h}`).join(","));
+  checkCommon(`${name} ${ST.label} 第2部HUD`, d, { hudMin: true });
+  await page.screenshot({ path: new URL(`${ST.id}-play2-${kind}-${vw.w}.png`, SHOTS).pathname });
 
   /* ---- 第3部の結果画面 ---- */
-  await page.evaluate(() => {
-    localStorage.setItem("kiken3d-tsugakuro-v1", JSON.stringify({ p1: { time: 31.2, left: 13.8, injuries: 2, trips: 3, lost: 6.5, picks: 3, dummy: true } }));
-    const G = window.__g3d;
-    G.world.measures = new Set(["hedge", "wall", "clutter", "vending", "wire", "eaves", "corner"]);
-  });
+  await page.evaluate((o) => {
+    localStorage.setItem(o.recKey, JSON.stringify({ p1: { time: 31.2, left: 13.8, injuries: 2, trips: 3, lost: 6.5, picks: 3, dummy: true } }));
+    window.__g3d.world.measures = new Set(o.all);
+  }, ST);
   await page.evaluate(() => window.__g3d.startPart(3));
   await waitState(page, "partintro", 90000);
   await page.click("#pi-start");
   await waitState(page, "play");
-  await page.evaluate(() => window.__g3d.teleport(16.4, -18.4));
+  await page.evaluate((p) => window.__g3d.teleport(...p), ST.p3);
   await page.keyboard.down("d");
   await page.waitForSelector("#result:not([hidden])", { timeout: 30000 });
   await page.keyboard.up("d");
@@ -257,23 +256,39 @@ for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0
     const res = document.getElementById("result");
     return { svgs: L.svgs(), btns: L.buttons(), tableR: t.right, w: innerWidth, hscroll: res.scrollWidth - res.clientWidth, lists: getComputedStyle(document.getElementById("rs-list")).listStyleType };
   });
-  R.ok(`${name} 結果画面：表が横にはみ出さない・リストの記号なし`, d.tableR <= d.w + 1 && d.hscroll <= 0 && d.lists === "none");
-  checkCommon(`${name} 結果画面`, d);
-  await page.screenshot({ path: new URL(`result-${kind}-${vw.w}.png`, SHOTS).pathname, fullPage: false });
+  R.ok(`${name} ${ST.label} 結果画面：表が横にはみ出さない・リストの記号なし`, d.tableR <= d.w + 1 && d.hscroll <= 0 && d.lists === "none");
+  checkCommon(`${name} ${ST.label} 結果画面`, d);
+  await page.screenshot({ path: new URL(`${ST.id}-result-${kind}-${vw.w}.png`, SHOTS).pathname, fullPage: false });
+
+}
+
+await startServer();
+const browser = await launch();
+
+// ONLY=iPhone13横 のように指定すると、その画面サイズだけ検証する
+for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0].includes(process.env.ONLY))) {
+  console.log(`\n== ${name} ==`);
+  const page = await newPage(browser, vp || {}, { device: dev });
+  await page.addInitScript(INJECT);
+  const W = () => page.evaluate(() => ({ w: innerWidth, h: innerHeight }));
+
+  const vw = await W();
+  for (const ST of STAGES.filter((x) => !process.env.STAGE || x.id === process.env.STAGE)) await stageLayout(page, name, kind, vw, ST, W);
 
   /* ---- おうち編（3d.html）タイトルの回帰：通学路編へのリンクを足しても1画面に収まる ---- */
   await page.goto(`${BASE}/3d.html?lq&speed=2`);
   await waitReady(page, 90000);
   await waitState(page, "title");
-  d = await page.evaluate(() => {
+  let d = await page.evaluate(() => {
     const L = window.__lay;
     const intro = document.getElementById("intro");
     const card = document.querySelector(".intro-card").getBoundingClientRect();
     const link = document.getElementById("link-tsugakuro");
-    return { scroll: intro.scrollHeight - intro.clientHeight, card: { t: card.top, b: card.bottom }, svgs: L.svgs(), btns: L.buttons(), link: L.rect(link), rt: L.rtHeights() };
+    const link2 = document.getElementById("link-hoikushitsu");
+    return { scroll: intro.scrollHeight - intro.clientHeight, card: { t: card.top, b: card.bottom }, svgs: L.svgs(), btns: L.buttons(), link: L.rect(link), link2: L.rect(link2), rt: L.rtHeights() };
   });
   if (kind === "pc" || kind === "pad") R.ok(`${name} おうち編タイトル：1画面に収まる（縦スクロール0）`, d.scroll <= 0 && d.card.t >= 0 && d.card.b <= vw.h, `scroll=${d.scroll} card=${Math.round(d.card.t)}〜${Math.round(d.card.b)}/${vw.h}`);
-  R.ok(`${name} おうち編タイトル：「通学路編」への導線が見える`, !!d.link && d.link.b <= vw.h + (kind.startsWith("phone") ? 2000 : 0));
+  R.ok(`${name} おうち編タイトル：「通学路編」「保育室編」への導線が見える`, !!d.link && !!d.link2 && d.link2.b <= vw.h + (kind.startsWith("phone") ? 2000 : 0));
   checkCommon(`${name} おうち編タイトル`, d);
   await page.screenshot({ path: new URL(`ouchi-title-${kind}-${vw.w}.png`, SHOTS).pathname });
 
@@ -285,8 +300,12 @@ for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0
 {
   const page = await newPage(browser, VIEWPORTS.pc1280);
   await page.goto(`${BASE}/index.html`);
-  const l = await page.evaluate(() => { const a = document.querySelector('a[href="tsugakuro.html"]'); const r = a.getBoundingClientRect(); const s = a.querySelector("svg").getBoundingClientRect(); return { h: r.height, svg: s.width }; });
-  R.ok("2D版タイトル：「通学路編」への導線（SVG 16px）", l.h > 0 && l.svg <= 16.5, JSON.stringify(l));
+  for (const [f, label] of [["tsugakuro.html", "通学路編"], ["hoikushitsu.html", "保育室編"]]) {
+    const l = await page.evaluate((f) => { const a = document.querySelector(`a[href="${f}"]`); const r = a.getBoundingClientRect(); const s = a.querySelector("svg").getBoundingClientRect(); return { h: r.height, svg: s.width }; }, f);
+    R.ok(`2D版タイトル：「${label}」への導線（SVG 16px）`, l.h > 0 && l.svg <= 16.5, JSON.stringify(l));
+  }
+  const b3 = await page.evaluate(() => { const a = document.getElementById("btn-3d"); const s = a.querySelector("svg").getBoundingClientRect(); return { svg: s.width, emoji: /\p{Extended_Pictographic}/u.test(document.body.innerText) }; });
+  R.ok("2D版タイトル：3Dモードのボタンは絵文字でなくSVG（24px以下）", b3.svg > 0 && b3.svg <= 24 && !b3.emoji, JSON.stringify(b3));
   R.ok("2D版タイトル：コンソールのエラー0件", page.__errors.length === 0, page.__errors.join(" / "));
   await page.context().close();
 }

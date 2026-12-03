@@ -7,7 +7,7 @@
  *  - ?unlock=1   … 実機確認・テスト用。その回だけ合言葉の入力をスキップ（保存はしない）
  *  ※ 本当の保護ではない（静的配信のため）。stages/index.js の注意書きを参照
  * ========================================================= */
-import { PASSCODE_ENABLED, stageById } from "../stages/index.js?v=20261204";
+import { PASSCODE_ENABLED, stageById } from "../stages/index.js?v=20261205";
 
 const keyOf = (id) => `kiken3d-unlock-${id}`;
 

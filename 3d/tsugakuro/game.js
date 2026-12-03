@@ -9,17 +9,17 @@ import {
   THREE, $, params, SPEED, LQ, IS_TOUCH, LOW_POWER, EYE, createRenderer, renderScaler, precompile,
   ease, tweens, tween, wait, anim, stepTweens, anyMovingTween, fallers, setFallScene, drop, updateFallers,
   shapes, disposeTree, lookAngles, angleDelta, createShaker, ringCanvasTexture,
-} from "../core/engine.js?v=20261204";
-import { createInput } from "../core/input.js?v=20261204";
-import { createUI, makeFuri, plain, yen, arrowFor, createMinimap } from "../core/ui.js?v=20261204";
-import { recStore, costSummary, renderStory, renderGameOver, renderMeasureList, fmtSec as fmtSecRaw } from "../core/flow.js?v=20261204";
-import { gateOnLoad, tryUnlock } from "../core/lock.js?v=20261204";
-import * as SND from "../audio3d.js?v=20261204";
-import { svg, injectSprite, iconTokens, drawIcon } from "../icons.js?v=20261204";
-import { skyTexture } from "./textures.js?v=20261204";
-import * as TX from "../textures.js?v=20261204";
-import { ITEMS, DUMMY, TIME_LIMIT, TIMEOUT, HAZARDS, TRIPS, MEASURES, STORY } from "./data.js?v=20261204";
-import * as W from "./world.js?v=20261204";
+} from "../core/engine.js?v=20261205";
+import { createInput } from "../core/input.js?v=20261205";
+import { createUI, makeFuri, plain, yen, arrowFor, createMinimap } from "../core/ui.js?v=20261205";
+import { recStore, costSummary, renderStory, renderGameOver, renderMeasureList, fmtSec as fmtSecRaw } from "../core/flow.js?v=20261205";
+import { gateOnLoad, tryUnlock } from "../core/lock.js?v=20261205";
+import * as SND from "../audio3d.js?v=20261205";
+import { svg, injectSprite, iconTokens, drawIcon } from "../icons.js?v=20261205";
+import { skyTexture } from "./textures.js?v=20261205";
+import * as TX from "../textures.js?v=20261205";
+import { ITEMS, DUMMY, TIME_LIMIT, TIMEOUT, HAZARDS, TRIPS, MEASURES, STORY } from "./data.js?v=20261205";
+import * as W from "./world.js?v=20261205";
 
 const STAGE_ID = "tsugakuro";
 injectSprite();
@@ -1093,9 +1093,9 @@ function setBtn(el, html) { el.innerHTML = html; }
 function updateAction() {
   const a = findAction();
   const key = a ? `${a.type}:${a.id || ""}:${a.type === "measure" ? has(a.id) : ""}` : "";
+  curAction = a; // キーが同じでも常に最新にする（拾った直後の古い対象を残さない）
   if (key === lastAction) return;
   lastAction = key;
-  curAction = a;
   const info = $("act-info");
   const btn = ui.actBtn;
   btn.disabled = false;

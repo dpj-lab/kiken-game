@@ -3,8 +3,8 @@
  *  アスファルト・歩道ブロック・ブロック塀（目地）・ひび・生垣・外壁・瓦・芝生・側溝のフタ・空・看板
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { memo, rng, makeCanvas, toTexture, grayTexture, noiseFill, hsl } from "../textures.js?v=20261204";
-import { drawIcon } from "../icons.js?v=20261204";
+import { memo, rng, makeCanvas, toTexture, grayTexture, noiseFill, hsl } from "../textures.js?v=20261205";
+import { drawIcon } from "../icons.js?v=20261205";
 
 const FONT = '"Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif';
 

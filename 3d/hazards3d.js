@@ -6,7 +6,7 @@
  *   画面右上の「ふりがな」スイッチが OFF（初期値）のときは漢字だけ、ON のときにルビを表示します。
  * アイコン記法：[[i:名前]] と書くと SVG アイコンになります（名前は icons.js の ICONS）。
  * ========================================================= */
-import { iconTokens } from "./icons.js?v=20261204";
+import { iconTokens } from "./icons.js?v=20261205";
 
 /** 第1部・第3部で拾える装備アイテム（icon は icons.js の名前） */
 export const ITEMS = {
