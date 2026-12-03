@@ -328,7 +328,7 @@ await page.mouse.move(760, 360, { steps: 6 });
 await page.mouse.up();
 await walk(page, [[1.8, 0.55]]);
 await act(page, "item", "shoes");
-await walk(page, [[2.0, -4.6], [2.0, -10.4], [1.75, -11.0]]);
+await walk(page, [[0.1, -1.9], [2.9, -0.4], [2.0, -4.6], [2.0, -10.4], [1.75, -11.0]]); // 倒れたいすの角を避ける（AREA 1 と同じ経路）
 await act(page, "door");
 await walk(page, [[2.0, -12.9]]);
 await waitState(page, "pclear", 20000);
