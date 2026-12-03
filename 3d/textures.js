@@ -3,7 +3,7 @@
  * Canvas で木目・壁紙・タイルなどを描いて Three.js のテクスチャにする
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { drawIcon } from "./icons.js?v=20261205";
+import { drawIcon } from "./icons.js?v=20261206";
 
 /** 同じ引数のテクスチャは1回だけ生成して使い回す（起動時・パート切り替え時の負荷を減らす） */
 const CACHE = new Map();
