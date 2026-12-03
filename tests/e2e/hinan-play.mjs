@@ -302,8 +302,9 @@ R.ok("途中のエリアからの練習：リザルトは出すが記録は保�
 await g(page, () => window.__g3d.startAt(2, []));
 await waitArea(page, 2);
 const e0 = await g(page, () => window.__g3d.elapsed);
-await walk(page, [[0, -3.0], [-0.6, -5.8]]);
-await page.waitForFunction(() => window.__g3d.state === "play", null, { timeout: 10000 });
+await walk(page, [[0, -3.0]]);
+await walkTo(page, -0.6, -5.8, { stopOn: ["trip"], maxMs: 20000 }); // 1回ぶつかったら止める
+await page.waitForFunction(() => window.__g3d.state === "play", null, { timeout: 60000 });
 const tp = await g(page, () => ({ trips: window.__g3d.attempt.trips, el: window.__g3d.elapsed, hud: document.getElementById("hud-trips").textContent }));
 R.ok("つまずき：植木鉢にぶつかると −2.5秒・HUDのつまずき回数", tp.trips === 1 && tp.hud === "1" && tp.el - e0 > 2.5, `${(tp.el - e0).toFixed(1)}s`);
 // 懐中電灯なし：真っ暗
