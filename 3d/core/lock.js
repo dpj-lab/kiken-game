@@ -7,7 +7,7 @@
  *  - ?unlock=1   … 実機確認・テスト用。その回だけ合言葉の入力をスキップ（保存はしない）
  *  ※ 本当の保護ではない（静的配信のため）。stages/index.js の注意書きを参照
  * ========================================================= */
-import { PASSCODE_ENABLED, stageById } from "../stages/index.js?v=20261205";
+import { PASSCODE_ENABLED, stageById } from "../stages/index.js?v=20261206";
 
 const keyOf = (id) => `kiken3d-unlock-${id}`;
 
@@ -74,7 +74,8 @@ export function normalizeCode(s) {
 
 export function isUnlocked(id) {
   const st = stageById(id);
-  if (!st || !st.locked || !PASSCODE_ENABLED) return true;
+  // passcodeEnabled:false のステージ（完全避難チャレンジ編の初期設定）は、全体の設定にかかわらず公開
+  if (!st || !st.locked || !PASSCODE_ENABLED || st.passcodeEnabled === false) return true;
   try { return localStorage.getItem(keyOf(id)) === "1"; } catch { return false; }
 }
 

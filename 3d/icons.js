@@ -88,6 +88,17 @@ export const ICONS = {
   cart: "M3 7h15v8H3z M3 11h15 M18 7l3-3 M6 18a2 2 0 100 4 2 2 0 000-4z M15 18a2 2 0 100 4 2 2 0 000-4z M6 15v3 M15 15v3",
   label: "M3 12V4h8l10 10-8 8L3 12z M7.5 8.5h.01",
   garden: "M3 21h18 M6 21v-5 M6 16a3 3 0 100-6 3 3 0 000 6z M13 21V9l6 3-6 3 M13 6V3",
+  // ---- 完全避難チャレンジ編（hinan）で追加 ----
+  elevator: "M4 3h16v18H4z M12 3v18 M7 10l1.5-2L10 10 M14 14l1.5 2 1.5-2",
+  stairs: "M3 21h18 M3 20h4v-4h4v-4h4V8h4V4h2",
+  school: "M3 21h18 M5 21V10l7-5 7 5v11 M10 21v-5h4v5 M12 5V2h3",
+  pushbtn: "M6 3h12v18H6z M12 13.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z M9 17.5h6",
+  lamp: "M12 2v5 M5 14a7 7 0 0114 0z M9 17.5l-1 3 M12 17.5v3.5 M15 17.5l1 3",
+  hoop: "M4 3h16v9H4z M9.5 7h5v5h-5z M8 12l1.5 9 M16 12l-1.5 9 M8.6 16h6.8",
+  flag: "M5 21V3 M5 4h12l-2.5 4L17 12H5",
+  crown: "M3 18L4.5 7l5 5L12 4l2.5 8 5-5L21 18z M3 21h18",
+  signboard: "M4 4h16v9H4z M8 13v8 M16 13v8 M7.5 8.5h9",
+  stopwatch: "M12 22a8 8 0 100-16 8 8 0 000 16z M12 10v4.5 M10 2h4 M18.5 6.5l1.5-1.5",
 };
 
 /** <svg> 文字列（currentColor で色が付く） */

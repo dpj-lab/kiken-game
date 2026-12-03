@@ -1,6 +1,6 @@
 /* =========================================================
- * 合言葉（簡易パスコード）ゲートのテスト（通学路編・保育室編）
- *   TSUGAKURO_CODE=<合言葉> HOIKUSHITSU_CODE=<合言葉> node tests/e2e/lock.mjs
+ * 合言葉（簡易パスコード）ゲートのテスト（通学路編・保育室編・完全避難チャレンジ編）
+ *   TSUGAKURO_CODE=<合言葉> HOIKUSHITSU_CODE=<合言葉> HINAN_CODE=<合言葉> node tests/e2e/lock.mjs
  *   ※ 合言葉そのものはリポジトリに書かない。環境変数で渡したときだけ「正しい合言葉」の確認を行う
  * ========================================================= */
 import { launch, newPage, startServer, stopServer, waitReady, waitState, reporter, BASE } from "./helpers.mjs";
@@ -92,12 +92,59 @@ for (const ST of STAGES) {
   }
 }
 
+// 7) 完全避難チャレンジ編：既定は公開（3d/hinan/config.js の PASSCODE_ENABLED = false）
+{
+  const T = (x) => `完全避難チャレンジ編 ${x}`;
+  const HURL = (q = "") => `${BASE}/hinan.html?lq&speed=2${q}`;
+  let page = await newPage(browser, vp);
+  await page.goto(HURL());
+  await waitReady(page, 90000);
+  await waitState(page, "title");
+  R.ok(T("既定（PASSCODE_ENABLED = false）：合言葉なしで挑戦スタートできる"), (await page.isVisible("#btn-start")) && !(await page.isVisible("#lock-panel")) && (await page.evaluate(() => window.__g3d.passcodeEnabled)) === false);
+  errs.push(...page.__errors);
+  await page.context().close();
+
+  // PASSCODE_ENABLED を true にしただけで、合言葉のロックが有効になる（config.js の中身を差し替えて確認）
+  const lockedPage = async () => {
+    const p = await newPage(browser, vp);
+    await p.route(/\/3d\/hinan\/config\.js/, (route) => route.fulfill({ status: 200, contentType: "application/javascript", body: "export const PASSCODE_ENABLED = true;\n" }));
+    return p;
+  };
+  page = await lockedPage();
+  await page.goto(HURL());
+  await waitReady(page, 90000);
+  await waitState(page, "lock");
+  R.ok(T("PASSCODE_ENABLED = true：ロック画面（挑戦スタートは隠れる）"), (await page.isVisible("#lock-panel")) && !(await page.isVisible("#btn-start")));
+  await page.fill("#lock-code", "wrong-code");
+  await page.click("#lock-go");
+  await page.waitForSelector("#lock-msg:not([hidden])", { timeout: 5000 });
+  R.ok(T("まちがった合言葉：エラー・保存しない"), !(await page.isVisible("#btn-start")) && (await saved(page, "hinan")) === null);
+  const CODE = process.env.HINAN_CODE || "";
+  if (CODE) {
+    await page.fill("#lock-code", CODE);
+    await page.press("#lock-code", "Enter");
+    await page.waitForSelector("#btn-start", { state: "visible", timeout: 5000 });
+    R.ok(T("正しい合言葉：解放して保存"), (await saved(page, "hinan")) === "1");
+  } else {
+    R.info("HINAN_CODE が未指定のため「正しい合言葉」の確認は省略");
+  }
+  errs.push(...page.__errors);
+  await page.context().close();
+  page = await lockedPage();
+  await page.goto(HURL("&unlock=1"));
+  await waitReady(page, 90000);
+  await waitState(page, "title");
+  R.ok(T("PASSCODE_ENABLED = true でも ?unlock=1 でスキップ（保存しない）"), (await page.isVisible("#btn-start")) && (await saved(page, "hinan")) === null);
+  errs.push(...page.__errors);
+  await page.context().close();
+}
+
 // 6) 照合の実装：crypto.subtle と予備の SHA-256 実装が同じ結果
 const page = await newPage(browser, vp);
 await page.goto(`${BASE}/hoikushitsu.html?lq&speed=2&unlock=1`);
 await waitReady(page, 90000);
 const same = await page.evaluate(async () => {
-  const m = await import("./3d/core/lock.js?v=20261205");
+  const m = await import("./3d/core/lock.js?v=20261206");
   const a = await m.sha256Hex("kiken3d-hoikushitsu:test");
   const sub = window.crypto.subtle;
   Object.defineProperty(window.crypto, "subtle", { value: undefined, configurable: true });
