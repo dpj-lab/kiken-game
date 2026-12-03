@@ -85,7 +85,7 @@ async function fullRun(page, items) {
   for (const [n, fn] of [[1, area1], [2, area2], [3, area3], [4, area4]]) {
     if (n > 1) await waitArea(page, n);
     const r = await fn(page, items);
-    if (!r.reached && r.stopped !== "trans" && r.stopped !== "exit" && r.stopped !== "clear") return { ...out, fail: `AREA ${n}`, r, state: await st(page) };
+    if (!r.reached && r.stopped !== "trans" && r.stopped !== "exit" && r.stopped !== "clear") return { ...out, fail: `AREA ${n}`, r, state: await st(page), hazard: await g(page, () => document.getElementById("gameover").dataset.hazard) };
   }
   await waitState(page, "clear", 30000);
   return { ...out, ...(await g(page, () => { const G = window.__g3d; return { time: G.elapsed, misses: G.run.misses, trips: G.attempt.trips, splits: G.run.splits, held: [...G.held] }; })) };
@@ -150,25 +150,26 @@ R.ok("リザルト：スプリットの合計＝トータル", Math.abs(res.sp.r
 R.ok("自己ベストを localStorage（kiken3d-hinan-v1）に保存", res.rec.best && Math.abs(res.rec.best.time - res.el) < 1e-6 && res.rec.bestRank === res.rank);
 await page.screenshot({ path: new URL("./out/hinan-result.png", import.meta.url).pathname }).catch(() => {});
 
+await page.click("#btn-again");
+await waitArea(page, 1);
+R.ok("「もういちど挑戦」で AREA 1 から（時間・装備リセット）", (await g(page, () => window.__g3d.held.length === 0 && window.__g3d.remaining > 110 && window.__g3d.run.misses === 0)));
+
 /* ---------- 装備の組み合わせ（0個・1個・2個のすべて）で詰まらない ---------- */
 const ALL = ["flashlight", "helmet", "shoes", "towel"];
 const combos = [[]];
 for (const a of ALL) combos.push([a]);
 for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) combos.push([ALL[i], ALL[j]]);
 const runs = [];
-for (const items of combos) {
+for (const items of combos.filter((c) => !process.env.COMBOS || process.env.COMBOS.split(" ").includes(c.join("+") || "none"))) {
   await page.goto(PAGE);
   await waitReady(page, 90000);
   const out = await fullRun(page, items);
   runs.push(out);
   const ok = !out.fail && out.time < 120 && out.misses === 0 && ALL.every((k) => out.held.includes(k) === items.includes(k));
-  R.ok(`装備 [${items.join("+") || "なし"}] で避難所まで行ける（ノーミス）`, ok, out.fail ? `${out.fail} ${JSON.stringify(out.r)} ${out.state}` : `${out.time.toFixed(1)}s miss=${out.misses} trip=${out.trips} splits=${out.splits.map((s) => s.toFixed(1)).join("/")}`);
+  R.ok(`装備 [${items.join("+") || "なし"}] で避難所まで行ける（ノーミス）`, ok, out.fail ? `${out.fail} ${JSON.stringify(out.r)} ${out.state} hazard=${out.hazard}` : `${out.time.toFixed(1)}s miss=${out.misses} trip=${out.trips} splits=${out.splits.map((s) => s.toFixed(1)).join("/")}`);
 }
 const best = await g(page, () => window.__g3d.loadRec());
 R.ok("自己ベストは最も速い記録のまま", Math.abs(best.best.time - Math.min(times.none, ...runs.filter((x) => !x.fail).map((x) => x.time))) < 1e-6, best.best.time.toFixed(1));
-await page.click("#btn-again");
-await waitArea(page, 1);
-R.ok("「もういちど挑戦」で AREA 1 から（時間・装備リセット）", (await g(page, () => window.__g3d.held.length === 0 && window.__g3d.remaining > 110 && window.__g3d.run.misses === 0)));
 
 /* ---------- タイトルの自己ベスト表示 ---------- */
 await page.goto(PAGE);
