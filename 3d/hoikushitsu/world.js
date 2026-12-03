@@ -10,9 +10,9 @@
  *   園庭（一時避難場所）：非常口の外（x 13.6〜）。非常口を通ればゴール
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as HT from "./textures.js?v=20261206";
-import * as TX from "../textures.js?v=20261206";
-import { grassMaps, skyTexture, sidingMaps, roofMaps, routeArrowTexture } from "../tsugakuro/textures.js?v=20261206";
+import * as HT from "./textures.js?v=20261207";
+import * as TX from "../textures.js?v=20261207";
+import { grassMaps, skyTexture, sidingMaps, roofMaps, routeArrowTexture } from "../tsugakuro/textures.js?v=20261207";
 
 export const PR = 0.2; // プレイヤーの当たり判定の半径
 export const SPAWN = { x: -1.6, z: 4.4, look: [-1.4, 0.85, -4] };

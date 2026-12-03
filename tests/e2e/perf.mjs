@@ -25,10 +25,16 @@ async function measure(url, part, quality) {
   await page.goto(url + (quality === "lq" ? "&lq" : ""));
   await waitReady(page, 120000);
   const ready = Date.now() - t0;
-  await page.evaluate((p) => window.__g3d.startPart(p), part);
-  await waitState(page, "partintro", 120000);
-  await page.evaluate(() => window.__g3d.startPlay());
-  await waitState(page, "play");
+  if (typeof part === "string") {
+    // 完全避難チャレンジ編：AREA n から（"a3" など）
+    await page.evaluate((n) => window.__g3d.startAt(n, ["flashlight", "towel"]), +part.slice(1));
+    await waitState(page, "play", 120000);
+  } else {
+    await page.evaluate((p) => window.__g3d.startPart(p), part);
+    await waitState(page, "partintro", 120000);
+    await page.evaluate(() => window.__g3d.startPlay());
+    await waitState(page, "play");
+  }
   const fps = await page.evaluate(() => new Promise((res) => {
     let n = 0;
     const t = performance.now();
@@ -50,6 +56,7 @@ for (const q of ["lq", "hq"]) {
   rows.push([`通学路編 第1部 ${q}`, await measure(`${BASE}/tsugakuro.html?speed=4&unlock=1`, 1, q)]);
   rows.push([`保育室編 第2部 ${q}`, await measure(`${BASE}/hoikushitsu.html?speed=4&unlock=1`, 2, q)]);
   rows.push([`保育室編 第1部 ${q}`, await measure(`${BASE}/hoikushitsu.html?speed=4&unlock=1`, 1, q)]);
+  for (const a of [1, 2, 3, 4]) rows.push([`完全避難 AREA ${a} ${q}`, await measure(`${BASE}/hinan.html?speed=4`, `a${a}`, q)]);
 }
 for (const [k, v] of rows) R.info(`${k}: 起動 ${v.ready}ms / ${v.fps.toFixed(1)}fps`);
 const get = (k) => rows.find((r) => r[0] === k)?.[1];
@@ -61,6 +68,10 @@ for (const q of ["lq", "hq"]) {
   if (b && t) R.ok(`通学路編 ${q}：おうち編と同程度の負荷（fps 0.6倍以上）`, t.fps > b.fps * 0.6, `${t.fps.toFixed(1)} vs ${b.fps.toFixed(1)}fps`);
   const h = get(`保育室編 第1部 ${q}`);
   if (b && h) R.ok(`保育室編 ${q}：おうち編と同程度の負荷（fps 0.6倍以上）`, h.fps > b.fps * 0.6, `${h.fps.toFixed(1)} vs ${b.fps.toFixed(1)}fps`);
+  for (const a of [1, 2, 3, 4]) {
+    const x = get(`完全避難 AREA ${a} ${q}`);
+    if (b && x) R.ok(`完全避難 AREA ${a} ${q}：おうち編と同程度の負荷（fps 0.6倍以上）`, x.fps > b.fps * 0.6, `${x.fps.toFixed(1)} vs ${b.fps.toFixed(1)}fps`);
+  }
 }
 await browser.close();
 if (baseSrv) baseSrv.kill();

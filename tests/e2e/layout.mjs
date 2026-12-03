@@ -1,6 +1,6 @@
 /* =========================================================
  * レイアウト検証（CLAUDE.md 8章）：getBoundingClientRect / getComputedStyle で数値チェック
- *   通学路編・保育室編（タイトル・合言葉・ストーリーカード・HUD・ゲームオーバー・結果）＋ おうち編タイトルの回帰
+ *   通学路編・保育室編（タイトル・合言葉・ストーリーカード・HUD・ゲームオーバー・結果）＋ 完全避難チャレンジ編 ＋ おうち編タイトルの回帰
  *   STAGE=hoikushitsu のように指定すると、そのステージだけ検証する
  *   node tests/e2e/layout.mjs
  * ========================================================= */
@@ -262,6 +262,127 @@ async function stageLayout(page, name, kind, vw, ST, W) {
 
 }
 
+
+/** 番外編「完全避難チャレンジ」（hinan）：タイトル・HUD（AREA 進行・カウントダウン）・切り替え・ゲームオーバー・リザルト */
+async function hinanLayout(page, name, kind, vw) {
+  const L0 = "完全避難";
+  const fits = kind === "pc" || kind === "pad";
+  await page.goto(`${BASE}/hinan.html?lq&speed=2`);
+  await waitReady(page, 90000);
+  await page.evaluate(() => localStorage.setItem("kiken3d-hinan-v1", JSON.stringify({ best: { time: 74.3, rank: "S+", splits: [10.1, 22.4, 21.6, 20.2], items: ["shoes", "towel"], misses: 0, trips: 1 }, bestRank: "S+", plays: 3 })));
+  await page.goto(`${BASE}/hinan.html?lq&speed=2`);
+  await waitReady(page, 90000);
+  await waitState(page, "title");
+  let d = await page.evaluate(() => {
+    const L = window.__lay;
+    const intro = document.getElementById("intro");
+    const card = document.querySelector(".intro-card").getBoundingClientRect();
+    const ff = getComputedStyle(document.body).fontFamily;
+    const lists = [...document.querySelectorAll(".areas, .rules")].map((u) => getComputedStyle(u).listStyleType);
+    const link = document.querySelector(".intro-links .text-link");
+    const ls = getComputedStyle(link);
+    return {
+      scroll: intro.scrollHeight - intro.clientHeight, card: { t: card.top, b: card.bottom }, start: L.rect("#btn-start"),
+      svgs: L.svgs(), btns: L.buttons(), rt: L.rtHeights(), ff, lists, link: { color: ls.color, deco: ls.textDecorationLine },
+      best: document.getElementById("ir-best")?.textContent, badge: L.rect("#hinan-badge"),
+    };
+  });
+  if (fits) R.ok(`${name} ${L0} タイトル：1画面に収まる（縦スクロール0）`, d.scroll <= 0 && d.card.t >= 0 && d.card.b <= vw.h, `scroll=${d.scroll} card=${Math.round(d.card.t)}〜${Math.round(d.card.b)}/${vw.h}`);
+  else R.ok(`${name} ${L0} タイトル：挑戦スタートが画面内（スクロールなしで押せる）`, d.start && d.start.b <= vw.h, JSON.stringify(d.start));
+  R.ok(`${name} ${L0} タイトル：番外編バッジ・自己ベスト表示`, !!d.badge && d.best && d.best.includes("74.3"));
+  checkCommon(`${name} ${L0} タイトル`, d);
+  R.ok(`${name} ${L0} タイトル：ふりがなOFFで <rt> の高さ0`, d.rt.length > 10 && d.rt.every((h) => h === 0), `${d.rt.length}個`);
+  R.ok(`${name} ${L0} タイトル：Noto Sans JP・リストの記号なし・リンクの色/下線`, d.ff.includes("Noto Sans JP") && d.lists.every((l) => l === "none") && d.link.deco === "none" && d.link.color !== "rgb(0, 0, 238)", `${d.lists} ${d.link.color} ${d.link.deco}`);
+  await page.screenshot({ path: new URL(`hinan-title-${kind}-${vw.w}.png`, SHOTS).pathname });
+  await page.click(".intro-card .furi-toggle");
+  await page.waitForTimeout(200);
+  d = await page.evaluate(() => {
+    const L = window.__lay;
+    const intro = document.getElementById("intro");
+    const cs = getComputedStyle(document.querySelector(".intro-sub"));
+    const card = document.querySelector(".intro-card").getBoundingClientRect();
+    return { rt: L.rtHeights(), lh: parseFloat(cs.lineHeight) / parseFloat(cs.fontSize), over: L.rubyOverlaps(document.querySelector(".intro-card")), scroll: intro.scrollHeight - intro.clientHeight, b: card.bottom };
+  });
+  R.ok(`${name} ${L0} ふりがなON：ルビ表示・行間1.85以上・ルビが他の行に重ならない`, d.rt.some((h) => h > 0) && d.lh >= 1.85 && d.over === 0, `lh=${d.lh.toFixed(2)} 重なり=${d.over}`);
+  await page.screenshot({ path: new URL(`hinan-title-furi-${kind}-${vw.w}.png`, SHOTS).pathname });
+  await page.click(".intro-card .furi-toggle");
+
+  /* ---- エリアの切り替え（AREA n/4） ---- */
+  await page.evaluate(() => window.__g3d.startAt(2, ["flashlight", "helmet"]));
+  await page.waitForSelector("#area-trans:not([hidden])", { timeout: 20000 });
+  d = await page.evaluate(() => {
+    const L = window.__lay;
+    const els = [...document.querySelectorAll("#area-trans > *")].map((e) => L.rect(e)).filter(Boolean);
+    return { out: els.filter((r) => r.l < -1 || r.r > innerWidth + 1 || r.t < -1 || r.b > innerHeight + 1).length, n: els.length, svgs: L.svgs() };
+  });
+  R.ok(`${name} ${L0} 切り替え演出：画面内に収まる`, d.out === 0 && d.n >= 5, `${d.n}要素`);
+  await page.screenshot({ path: new URL(`hinan-trans-${kind}-${vw.w}.png`, SHOTS).pathname });
+
+  /* ---- プレイ中のHUD（AREA 1：アクション・トースト・ガイド・方向・ミニマップ・パッド） ---- */
+  await page.waitForFunction(() => window.__g3d.state === "play", null, { timeout: 60000 });
+  await page.evaluate(() => window.__g3d.startAt(1, ["flashlight", "helmet"]));
+  await page.waitForFunction(() => window.__g3d.state === "play" && window.__g3d.area === 1, null, { timeout: 60000 });
+  await page.evaluate(() => { const G = window.__g3d; G.teleport(1.9, 0.0); G.lookAt(2.5, 0, 0.75); });
+  await page.waitForFunction(() => !document.getElementById("act").hidden, null, { timeout: 10000 });
+  await page.evaluate(() => document.getElementById("toast3d").classList.add("is-show"));
+  await page.waitForTimeout(400);
+  const HUD = ["#hud .hud-back", "#hud-area", "#hud-timer", "#hud-equip", "#hud-stat", "#hud-trip", "#hud .hud-right", "#exit-dir", "#guide", "#toast3d", "#minimap", "#pad", "#act-btn", "#btn-turn", "#look-hint"];
+  d = await page.evaluate((sels) => {
+    const L = window.__lay;
+    const t = document.getElementById("hud-time").getBoundingClientRect();
+    return { ov: L.overlaps(sels), svgs: L.svgs(), btns: L.buttons(".act-btn, .btn-turn"), hudBtns: L.buttons(".hud-btn, .furi-hud"), timeH: t.height, area: L.rect("#hud-area") };
+  }, HUD);
+  R.ok(`${name} ${L0} HUD：AREA・カウントダウン・装備・ミスなどが重ならず画面外にはみ出さない（${d.ov.n}要素）`, d.ov.bad.length === 0, d.ov.bad.join(", "));
+  R.ok(`${name} ${L0} HUD：AREA 進行表示とカウントダウンが見える`, !!d.area && d.timeH >= 18, `time h=${d.timeH}`);
+  R.ok(`${name} ${L0} HUD：HUDのボタン34px以上`, d.hudBtns.every((b) => b.h >= 34), d.hudBtns.map((b) => b.h).join(","));
+  checkCommon(`${name} ${L0} HUD`, d, { hudMin: true });
+  await page.screenshot({ path: new URL(`hinan-play-${kind}-${vw.w}.png`, SHOTS).pathname });
+  // AREA 2（暗い階段・残り10秒の点滅）
+  await page.evaluate(() => window.__g3d.startAt(2, ["flashlight", "helmet"]));
+  await page.waitForFunction(() => window.__g3d.state === "play" && window.__g3d.area === 2, null, { timeout: 60000 });
+  await page.evaluate(() => { const G = window.__g3d; G.teleport(0.45, -14.6); G.lookAt(0.45, -3, -20); G.elapsed = 111; });
+  await page.waitForTimeout(500);
+  d = await page.evaluate((sels) => ({ ov: window.__lay.overlaps(sels) }), HUD);
+  R.ok(`${name} ${L0} HUD（AREA 2・残り10秒）：重ならない`, d.ov.bad.length === 0, d.ov.bad.join(", "));
+  await page.screenshot({ path: new URL(`hinan-play2-${kind}-${vw.w}.png`, SHOTS).pathname });
+
+  /* ---- ゲームオーバー ---- */
+  await page.evaluate(() => { window.__g3d.elapsed = 119.8; });
+  await page.waitForSelector("#gameover:not([hidden])", { timeout: 30000 });
+  d = await page.evaluate(() => {
+    const L = window.__lay;
+    const o = document.getElementById("gameover");
+    const c = document.querySelector(".go-card").getBoundingClientRect();
+    return { scroll: o.scrollHeight - o.clientHeight, b: c.bottom, svgs: L.svgs(), btns: L.buttons(), two: L.rect("#btn-retry-area") && L.rect("#btn-retry-all") };
+  });
+  if (fits) R.ok(`${name} ${L0} ゲームオーバー：1画面に収まる`, d.scroll <= 0 && d.b <= vw.h, `scroll=${d.scroll}`);
+  R.ok(`${name} ${L0} ゲームオーバー：2つのやり直しボタン`, !!d.two);
+  checkCommon(`${name} ${L0} ゲームオーバー`, d);
+  await page.screenshot({ path: new URL(`hinan-gameover-${kind}-${vw.w}.png`, SHOTS).pathname });
+
+  /* ---- リザルト（スクリーンショット向けの1枚カード） ---- */
+  await page.evaluate(() => window.__g3d.startAt(4, ["shoes", "helmet"]));
+  await page.waitForFunction(() => window.__g3d.state === "play" && window.__g3d.area === 4, null, { timeout: 60000 });
+  await page.evaluate(() => { const G = window.__g3d; G.run.splits = [11.2, 23.5, 22.1]; G.run.snap.elapsed = 56.8; G.elapsed = 56.8; G.teleport(0, -30.6); G.player.yaw = 0; });
+  await page.keyboard.down("w");
+  await page.waitForSelector("#result:not([hidden])", { timeout: 30000 });
+  await page.keyboard.up("w");
+  await page.waitForTimeout(700);
+  d = await page.evaluate(() => {
+    const L = window.__lay;
+    const res = document.getElementById("result");
+    const c = document.getElementById("rc-card").getBoundingClientRect();
+    const again = document.getElementById("btn-again").getBoundingClientRect();
+    const kids = [...document.querySelectorAll("#rc-card *")].filter((e) => L.vis(e)).map((e) => e.getBoundingClientRect()).filter((r) => r.right > c.right + 1 || r.left < c.left - 1).length;
+    return { svgs: L.svgs(), btns: L.buttons(), hscroll: res.scrollWidth - res.clientWidth, cardB: c.bottom, cardH: c.height, againB: again.bottom, kids, lists: getComputedStyle(document.getElementById("rc-splits")).listStyleType, rank: document.getElementById("rc-rank").textContent };
+  });
+  R.ok(`${name} ${L0} リザルト：カードが横にはみ出さない・リストの記号なし`, d.hscroll <= 0 && d.kids === 0 && d.lists === "none", `kids=${d.kids}`);
+  R.ok(`${name} ${L0} リザルト：カード全体が1画面に入る（スクリーンショット向け）`, d.cardB <= vw.h + 1 || kind === "phoneL", `card ${Math.round(d.cardH)}px bottom=${Math.round(d.cardB)}/${vw.h}`);
+  checkCommon(`${name} ${L0} リザルト`, d);
+  await page.screenshot({ path: new URL(`hinan-result-${kind}-${vw.w}.png`, SHOTS).pathname });
+  await page.evaluate(() => localStorage.removeItem("kiken3d-hinan-v1"));
+}
+
 await startServer();
 const browser = await launch();
 
@@ -274,6 +395,7 @@ for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0
 
   const vw = await W();
   for (const ST of STAGES.filter((x) => !process.env.STAGE || x.id === process.env.STAGE)) await stageLayout(page, name, kind, vw, ST, W);
+  if (!process.env.STAGE || process.env.STAGE === "hinan") await hinanLayout(page, name, kind, vw);
 
   /* ---- おうち編（3d.html）タイトルの回帰：通学路編へのリンクを足しても1画面に収まる ---- */
   await page.goto(`${BASE}/3d.html?lq&speed=2`);
@@ -285,10 +407,11 @@ for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0
     const card = document.querySelector(".intro-card").getBoundingClientRect();
     const link = document.getElementById("link-tsugakuro");
     const link2 = document.getElementById("link-hoikushitsu");
-    return { scroll: intro.scrollHeight - intro.clientHeight, card: { t: card.top, b: card.bottom }, svgs: L.svgs(), btns: L.buttons(), link: L.rect(link), link2: L.rect(link2), rt: L.rtHeights() };
+    const link3 = document.getElementById("link-hinan");
+    return { scroll: intro.scrollHeight - intro.clientHeight, card: { t: card.top, b: card.bottom }, svgs: L.svgs(), btns: L.buttons(), link: L.rect(link), link2: L.rect(link2), link3: L.rect(link3), rt: L.rtHeights() };
   });
   if (kind === "pc" || kind === "pad") R.ok(`${name} おうち編タイトル：1画面に収まる（縦スクロール0）`, d.scroll <= 0 && d.card.t >= 0 && d.card.b <= vw.h, `scroll=${d.scroll} card=${Math.round(d.card.t)}〜${Math.round(d.card.b)}/${vw.h}`);
-  R.ok(`${name} おうち編タイトル：「通学路編」「保育室編」への導線が見える`, !!d.link && !!d.link2 && d.link2.b <= vw.h + (kind.startsWith("phone") ? 2000 : 0));
+  R.ok(`${name} おうち編タイトル：「通学路編」「保育室編」「完全避難チャレンジ（番外編）」への導線が見える`, !!d.link && !!d.link2 && !!d.link3 && d.link3.b <= vw.h + (kind.startsWith("phone") ? 2000 : 0));
   checkCommon(`${name} おうち編タイトル`, d);
   await page.screenshot({ path: new URL(`ouchi-title-${kind}-${vw.w}.png`, SHOTS).pathname });
 
@@ -300,7 +423,7 @@ for (const [name, vp, kind, dev] of SIZES.filter((x) => !process.env.ONLY || x[0
 {
   const page = await newPage(browser, VIEWPORTS.pc1280);
   await page.goto(`${BASE}/index.html`);
-  for (const [f, label] of [["tsugakuro.html", "通学路編"], ["hoikushitsu.html", "保育室編"]]) {
+  for (const [f, label] of [["tsugakuro.html", "通学路編"], ["hoikushitsu.html", "保育室編"], ["hinan.html", "完全避難チャレンジ（番外編）"]]) {
     const l = await page.evaluate((f) => { const a = document.querySelector(`a[href="${f}"]`); const r = a.getBoundingClientRect(); const s = a.querySelector("svg").getBoundingClientRect(); return { h: r.height, svg: s.width }; }, f);
     R.ok(`2D版タイトル：「${label}」への導線（SVG 16px）`, l.h > 0 && l.svg <= 16.5, JSON.stringify(l));
   }

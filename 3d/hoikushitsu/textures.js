@@ -4,8 +4,8 @@
  *  非常口サイン・園庭の看板・園庭の土・砂・ガラスの破片・こぼれた消毒液・炎・床の表示
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { memo, rng, makeCanvas, toTexture, grayTexture, noiseFill } from "../textures.js?v=20261206";
-import { drawIcon } from "../icons.js?v=20261206";
+import { memo, rng, makeCanvas, toTexture, grayTexture, noiseFill } from "../textures.js?v=20261207";
+import { drawIcon } from "../icons.js?v=20261207";
 
 const FONT = '"Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif';
 const font = (px, wt = 700) => `${wt} ${px}px ${FONT}`;
