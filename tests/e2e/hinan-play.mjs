@@ -252,7 +252,7 @@ await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
 R.ok("揺れている間に看板の下 → ゲームオーバー（ヘルメットなし）", (await g(page, () => document.getElementById("gameover").dataset.hazard)) === "sign");
 await page.click("#btn-retry-area");
 await waitArea(page, 3);
-await walk(page, [[0, -2.6], [0, -12.0], [0.6, -14.5]], ["dead"]);
+await walk(page, [[0, -2.6], [0, -12.0], [0.8, -15.0]], ["dead"]); // 電線の危険範囲（半径1.3m）の内側へ
 await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
 R.ok("火花の出ている垂れ下がった電線に近づく → ゲームオーバー", (await g(page, () => document.getElementById("gameover").dataset.hazard)) === "wire");
 await g(page, () => window.__g3d.startAt(3, ["helmet"]));
