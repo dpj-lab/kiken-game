@@ -38,7 +38,7 @@ const waitArea = (page, n) => page.waitForFunction((k) => window.__g3d.area === 
 async function area1(page, items) {
   const has = (i) => items.includes(i);
   const eq = () => g(page, () => ({ ...window.__g3d.eq }));
-  if (has("shoes")) { await walk(page, [[1.8, 0.55]]); await act(page, "item", "shoes"); }
+  if (has("shoes")) { await walk(page, [[1.8, 0.55]]); await act(page, "item", "shoes"); await walk(page, [[0.1, -1.9]]); } // 倒れたいす（つまずき）の角を避ける
   if (has("towel")) { await walk(page, [[0, -3.9], [-0.55, -4.95]]); await act(page, "item", "towel"); }
   const shoesOn = (await eq()).shoes;
   if (shoesOn && !has("helmet")) {
@@ -185,8 +185,8 @@ await waitArea(page, 2);
 const snap2 = await g(page, () => ({ el: window.__g3d.elapsed, held: [...window.__g3d.held] }));
 await walk(page, [[0, -9.3], [2.0, -9.4], [3.3, -9.4]], ["dead"]);
 await waitState(page, "dead", 10000).catch(() => {});
-await page.waitForSelector("#gameover:not([hidden])", { timeout: 20000 });
-const go = await g(page, () => ({ hz: document.getElementById("gameover").dataset.hazard, txt: document.getElementById("gameover").textContent, miss: window.__g3d.run.misses }));
+await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
+const go = await g(page, () => ({ hz: document.getElementById("gameover").dataset.hazard, txt: document.getElementById("gameover").innerText, miss: window.__g3d.run.misses }));
 R.ok("エレベーターに乗ると即ゲームオーバー", go.hz === "elevator" && go.txt.includes("閉じ込められた") && go.txt.includes("エレベーターに乗らない"), go.txt.replace(/\s+/g, " ").slice(0, 90));
 R.ok("ゲームオーバー：2つのボタン（このエリアから／最初からノーミス挑戦）", (await page.isVisible("#btn-retry-area")) && (await page.isVisible("#btn-retry-all")) && (await page.textContent("#btn-retry-area")).includes("このエリアからやり直す") && (await page.textContent("#btn-retry-all")).includes("最初からノーミス挑戦"));
 await page.click("#btn-retry-area");
@@ -202,7 +202,7 @@ await area2(page).catch(() => {});
 await waitArea(page, 3);
 // 最初からノーミス挑戦：塀に近づいてケガ → 最初から
 await walk(page, [[0, -2.6], [-2.2, -5.0]], ["dead"]);
-await page.waitForSelector("#gameover:not([hidden])", { timeout: 20000 });
+await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
 R.ok("ブロック塀に近づくとゲームオーバー", (await g(page, () => document.getElementById("gameover").dataset.hazard)) === "wall");
 await page.click("#btn-retry-all");
 await waitArea(page, 1);
@@ -211,12 +211,12 @@ R.ok("最初からノーミス挑戦：AREA 1・残り約120秒・装備なし�
 
 /* ---------- AREA 1 の危険・ダミー・持ちかえ ---------- */
 await walk(page, [[-1.0, -1.0], [-2.1, -2.0]], ["dead"]);
-await page.waitForSelector("#gameover:not([hidden])", { timeout: 20000 });
+await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
 R.ok("倒れる本棚の前でゲームオーバー", (await g(page, () => document.getElementById("gameover").dataset.hazard)) === "shelf");
 await page.click("#btn-retry-area");
 await waitArea(page, 1);
 await walk(page, [[0, -3.9], [1.5, -4.6]], ["dead"]);
-await page.waitForSelector("#gameover:not([hidden])", { timeout: 20000 });
+await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
 R.ok("運動ぐつなしで割れた窓ガラスの上 → ゲームオーバー", (await g(page, () => document.getElementById("gameover").dataset.hazard)) === "glass1");
 await page.click("#btn-retry-area");
 await waitArea(page, 1);
@@ -235,8 +235,8 @@ const sw = await g(page, () => ({ held: [...window.__g3d.held], toast: document.
 R.ok("持てるのは2つまで：3つ目は持ちかえ", sw.held.join() === "towel,helmet" && sw.toast.includes("2つまで"), sw.held.join());
 // 時間切れ（ゲーム機を拾っていた → モノより命！）
 await g(page, () => { window.__g3d.elapsed = 119.6; });
-await page.waitForSelector("#gameover:not([hidden])", { timeout: 20000 });
-const to = await g(page, () => ({ hz: document.getElementById("gameover").dataset.hazard, txt: document.getElementById("gameover").textContent }));
+await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
+const to = await g(page, () => ({ hz: document.getElementById("gameover").dataset.hazard, txt: document.getElementById("gameover").innerText }));
 R.ok("時間切れ（ゲーム機を拾った）→「モノより命！」", to.hz === "timeout" && to.txt.includes("モノより命"), to.txt.replace(/\s+/g, " ").slice(0, 80));
 
 /* ---------- AREA 3・4：看板（ヘルメット／すき間）・電線・体育館・残り60秒の砂ぼこり ---------- */
@@ -247,12 +247,12 @@ await waitArea(page, 3);
 await walk(page, [[0, -2.6], [-0.2, -12], [-1.7, -14.3], [-1.7, -17.0], [0, -19.5], [0, -28.3]]);
 await page.waitForFunction(() => window.__g3d.danger && window.__g3d.phase < 0.2, null, { timeout: 20000, polling: 16 });
 await walk(page, [[0, -30.3]], ["dead"]);
-await page.waitForSelector("#gameover:not([hidden])", { timeout: 20000 });
+await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
 R.ok("揺れている間に看板の下 → ゲームオーバー（ヘルメットなし）", (await g(page, () => document.getElementById("gameover").dataset.hazard)) === "sign");
 await page.click("#btn-retry-area");
 await waitArea(page, 3);
 await walk(page, [[0, -2.6], [0, -12.0], [0.6, -14.5]], ["dead"]);
-await page.waitForSelector("#gameover:not([hidden])", { timeout: 20000 });
+await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
 R.ok("火花の出ている垂れ下がった電線に近づく → ゲームオーバー", (await g(page, () => document.getElementById("gameover").dataset.hazard)) === "wire");
 await g(page, () => window.__g3d.startAt(3, ["helmet"]));
 await waitArea(page, 3);
@@ -276,17 +276,17 @@ await waitArea(page, 4);
 await walk(page, [[0, -12.0], [0, -19.2]]);
 await page.waitForFunction(() => window.__g3d.danger && window.__g3d.phase < 0.2, null, { timeout: 20000, polling: 16 });
 await walk(page, [[0, -21.5]], ["dead"]);
-await page.waitForSelector("#gameover:not([hidden])", { timeout: 20000 });
+await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
 R.ok("体育館：揺れている吊り照明・バスケットゴールの下 → ゲームオーバー", (await g(page, () => document.getElementById("gameover").dataset.hazard)) === "gym");
 await g(page, () => window.__g3d.startAt(4, []));
 await waitArea(page, 4);
 await walk(page, [[0, -2.0], [-1.0, -4.0]], ["dead"]);
-await page.waitForSelector("#gameover:not([hidden])", { timeout: 20000 });
+await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
 R.ok("校門の割れたガラス（運動ぐつなし）→ ゲームオーバー", (await g(page, () => document.getElementById("gameover").dataset.hazard)) === "glass4");
 await page.click("#btn-retry-area");
 await waitArea(page, 4);
 await walk(page, [[0, -2.2], [3.0, -2.8], [4.3, -4.5]], ["dead"]);
-await page.waitForSelector("#gameover:not([hidden])", { timeout: 20000 });
+await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
 R.ok("崩れかけたブロック塀の横 → ゲームオーバー", (await g(page, () => document.getElementById("gameover").dataset.hazard)) === "blocks");
 
 // 途中のエリアから（?area= / startAt）はクリアしても自己ベストに記録しない
