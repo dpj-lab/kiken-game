@@ -22,7 +22,7 @@ export const STAGES = [
     url: "tsugakuro.html",
     locked: true,
     salt: "kiken3d-tsugakuro:",
-    passHash: "77a8a5b417e82288a1970aed5e5e514c9157d48fe4040480b9082a27d386f618",
+    passHash: "2ca0947e90dbaad666646b2f028e36e8f5881845ae844eb43ef6e1340bfe7839",
   },
   {
     id: "hoikushitsu",

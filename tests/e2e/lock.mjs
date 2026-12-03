@@ -97,7 +97,7 @@ const page = await newPage(browser, vp);
 await page.goto(`${BASE}/hoikushitsu.html?lq&speed=2&unlock=1`);
 await waitReady(page, 90000);
 const same = await page.evaluate(async () => {
-  const m = await import("./3d/core/lock.js?v=20261205");
+  const m = await import("./3d/core/lock.js?v=20261206");
   const a = await m.sha256Hex("kiken3d-hoikushitsu:test");
   const sub = window.crypto.subtle;
   Object.defineProperty(window.crypto, "subtle", { value: undefined, configurable: true });
