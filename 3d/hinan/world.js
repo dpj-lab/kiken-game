@@ -11,10 +11,10 @@
  *  AREA 4 学校・体育館：校庭 x -4.4〜4.8, z 2〜-12 ／ 体育館 x ±9, z -12〜-37（受付 SAFE ZONE z -31 から奥）
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TX from "../textures.js?v=20261206";
-import * as TT from "../tsugakuro/textures.js?v=20261206";
-import * as TK from "../hoikushitsu/textures.js?v=20261206";
-import * as TH from "./textures.js?v=20261206";
+import * as TX from "../textures.js?v=20261207";
+import * as TT from "../tsugakuro/textures.js?v=20261207";
+import * as TK from "../hoikushitsu/textures.js?v=20261207";
+import * as TH from "./textures.js?v=20261207";
 
 export const PR = 0.2; // プレイヤーの当たり判定の半径
 export const SPEED = 2.5; // 子ども（走って逃げる）m/秒

@@ -4,8 +4,8 @@
  *  校門の表札・避難所受付の横断幕・マンションの銘板・夕方の街並み（外廊下から見える景色）
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { memo, rng, makeCanvas, toTexture, grayTexture, noiseFill } from "../textures.js?v=20261206";
-import { drawIcon } from "../icons.js?v=20261206";
+import { memo, rng, makeCanvas, toTexture, grayTexture, noiseFill } from "../textures.js?v=20261207";
+import { drawIcon } from "../icons.js?v=20261207";
 
 const FONT = '"Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif';
 const font = (px, wt = 700) => `${wt} ${px}px ${FONT}`;

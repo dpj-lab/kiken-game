@@ -9,19 +9,19 @@ import {
   THREE, $, params, SPEED, LQ, IS_TOUCH, LOW_POWER, EYE, createRenderer, renderScaler, precompile,
   ease, tweens, tween, wait, stepTweens, anyMovingTween, fallers, setFallScene, drop, updateFallers,
   shapes, disposeTree, lookAngles, angleDelta, createShaker, ringCanvasTexture,
-} from "../core/engine.js?v=20261206";
-import { createInput } from "../core/input.js?v=20261206";
-import { createUI, makeFuri, plain, arrowFor, createMinimap } from "../core/ui.js?v=20261206";
-import { recStore } from "../core/flow.js?v=20261206";
-import { gateOnLoad, tryUnlock } from "../core/lock.js?v=20261206";
-import * as SND from "../audio3d.js?v=20261206";
-import { svg, injectSprite, iconTokens } from "../icons.js?v=20261206";
-import * as TX from "../textures.js?v=20261206";
-import { PASSCODE_ENABLED } from "./config.js?v=20261206";
+} from "../core/engine.js?v=20261207";
+import { createInput } from "../core/input.js?v=20261207";
+import { createUI, makeFuri, plain, arrowFor, createMinimap } from "../core/ui.js?v=20261207";
+import { recStore } from "../core/flow.js?v=20261207";
+import { gateOnLoad, tryUnlock } from "../core/lock.js?v=20261207";
+import * as SND from "../audio3d.js?v=20261207";
+import { svg, injectSprite, iconTokens } from "../icons.js?v=20261207";
+import * as TX from "../textures.js?v=20261207";
+import { PASSCODE_ENABLED } from "./config.js?v=20261207";
 import {
   TIME_LIMIT, MAX_HOLD, PICK_SEC, TRIP_LOSS, AREAS_INFO, ITEMS, ITEM_ORDER, DUMMY, HAZARDS, TIMEOUT, TRIPS, RANKS, rankOf, RANK_MSG,
-} from "./data.js?v=20261206";
-import * as W from "./world.js?v=20261206";
+} from "./data.js?v=20261207";
+import * as W from "./world.js?v=20261207";
 
 const STAGE_ID = "hinan";
 injectSprite();
@@ -1235,6 +1235,7 @@ function updateMovement(dt) {
   const dz = (-cy * m.f - sy * m.s) * speed * dt;
   const x0 = player.x;
   const z0 = player.z;
+  for (const k in R.tripCool) if (R.tripCool[k] && !nearRect(def().trips[k], x0, z0, PR + 0.35)) R.tripCool[k] = false;
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.04));
   for (let i = 0; i < steps; i++) {
     const bx = blockedBy(player.x + dx / steps, player.z);
@@ -1242,13 +1243,11 @@ function updateMovement(dt) {
     const bz = blockedBy(player.x, player.z + dz / steps);
     if (!bz) player.z += dz / steps;
     const hit = (bx && bx.trip != null && bx) || (bz && bz.trip != null && bz);
-    if (hit && !world.practice) {
-      const cool = R.tripCool[hit.trip] ?? -1;
-      if (elapsed > cool) {
-        R.tripCool[hit.trip] = elapsed + 2.5;
-        trip(def().trips[hit.trip][4]);
-        return;
-      }
+    if (hit && !world.practice && !R.tripCool[hit.trip]) {
+      // 一度つまずいた物は、いったん離れるまで再びつまずかない（押しつけたままの連続つまずきを防ぐ）
+      R.tripCool[hit.trip] = true;
+      trip(def().trips[hit.trip][4]);
+      return;
     }
     // 停電で開かない自動ドアに突っ込んだ
     if (world.area === 2 && !unlocked && bz && dz < 0 && player.z < def().autoDoorZ + 0.12 && Math.abs(player.x) < 1.15) {

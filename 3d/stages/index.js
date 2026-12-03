@@ -12,7 +12,7 @@
  *  【注意】これは本当の保護ではありません。静的配信（GitHub Pages）なので、ファイル自体は誰でも取得できます。
  *  有料・限定コンテンツとして守る必要がある場合は、サーバー側の認証が必要です。
  * ========================================================= */
-import { PASSCODE_ENABLED as HINAN_PASSCODE_ENABLED } from "../hinan/config.js?v=20261206";
+import { PASSCODE_ENABLED as HINAN_PASSCODE_ENABLED } from "../hinan/config.js?v=20261207";
 
 export const PASSCODE_ENABLED = true;
 
