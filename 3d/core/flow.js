@@ -2,8 +2,8 @@
  * 全ステージ共通の進行まわり（記録・費用集計・ストーリーカード・結果画面）
  *  HTML 側の id（#partintro, #pi-*, #gameover, #go-*, #rs-*）は 3d.html と共通
  * ========================================================= */
-import { svg } from "../icons.js?v=20261205";
-import { plain, yen } from "./ui.js?v=20261205";
+import { svg } from "../icons.js?v=20261206";
+import { plain, yen } from "./ui.js?v=20261206";
 
 const $ = (id) => document.getElementById(id);
 
