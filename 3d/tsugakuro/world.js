@@ -8,8 +8,8 @@
  *   さくら公園（一時避難場所）：x 16〜27、z -29〜-9。入口（x 16.6）を通ればゴール
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TT from "./textures.js?v=20261204";
-import * as TX from "../textures.js?v=20261204";
+import * as TT from "./textures.js?v=20261205";
+import * as TX from "../textures.js?v=20261205";
 
 export const PR = 0.2; // プレイヤーの当たり判定の半径
 export const SPAWN = { x: 0.3, z: 1.6, look: [0.1, 0.95, -6] };

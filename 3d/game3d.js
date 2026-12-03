@@ -6,10 +6,10 @@
  * Three.js（CDN / ES Modules）・ビルド不要
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TX from "./textures.js?v=20261204";
-import * as SND from "./audio3d.js?v=20261204";
-import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261204";
-import { svg, injectSprite, drawIcon } from "./icons.js?v=20261204";
+import * as TX from "./textures.js?v=20261205";
+import * as SND from "./audio3d.js?v=20261205";
+import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261205";
+import { svg, injectSprite, drawIcon } from "./icons.js?v=20261205";
 
 injectSprite();
 
@@ -2619,9 +2619,9 @@ function setBtn(el, html) {
 function updateAction() {
   const a = findAction();
   const key = a ? `${a.type}:${a.id || ""}:${a.type === "measure" ? has(a.id) : ""}` : "";
+  curAction = a; // キーが同じでも常に最新にする（拾った直後の古い対象を残さない）
   if (key === lastAction) return;
   lastAction = key;
-  curAction = a;
   const info = $("act-info");
   const btn = ui.actBtn;
   btn.disabled = false;
