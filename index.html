@@ -1,160 +1,145 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="furi-on">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#F6A04D">
-  <meta name="description" content="親子・防災イベントで遊べる「危険発見ゲーム」。リビングにひそむ6つの危険を見つけて、今日からできる対策を学ぼう。">
+  <meta name="theme-color" content="#1F4E47">
+  <meta name="description" content="親子・防災イベントで遊べる「危険発見ゲーム」。リビングにひそむ6つの危険を見つけて、なおして、地震にそなえよう。">
   <title>おうちの危険をさがせ！〜リビング編〜｜危険発見ゲーム</title>
-  <link rel="stylesheet" href="style.css">
-  <style>
-    /* 新ステージ（通学路編・保育室編）への導線（style.css のキャッシュに左右されないよう、ここに直接書く） */
-    .mode3d-stage { display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; padding: 6px 10px; border-radius: 10px; color: #1F4E47; font-weight: 700; font-size: 0.9rem; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; }
-    .mode3d-stage:hover { background: rgba(31, 78, 71, 0.08); }
-    .mode3d-lock { width: 16px; height: 16px; flex: 0 0 auto; }
-    .mode3d-stages { display: flex; flex-direction: column; align-items: center; }
-    .mode3d-stages .mode3d-stage { margin-top: 4px; }
-    .mode3d-badge { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 999px; background: #E46F2E; color: #fff; font-size: 0.72rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
-    #btn-3d { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-    .btn-3d-ic { width: 22px; height: 22px; flex: 0 0 auto; }
-  </style>
+  <script>
+    /* ふりがなの初期値は ON（2D版の設定。3D版の設定とは別に保存） */
+    try { if (localStorage.getItem("kiken2d-furi") === "0") document.documentElement.classList.remove("furi-on"); } catch (e) {}
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="style.css?v=20261208">
 </head>
-<body>
+<body data-screen="title">
   <div class="app" id="app">
 
-    <!-- ========== タイトル画面 ========== -->
+    <!-- ========== タイトル ========== -->
     <section class="screen screen-title is-active" id="screen-title" aria-labelledby="title-heading">
-      <div class="title-inner">
-        <p class="title-badge">親子でチャレンジ！ 危険発見ゲーム</p>
-        <h1 class="title-heading" id="title-heading">
-          <span class="title-main">おうちの<ruby>危険<rt>きけん</rt></ruby>を<br class="sp-only">さがせ！</span>
-          <span class="title-sub">〜 リビング<ruby>編<rt>へん</rt></ruby> 〜</span>
-        </h1>
-
-        <div class="title-preview" aria-hidden="true">
-          <img src="assets/living-adult.svg" alt="" width="1600" height="1000">
-          <span class="title-preview-q q1">？</span>
-          <span class="title-preview-q q2">？</span>
-          <span class="title-preview-q q3">？</span>
+      <div class="title-card">
+        <div class="title-art">
+          <img id="title-art" alt="" width="1600" height="1000" draggable="false">
+          <span class="title-q q1"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span>
+          <span class="title-q q2"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span>
+          <span class="title-q q3"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span>
         </div>
 
-        <div class="rules">
-          <h2 class="rules-heading">あそびかた</h2>
-          <ol class="rules-list">
-            <li><span class="rules-num">1</span><span>リビングの絵の中にかくれた <strong>6つの「あぶない！」</strong> をさがそう。</span></li>
-            <li><span class="rules-num">2</span><span>あぶないと思ったところを <strong>タップ</strong> しよう。</span></li>
-            <li><span class="rules-num">3</span><span>見つけたら「なぜ危険？」「今日からできる対策」をおうちの人といっしょに読もう。</span></li>
-          </ol>
-          <p class="rules-note">こまったら「ヒントを見る」ボタンをおしてね。</p>
-        </div>
-
-        <button type="button" class="btn btn-primary btn-xl" id="btn-start">スタート</button>
-
-        <div class="mode3d">
-          <p class="mode3d-lead"><span class="mode3d-new">NEW</span> 地震からにげろ！ おうち防災RPG</p>
-          <a class="btn btn-3d btn-xl" id="btn-3d" href="3d.html"><svg class="btn-3d-ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11l9-7 9 7 M5 10v10h14V10 M10 20v-6h4v6"/></svg><span>3D避難モードで遊ぶ</span></a>
-          <p class="mode3d-note">子ども編（にげる）→ おとな編（地震の前に対策）→ 検証ラン の3ステップ（音が出ます）</p>
-          <div class="mode3d-stages">
-          <a class="mode3d-stage" href="tsugakuro.html"><svg class="mode3d-lock" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11h12v10H6z M8.5 11V7.5a3.5 3.5 0 017 0V11 M12 15v2.5"/></svg><span>新ステージ「地震からにげろ！通学路編」（講義導入校・体験者向け）</span></a>
-          <a class="mode3d-stage" href="hoikushitsu.html"><svg class="mode3d-lock" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11h12v10H6z M8.5 11V7.5a3.5 3.5 0 017 0V11 M12 15v2.5"/></svg><span>新ステージ「地震からにげろ！保育室編」（講義導入校・体験者向け）</span></a>
-          <a class="mode3d-stage" href="hinan.html" id="link-hinan"><svg class="mode3d-lock" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 21V3 M5 4h12l-2.5 4L17 12H5"/></svg><span>番外編「地震からにげろ！完全避難チャレンジ」</span><span class="mode3d-badge">番外編・高難度4連続ステージ</span></a>
+        <div class="title-body">
+          <div class="title-top">
+            <p class="eyebrow"><span><ruby>親子<rp>(</rp><rt>おやこ</rt><rp>)</rp></ruby>で<ruby>防災<rp>(</rp><rt>ぼうさい</rt><rp>)</rp></ruby></span></p>
+            <button type="button" class="furi-toggle" role="switch" aria-checked="true"><span class="ft-label">ふりがな</span><span class="ft-track"><span class="ft-knob"></span></span><span class="ft-state">ON</span></button>
           </div>
+          <h1 class="title-heading" id="title-heading">
+            <span class="title-main">おうちの<ruby>危険<rp>(</rp><rt>きけん</rt><rp>)</rp></ruby>をさがせ！</span>
+            <span class="title-sub">リビング<ruby>編<rp>(</rp><rt>へん</rt><rp>)</rp></ruby></span>
+          </h1>
+
+          <ol class="steps" aria-label="あそびかた">
+            <li><span class="step-ic"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-search"/></svg></span><span class="step-t">さがす</span></li>
+            <li class="step-arrow" aria-hidden="true"><svg width="16" height="16" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></li>
+            <li><span class="step-ic"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-tap"/></svg></span><span class="step-t">タップ</span></li>
+            <li class="step-arrow" aria-hidden="true"><svg width="16" height="16" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"/></svg></li>
+            <li><span class="step-ic is-green"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-wrench"/></svg></span><span class="step-t">なおす</span></li>
+          </ol>
+
+          <div class="title-pills">
+            <span class="pill pill-light"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-warn"/></svg><span><b>6</b>こ</span></span>
+            <span class="pill pill-light"><svg width="18" height="18" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-timer"/></svg><span><b id="title-time">120</b><ruby>秒<rp>(</rp><rt>びょう</rt><rp>)</rp></ruby></span></span>
+          </div>
+
+          <div class="title-actions">
+            <button type="button" class="btn btn-primary btn-main" id="btn-start"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-play"/></svg><span>スタート</span></button>
+            <a class="btn btn-outline btn-sub" id="btn-3d" href="3d.html"><svg width="22" height="22" class="ic btn-3d-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-home"/></svg><span>3Dでにげる</span></a>
+          </div>
+
+          <nav class="stage-links" aria-label="ほかのステージ">
+            <a class="stage-link" href="tsugakuro.html"><svg class="mode3d-lock ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11h12v10H6z M8.5 11V7.5a3.5 3.5 0 017 0V11 M12 15v2.5"/></svg><span><ruby>通学路<rp>(</rp><rt>つうがくろ</rt><rp>)</rp></ruby></span></a>
+            <a class="stage-link" href="hoikushitsu.html"><svg class="mode3d-lock ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11h12v10H6z M8.5 11V7.5a3.5 3.5 0 017 0V11 M12 15v2.5"/></svg><span><ruby>保育室<rp>(</rp><rt>ほいくしつ</rt><rp>)</rp></ruby></span></a>
+            <a class="stage-link" href="hinan.html" id="link-hinan"><svg class="mode3d-lock ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 21V3 M5 4h12l-2.5 4L17 12H5"/></svg><span><ruby>完全避難<rp>(</rp><rt>かんぜんひなん</rt><rp>)</rp></ruby></span><span class="stage-badge"><ruby>番外編<rp>(</rp><rt>ばんがいへん</rt><rp>)</rp></ruby></span></a>
+          </nav>
         </div>
       </div>
-      <footer class="brand-footer">DISASTER PREP JAPAN｜実践防災・あんしんラボ</footer>
+      <footer class="brand-footer"><span>DISASTER PREP JAPAN｜<ruby>実践<rp>(</rp><rt>じっせん</rt><rp>)</rp></ruby><ruby>防災<rp>(</rp><rt>ぼうさい</rt><rp>)</rp></ruby>・あんしんラボ</span></footer>
     </section>
 
-    <!-- ========== プレイ画面 ========== -->
+    <!-- ========== プレイ ========== -->
     <section class="screen screen-game" id="screen-game" aria-label="プレイ画面">
       <header class="hud">
-        <button type="button" class="hud-back" id="btn-back" aria-label="タイトルにもどる">‹</button>
-        <div class="hud-title">
-          <span class="hud-title-main">おうちの危険をさがせ！</span>
-          <span class="hud-title-sub" id="hud-stage">リビング編</span>
+        <div class="hud-left">
+          <button type="button" class="hud-btn" id="btn-back" aria-label="タイトルにもどる"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-back"/></svg></button>
+          <span class="hud-pill hud-stage" id="hud-stage"></span>
+          <div class="hud-pill hud-prog" aria-live="polite"><span class="prog-dots" id="progress"></span><b class="prog-num" id="prog-num">0/6</b></div>
         </div>
-        <div class="hud-counter" aria-live="polite">
-          <span class="hud-counter-label">発見数</span>
-          <span class="hud-counter-num"><b id="found-count">0</b> / <span id="total-count">6</span></span>
+        <div class="hud-right">
+          <div class="hud-pill hud-timer" id="timer" aria-label="のこり時間"><svg width="20" height="20" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-timer"/></svg><b id="timer-num">120</b><span class="timer-bar"><span></span></span></div>
+          <button type="button" class="hud-btn" id="btn-sound" aria-pressed="true" aria-label="効果音 オン／オフ"></button>
+          <button type="button" class="furi-toggle furi-hud" role="switch" aria-checked="true"><span class="ft-label">ふりがな</span><span class="ft-track"><span class="ft-knob"></span></span><span class="ft-state">ON</span></button>
         </div>
-        <button type="button" class="btn btn-hint" id="btn-hint">💡 ヒントを見る</button>
-        <button type="button" class="hud-sound" id="btn-sound" aria-pressed="true" aria-label="効果音 オン／オフ">🔊</button>
       </header>
 
-      <div class="view-switch" id="view-switch" role="group" aria-label="視点の切り替え" hidden></div>
-
-      <p class="rotate-note">📱 よこ向きにすると、絵が大きく見られます</p>
-
-      <main class="stage-wrap">
-        <div class="scene" id="scene" role="application" aria-label="リビングのイラスト。危険だと思う場所をタップしてください。">
-          <img class="scene-img" id="scene-img" src="" alt="日本の一般的なリビングのイラスト" draggable="false">
-          <div class="scene-layer" id="scene-layer"></div>
+      <main class="stage" id="stage">
+        <div class="scene" id="scene" role="application" aria-label="リビングのイラスト。危ないと思う場所をタップ。">
+          <div class="scene-inner" id="scene-inner">
+            <canvas class="fx" id="fx" aria-hidden="true"></canvas>
+            <div class="scene-layer" id="scene-layer" aria-hidden="true"></div>
+          </div>
+          <div class="lens" id="lens" aria-hidden="true"></div>
         </div>
       </main>
 
-      <ul class="found-list" id="found-list" aria-label="見つけた危険"></ul>
-
+      <button type="button" class="btn btn-hint" id="btn-hint"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-bulb"/></svg><span>ヒント</span></button>
+      <p class="pan-hint" id="pan-hint" hidden><svg width="20" height="20" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-pan"/></svg><span>よこにスライド</span></p>
       <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    </section>
+      <div class="banner" id="banner" aria-live="assertive"></div>
 
-    <!-- ========== クリア画面 ========== -->
-    <section class="screen screen-clear" id="screen-clear" aria-labelledby="clear-heading">
-      <canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
-      <div class="clear-inner">
-        <div class="clear-hero">
-          <div class="clear-medal" aria-hidden="true">🏅</div>
-          <h2 class="clear-heading" id="clear-heading">ぜんぶ見つけたね！<br>おめでとう！</h2>
-          <p class="clear-stats" id="clear-stats"></p>
-          <p class="clear-lead">きょう見つけた6つの危険と対策を、おうちの人とふりかえってみよう。<br>できそうな対策から、ひとつずつチェック！</p>
-        </div>
-
-        <ol class="review-list" id="review-list"></ol>
-
-        <div class="clear-actions">
-          <button type="button" class="btn btn-primary btn-xl" id="btn-retry">もう一度遊ぶ</button>
-          <button type="button" class="btn btn-ghost" id="btn-to-title">タイトルへもどる</button>
-        </div>
-      </div>
-      <footer class="brand-footer">DISASTER PREP JAPAN｜実践防災・あんしんラボ</footer>
-    </section>
-
-    <!-- ========== 解説モーダル ========== -->
-    <div class="modal" id="modal" hidden>
-      <div class="modal-backdrop" data-close></div>
-      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div class="modal-head">
-          <span class="modal-flag">発見！ <b id="modal-no"></b></span>
-          <span class="modal-icon" id="modal-icon" aria-hidden="true"></span>
-          <h3 class="modal-title" id="modal-title"></h3>
-          <p class="modal-catch" id="modal-catch"></p>
-        </div>
-        <div class="modal-body">
-          <section class="modal-sec sec-why">
-            <h4>⚠️ なぜ危険？</h4>
-            <div class="why-grid">
-              <div class="why-box why-bousai">
-                <span class="why-tag">防災の視点</span>
-                <p id="modal-bousai"></p>
-              </div>
-              <div class="why-box why-kodomo">
-                <span class="why-tag">子ども目線</span>
-                <p id="modal-kodomo"></p>
-              </div>
+      <!-- 発見カード（結論1行＋気づき1行） -->
+      <div class="sheet" id="sheet" hidden>
+        <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+          <div class="sheet-head">
+            <span class="sheet-icon" id="sheet-icon"></span>
+            <div class="sheet-headtext">
+              <p class="sheet-no"><span class="sheet-flag">はっけん</span><b id="sheet-no"></b></p>
+              <h2 class="sheet-title" id="sheet-title"></h2>
             </div>
-          </section>
-          <section class="modal-sec sec-action">
-            <h4>✅ 今日からできる対策</h4>
-            <ul class="action-list" id="modal-actions"></ul>
-          </section>
-        </div>
-        <div class="modal-foot">
-          <button type="button" class="btn btn-primary" id="btn-modal-close" data-close>つぎをさがす</button>
+          </div>
+          <p class="sheet-line is-danger"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-warn"/></svg><span id="sheet-danger"></span></p>
+          <p class="sheet-line is-fix"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-check"/></svg><span id="sheet-fix"></span></p>
+          <button type="button" class="btn btn-primary btn-main btn-fix" id="btn-fix"></button>
         </div>
       </div>
-    </div>
+    </section>
+
+    <!-- ========== 結果（クリア／じしんがきた） ========== -->
+    <section class="screen screen-result" id="screen-result" aria-labelledby="result-title">
+      <canvas class="confetti" id="confetti" aria-hidden="true"></canvas>
+      <div class="result-card">
+        <div class="result-top">
+          <button type="button" class="furi-toggle" role="switch" aria-checked="true"><span class="ft-label">ふりがな</span><span class="ft-track"><span class="ft-knob"></span></span><span class="ft-state">ON</span></button>
+        </div>
+        <div class="result-hero">
+          <span class="result-icon" id="result-icon"></span>
+          <div>
+            <h2 class="result-title" id="result-title"></h2>
+            <p class="result-sub" id="result-sub"></p>
+          </div>
+        </div>
+        <div class="result-stats" id="result-stats"></div>
+        <ul class="result-grid" id="result-grid"></ul>
+        <div class="result-actions">
+          <button type="button" class="btn btn-primary btn-main" id="btn-retry"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-retry"/></svg><span>もういちど</span></button>
+          <button type="button" class="btn btn-outline btn-sub" id="btn-to-title"><svg width="22" height="22" class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><use href="#i-home"/></svg><span>タイトルへ</span></button>
+        </div>
+      </div>
+    </section>
 
   </div>
 
-  <script src="data/stages.js"></script>
-  <script src="app.js"></script>
+  <script src="data/stages.js?v=20261208"></script>
+  <script src="scene2d.js?v=20261208"></script>
+  <script src="app.js?v=20261208"></script>
 </body>
 </html>

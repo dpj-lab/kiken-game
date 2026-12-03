@@ -19,7 +19,7 @@
 ### 現在のコンテンツ
 | URL | 内容 |
 |---|---|
-| `index.html` | 2D版「おうちの危険をさがせ！リビング編」（タップで危険を見つける） |
+| `index.html` | 2D版「おうちの危険をさがせ！リビング編」（タップで危険を見つける→揺れで結果を見る→1タップでなおすと絵が安全に切り替わる。120秒。ふりがなは初期値ON） |
 | `3d.html` | 3D版「地震からにげろ！おうち防災RPG」（＝おうち編。本ガイドの基準実装） |
 | `tsugakuro.html` | 3D第2弾「地震からにげろ！通学路編」（屋外。講義導入校向けの合言葉ロックつき。`3d/core/` を使う最初のステージ） |
 | `hoikushitsu.html` | 3D第3弾「地震からにげろ！保育室編」（屋内。保育者向け。危険を体験→指導検査の基準で是正→危険が消える。合言葉ロックつき） |
@@ -36,7 +36,7 @@
 3d/icons.js        SVGアイコン：ICONS（パス）, svg(), injectSprite(), drawIcon(Canvas用), iconTokens()
 3d/textures.js     プロシージャルテクスチャ（Canvas 生成＋memo キャッシュ）：floorMaps / wallMaps / woodMaps / fabricMaps / rugMaps / tileMaps / spineTexture / contactShadowTexture / aoStripTexture / iconMarkerTexture ほか
 3d/audio3d.js      効果音（Web Audio で合成。音声ファイルなし）：playAlarm / startRumble / playSelect / playNope / playSuccess / playHurt / playHeart ほか
-index.html, app.js, style.css, data/stages.js, assets/   2D版
+index.html, app.js, style.css, scene2d.js, data/stages.js   2D版（イラストは scene2d.js のインラインSVG。CSS・JS は ?v= 付き。テストは tests/e2e/kiken2d.mjs）
 README.md          遊び方・仕様の説明（利用者向け）
 tsugakuro.html     通学路編の画面（共通CSS 3d/core/ui.css?v= ＋ ステージ固有のCSSはインライン）
 3d/core/           全ステージ共通：engine.js（描画・トゥイーン・落下物・形状・揺れ）/ input.js（パッド・タップ・キー）/
@@ -276,6 +276,7 @@ export default {
 - **コンソールのエラー・警告が 0 件**であること（ソフトウェア描画の `GPU stall` 系の警告は除外してよい）
 - 性能：変更前のバージョンと起動時間・fps を比べ、極端に重くなっていないことを確認し、数値をPRに書く。
 - テストスクリプトは `tests/e2e/` にある（`node tests/e2e/run-all.mjs`。`node_modules`・`.cache`・`out` はコミットしない）。合言葉の正解確認は `TSUGAKURO_CODE` / `HOIKUSHITSU_CODE` / `HINAN_CODE` 環境変数で渡す（合言葉そのものをリポジトリに書かない）。完全避難チャレンジ編のロックは、テストでは `config.js` を差し替えて（`PASSCODE_ENABLED = true`）確認する。
+- **2D版（`index.html`）の例外と規則**（ユーザー指定）：ふりがなは**初期値 ON**（localStorage の `kiken2d-furi`。3D版の `kiken3d-furi` とは別）で、画面のすべての漢字にルビを付ける。そのためボタンのラベルは漢字を使わない表記にする（ボタン内のルビ禁止と両立）。文言は「見出し22字・ボタン12字・結論＋気づき40字」以内。イラスト（`.scene-svg`）は SVG 48px 以下の規則の対象外。2D版の `?v=` はほかのステージと別に管理してよい（現在 `?v=20261208`）。
 - **保育室編の文言ルール**：第1部（子ども編）の文言（ITEMS / DUMMY / TIMEOUT / HAZARDS / TRIPS / STORY[0〜1]）には「指導検査」「文書指導」を使わない（`hoikushitsu-play.mjs` で確認）。指導検査の表現は特定の自治体の基準ではなく、一般的な指導検査チェック項目をもとにした教材用の表現にする。
 
 ### Git 運用

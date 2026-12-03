@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const files = ["lock.mjs", "layout.mjs", "tsugakuro-play.mjs", "hoikushitsu-play.mjs", "hinan-play.mjs", "ouchi-regression.mjs", "perf.mjs"];
+const files = ["kiken2d.mjs", "lock.mjs", "layout.mjs", "tsugakuro-play.mjs", "hoikushitsu-play.mjs", "hinan-play.mjs", "ouchi-regression.mjs", "perf.mjs"];
 let failed = 0;
 for (const f of files) {
   console.log(`\n######## ${f} ########`);
