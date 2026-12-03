@@ -43,7 +43,8 @@ async function area1(page, items) {
   const shoesOn = (await eq()).shoes;
   if (shoesOn && !has("helmet")) {
     // 運動ぐつ：割れたガラスの上を一直線に廊下へ
-    let r = await walk(page, [[2.9, -0.4], [2.0, -4.6], [2.0, -10.4]]);
+    // タオルを拾ったあとは、そのままガラスの上を廊下へ（倒れたいすの横を通らない）
+    let r = await walk(page, has("towel") ? [[0.2, -4.9], [2.0, -4.9], [2.0, -10.4]] : [[2.9, -0.4], [2.0, -4.6], [2.0, -10.4]]);
     if (!r.reached) return r;
   } else {
     // 自力回避：本棚の倒れる範囲とガラスを避けて、和室を通って廊下へ
@@ -285,7 +286,7 @@ await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
 R.ok("校門の割れたガラス（運動ぐつなし）→ ゲームオーバー", (await g(page, () => document.getElementById("gameover").dataset.hazard)) === "glass4");
 await page.click("#btn-retry-area");
 await waitArea(page, 4);
-await walk(page, [[0, -2.2], [3.0, -2.8], [4.3, -4.5]], ["dead"]);
+await walk(page, [[0, -2.2], [3.0, -2.8], [4.55, -4.5]], ["dead"]);
 await page.waitForSelector("#gameover:not([hidden])", { timeout: 90000 });
 R.ok("崩れかけたブロック塀の横 → ゲームオーバー", (await g(page, () => document.getElementById("gameover").dataset.hazard)) === "blocks");
 
