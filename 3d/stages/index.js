@@ -24,7 +24,7 @@ export const STAGES = [
     url: "tsugakuro.html",
     locked: true,
     salt: "kiken3d-tsugakuro:",
-    passHash: "77a8a5b417e82288a1970aed5e5e514c9157d48fe4040480b9082a27d386f618",
+    passHash: "2ca0947e90dbaad666646b2f028e36e8f5881845ae844eb43ef6e1340bfe7839",
   },
   {
     id: "hoikushitsu",
@@ -32,7 +32,7 @@ export const STAGES = [
     url: "hoikushitsu.html",
     locked: true,
     salt: "kiken3d-hoikushitsu:",
-    passHash: "0a836ae5d60d8a458c10275e7f78670dd931a5889b9c126651b1c9b5f225c07c",
+    passHash: "bf89072c04e958239c2e3f12b5fa539460d7aa3ae26b557a1023347201234627",
   },
   {
     // 番外編（高難度4連続ステージ）。合言葉ゲートは 3d/hinan/config.js の PASSCODE_ENABLED で切り替える（初期値 false＝公開）
