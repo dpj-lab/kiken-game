@@ -1,0 +1,23 @@
+# 公開前の軽いチェック（ブラウザを使わない・数秒で終わる）
+#  - sw.js の保存一覧と VERSION が最新か（node tools/update-sw.mjs を忘れていないか）
+#  - manifest が正しい JSON か
+# 3D の通しテストは重いので、手元で node tests/e2e/run-all.mjs を実行する（CLAUDE.md 8章）
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: sw.js の保存一覧が最新か
+        run: node tools/update-sw.mjs --check
+      - name: manifest が正しい JSON か
+        run: for f in assets/pwa/*.webmanifest; do node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" || exit 1; done

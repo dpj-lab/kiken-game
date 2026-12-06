@@ -24,6 +24,10 @@
 | `tsugakuro.html` | 3D第2弾「地震からにげろ！通学路編」（屋外。講義導入校向けの合言葉ロックつき。`3d/core/` を使う最初のステージ） |
 | `hoikushitsu.html` | 3D第3弾「地震からにげろ！保育室編」（屋内。保育者向け。危険を体験→指導検査の基準で是正→危険が消える。合言葉ロックつき） |
 | `hinan.html` | 番外編「地震からにげろ！完全避難チャレンジ」（高難度4連続ステージ。100cm・通し120秒のタイムアタック。第2部・第3部はない。合言葉ゲートは組み込み済みで初期設定は公開） |
+| `guide.html` | 講師用ガイド（教材の URL・QR、端末内で合言葉を照合して作る合言葉つき QR、90分講義の進め方、準備、便利な URL、困ったとき。A4 印刷対応） |
+| `404.html` | 見つからないページ（教材の一覧。GitHub Pages はどの深さでもこれを返すので、`<base>` をサイトの入り口に合わせている） |
+
+- 公開 URL：`https://dpj-lab.github.io/kiken-game/`（GitHub Pages・`main` の `/ (root)`）。各ページの `og:url`・`og:image`・`canonical` はこの絶対 URL で書いている（独自ドメインに移すときは置きかえる）。
 
 ---
 
@@ -50,6 +54,10 @@ hinan.html         完全避難チャレンジ編の画面（共通CSS＋ステ�
 3d/hinan/          完全避難チャレンジ編：game.js（4エリアの進行・引き継ぎ・ランク・記録）/ world.js（4エリアの3D空間。出口ごとにシーンを作り直す）/
                    data.js（文言・装備・危険・ランク）/ textures.js / config.js（PASSCODE_ENABLED。初期値 false＝公開）
 tests/e2e/         自動テスト（node tests/e2e/run-all.mjs。README あり）
+guide.html / 404.html   講師用ガイド・見つからないページ（UIのCSSはそれぞれのHTMLにインライン）
+sw.js              オフライン対応（Service Worker）。PRECACHE と VERSION は tools/update-sw.mjs が生成する（手で直さない）
+assets/icons/      アプリアイコン / assets/og/ リンク共有の画像（1200×630）/ assets/pwa/ ステージごとの manifest / assets/vendor/qrcode.js（qrcode-generator・MIT）
+tools/             update-sw.mjs（sw.js の更新。--check で確認）/ make-og.mjs（OGP 画像の撮影と合成）
 ```
 - おうち編（`3d/game3d.js`）はまだ `3d/core/` を使っていない（単体のまま）。共通モジュールへの移行は次の段階で、回帰テスト（`tests/e2e/ouchi-regression.mjs`）を通しながら行う。
 - `icons.js` / `textures.js` / `audio3d.js` は両ステージで共有（今は `3d/` 直下のまま）。変更は「追加のみ」にし、既存の名前・挙動を変えない。
@@ -124,6 +132,9 @@ tests/e2e/         自動テスト（node tests/e2e/run-all.mjs。README あり�
   - ステージのUIのCSSは、そのステージのHTML内の `<style>` に書く。外部CSSにする場合は、必ず `?v=` を付けて読み込む。
   - JS モジュールは `3d/game3d.js?v=YYYYMMDD` のようにバージョン付きで読み込み、**モジュール同士の import にも同じ `?v=` を付ける**（そろえないと同じモジュールが二重に読み込まれる）。
   - **JS を変更したら、すべての `?v=` を新しい値にそろえて更新する**（`3d.html` の `<script>` と各 `import`）。
+  - **公開ファイル（HTML・JS・CSS・アイコン・manifest）を変えたら、最後に `node tools/update-sw.mjs` を実行する。** `sw.js` の保存一覧と VERSION（中身のハッシュ）が更新され、利用者の端末で新しい版に入れ替わる。忘れると `pwa.mjs` が失敗する。
+  - Service Worker のキャッシュ方針：HTML はネットワーク優先（4秒で保存版）、`?v=` 付きと Three.js は保存版優先、フォントは保存版＋裏で更新。だから **`?v=` を上げずに JS を変えると、オフライン対応済みの端末には届かない**（今まで以上に `?v=` の更新が必須）。
+  - 手元のサーバー（localhost）と自動テスト（webdriver）では、`?sw=1` のときだけ Service Worker を登録する。`?sw=0` で解除と保存内容の削除。
   - 現在の値は `?v=20261207`（完全避難チャレンジ編の追加時に、おうち編・通学路編・保育室編・完全避難チャレンジ編・共通CSSのすべてをこの値にそろえた）。次に JS / 共通CSS を触るときは、全ファイルの値を新しくそろえること。
 - **ふりがな**
   - 画面にON/OFFスイッチを置く（タイトル・各カードの右上、HUDの右上）。**初期値は OFF** で、`html:not(.furi-on) rt, rp { display: none !important }` で確実に隠す。設定は localStorage の `kiken3d-furi` に保存する。
@@ -275,6 +286,7 @@ export default {
   - 直接タップ、ドラッグで暴発しないこと、遠いときのトースト、ゲージの中止、ふりかえる、壁ずり、マルチタッチ（CDP の `Input.dispatchTouchEvent`）
 - **コンソールのエラー・警告が 0 件**であること（ソフトウェア描画の `GPU stall` 系の警告は除外してよい）
 - 性能：変更前のバージョンと起動時間・fps を比べ、極端に重くなっていないことを確認し、数値をPRに書く。
+- 公開まわり（OGP・アイコン・manifest・オフライン・講師用ガイド・404）は `tests/e2e/pwa.mjs` で確認する。新しいページを足したら、`tools/update-sw.mjs` の `PAGES`・`tools/make-og.mjs` の `PAGES`・各 HTML の OGP / manifest / Service Worker 登録（ほかのページの `<head>` と `</body>` 直前をまねる）もそろえる。
 - テストスクリプトは `tests/e2e/` にある（`node tests/e2e/run-all.mjs`。`node_modules`・`.cache`・`out` はコミットしない）。合言葉の正解確認は `TSUGAKURO_CODE` / `HOIKUSHITSU_CODE` / `HINAN_CODE` 環境変数で渡す（合言葉そのものをリポジトリに書かない）。完全避難チャレンジ編のロックは、テストでは `config.js` を差し替えて（`PASSCODE_ENABLED = true`）確認する。
 - **2D版（`index.html`）の例外と規則**（ユーザー指定）：ふりがなは**初期値 ON**（localStorage の `kiken2d-furi`。3D版の `kiken3d-furi` とは別）で、画面のすべての漢字にルビを付ける。そのためボタンのラベルは漢字を使わない表記にする（ボタン内のルビ禁止と両立）。文言は「見出し22字・ボタン12字・結論＋気づき40字」以内。イラスト（`.scene-svg`）は SVG 48px 以下の規則の対象外。2D版の `?v=` はほかのステージと別に管理してよい（現在 `?v=20261208`）。
 - **保育室編の文言ルール**：第1部（子ども編）の文言（ITEMS / DUMMY / TIMEOUT / HAZARDS / TRIPS / STORY[0〜1]）には「指導検査」「文書指導」を使わない（`hoikushitsu-play.mjs` で確認）。指導検査の表現は特定の自治体の基準ではなく、一般的な指導検査チェック項目をもとにした教材用の表現にする。
@@ -291,6 +303,7 @@ export default {
 - [ ] 新しい `<svg>` に `width` / `height` 属性と CSS サイズがあるか
 - [ ] ルビ入りの文を flex / grid に直接入れていないか（`<span>` で包む）
 - [ ] JS を変えたのに `?v=` を上げ忘れていないか
+- [ ] 公開ファイルを変えたあと `node tools/update-sw.mjs` を実行したか
 - [ ] 非同期の演出が、`resetWorld()` 後に古い世界を動かしていないか（`gen` のチェック）
 - [ ] 待ち時間だけのトゥイーンに `idle` を付けたか（付けないと影を毎フレーム描き直す）
 - [ ] 新しい当たり判定（ヒットボックス）が、別の対象の前をふさいでいないか（例：第2部「高い所の小物」の大きな箱が玄関前の対策のタップを奪った）

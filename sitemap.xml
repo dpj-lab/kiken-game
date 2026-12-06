@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 検索エンジン向けのページ一覧（Google Search Console などに登録するときに使う） -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://dpj-lab.github.io/kiken-game/</loc></url>
+  <url><loc>https://dpj-lab.github.io/kiken-game/3d.html</loc></url>
+  <url><loc>https://dpj-lab.github.io/kiken-game/tsugakuro.html</loc></url>
+  <url><loc>https://dpj-lab.github.io/kiken-game/hoikushitsu.html</loc></url>
+  <url><loc>https://dpj-lab.github.io/kiken-game/hinan.html</loc></url>
+  <url><loc>https://dpj-lab.github.io/kiken-game/guide.html</loc></url>
+</urlset>

@@ -131,7 +131,7 @@ async function fromNetworkFirst(event) {
   const cache = await caches.open(CACHE);
   const key = pageKey(request.url);
   const net = fetch(request).then((res) => {
-    if (res.ok && res.type === "basic") return cache.put(key, res.clone()).then(() => res);
+    if (res.ok && res.type === "basic" && !res.redirected) return cache.put(key, res.clone()).then(() => res);
     return res;
   });
   event.waitUntil(net.catch(() => {}));
