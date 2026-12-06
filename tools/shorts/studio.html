@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>切り抜き動画スタジオ（録画用）</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=block">
+<style>
+:root {
+  --navy: #1E2E48; --navy-2: #15223a; --green: #1F4E47; --green-2: #2E6B60; --orange: #E46F2E; --amber: #F2B441;
+  --red: #C8402E; --ink: #1D2A2C; --bg: #F6F4EF;
+  --font: "Noto Sans JP", system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 720px; height: 1280px; overflow: hidden; background: var(--navy-2); font-family: var(--font); color: #fff; }
+body { position: relative; }
+svg.ic { width: 28px; height: 28px; flex-shrink: 0; max-width: 48px; max-height: 48px; }
+
+/* ---- 上：会社名と回のタイトル ---- */
+.head { position: absolute; left: 0; right: 0; top: 0; height: 236px; padding: 30px 36px 0;
+  background: linear-gradient(180deg, #1b2b45 0%, #15223a 100%); }
+.brand { display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 700; letter-spacing: 0.04em; color: #dfe6ee; }
+.brand .mark { width: 40px; height: 40px; border-radius: 11px; background: var(--green); display: grid; place-items: center; }
+.brand .mark svg { width: 26px; height: 26px; }
+.brand small { display: block; font-size: 14px; font-weight: 500; color: #9fb0c4; letter-spacing: 0.06em; margin-top: 1px; }
+.ep { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
+.ep .no { font-size: 17px; font-weight: 900; color: var(--navy-2); background: var(--amber); padding: 4px 12px; border-radius: 8px; letter-spacing: 0.04em; }
+.ep .series { font-size: 17px; font-weight: 700; color: #b9c6d6; }
+.title { margin-top: 10px; font-size: 44px; font-weight: 900; line-height: 1.22; letter-spacing: 0.01em; }
+.title em { font-style: normal; color: var(--orange); }
+
+/* ---- 中：ゲーム画面 ---- */
+.screen { position: absolute; left: 0; top: 236px; width: 720px; height: 640px; overflow: hidden; background: #000; }
+.screen iframe { width: 720px; height: 640px; border: 0; display: block; }
+.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); }
+
+/* 早送り・スローの表示 */
+.speed { position: absolute; left: 18px; bottom: 18px; display: none; align-items: center; gap: 8px; padding: 8px 14px 8px 12px;
+  border-radius: 10px; background: rgba(10,16,24,0.72); font-size: 20px; font-weight: 900; letter-spacing: 0.06em; }
+.speed.on { display: flex; }
+.speed svg { width: 30px; height: 20px; }
+
+/* スタンプ（ミス！・クリア！・よーい） */
+.stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none;
+  font-weight: 900; white-space: nowrap; text-align: center; transition: none; }
+.stamp.on { opacity: 1; }
+.stamp .big { display: block; font-size: 112px; line-height: 1; letter-spacing: 0.02em; -webkit-text-stroke: 10px var(--navy-2); paint-order: stroke fill; }
+.stamp .sub { display: inline-block; margin-top: 14px; font-size: 30px; padding: 8px 20px; border-radius: 12px; background: var(--navy-2); }
+.stamp.ready .big { color: #fff; }
+.stamp.go .big { color: var(--amber); font-size: 128px; }
+.stamp.miss .big { color: #ff5a44; }
+.stamp.miss { top: 15%; }
+.stamp.clear .big { color: #6fe0b8; }
+
+/* 赤い枠（危ない場所に注目） */
+.focus { position: absolute; border: 6px solid #ff5a44; border-radius: 18px; opacity: 0; box-shadow: 0 0 0 4px rgba(255,90,68,0.25); pointer-events: none; }
+.focus.on { opacity: 1; }
+.focus .lb { position: absolute; left: -6px; top: -46px; background: #ff5a44; color: #fff; font-size: 22px; font-weight: 900; padding: 4px 12px; border-radius: 8px; white-space: nowrap; }
+.focus.ok { border-color: #6fe0b8; box-shadow: 0 0 0 4px rgba(111,224,184,0.25); }
+.focus.ok .lb { background: #2E6B60; }
+
+/* ---- 下：解説テロップ ---- */
+.talk { position: absolute; left: 0; right: 0; top: 876px; height: 404px; padding: 30px 36px 0; background: var(--navy-2); }
+.who { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; color: #9fb0c4; letter-spacing: 0.08em; }
+.who i { width: 10px; height: 10px; border-radius: 50%; background: var(--orange); display: block; }
+.cap { margin-top: 14px; min-height: 150px; font-size: 40px; font-weight: 900; line-height: 1.42; letter-spacing: 0.01em; }
+.cap em { font-style: normal; color: var(--amber); }
+.cap .red { color: #ff7a66; }
+.cap .grn { color: #6fe0b8; }
+.cap .line { display: block; }
+.cap.pop .line { animation: none; }
+.note { position: absolute; left: 36px; right: 36px; bottom: 96px; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 14px;
+  background: rgba(255,255,255,0.07); font-size: 22px; font-weight: 700; color: #dfe6ee; line-height: 1.45; opacity: 0; }
+.note.on { opacity: 1; }
+.note svg { width: 30px; height: 30px; color: var(--amber); }
+.bar { position: absolute; left: 36px; right: 36px; bottom: 52px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--orange); }
+.foot { position: absolute; left: 36px; right: 36px; bottom: 16px; display: flex; justify-content: space-between; font-size: 15px; font-weight: 500; color: #7f91a8; letter-spacing: 0.04em; }
+
+/* ---- 全面：オープニング・エンディング ---- */
+.full { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  background: radial-gradient(120% 80% at 50% 30%, #24395a 0%, #15223a 60%, #0f1a2d 100%); opacity: 0; pointer-events: none; padding: 0 48px; }
+.full.on { opacity: 1; }
+.op .logo { width: 108px; height: 108px; border-radius: 28px; background: var(--green); display: grid; place-items: center; box-shadow: 0 20px 60px rgba(0,0,0,0.35); }
+.op .logo svg { width: 64px; height: 64px; max-width: 64px; max-height: 64px; }
+.op .co { margin-top: 26px; font-size: 30px; font-weight: 900; letter-spacing: 0.08em; }
+.op .co2 { margin-top: 8px; font-size: 24px; font-weight: 700; color: #b9c6d6; letter-spacing: 0.1em; }
+.op .rule { width: 80px; height: 4px; border-radius: 2px; background: var(--orange); margin: 34px auto 30px; }
+.op .q { font-size: 54px; font-weight: 900; line-height: 1.3; }
+.op .q em { font-style: normal; color: var(--orange); }
+.op .tag { margin-top: 22px; font-size: 24px; font-weight: 700; color: var(--amber); letter-spacing: 0.06em; }
+
+.ed .k { font-size: 22px; font-weight: 700; color: var(--amber); letter-spacing: 0.12em; }
+.ed .lesson { margin-top: 18px; font-size: 46px; font-weight: 900; line-height: 1.38; }
+.ed .lesson em { font-style: normal; color: #6fe0b8; }
+.ed .tip { margin-top: 30px; width: 100%; padding: 22px 24px; border-radius: 18px; background: rgba(255,255,255,0.08); text-align: left; display: flex; gap: 14px; align-items: flex-start; }
+.ed .tip svg { width: 34px; height: 34px; color: var(--amber); margin-top: 3px; }
+.ed .tip span em { font-style: normal; color: var(--amber); }
+.ed .tip b { display: block; font-size: 20px; color: var(--amber); letter-spacing: 0.08em; }
+.ed .tip span { display: block; margin-top: 4px; font-size: 27px; font-weight: 700; line-height: 1.5; }
+.ed .next { margin-top: 34px; font-size: 24px; font-weight: 700; color: #b9c6d6; }
+.ed .next b { color: #fff; }
+.ed .brand2 { position: absolute; bottom: 64px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 20px; font-weight: 900; letter-spacing: 0.08em; }
+.ed .brand2 small { font-size: 17px; font-weight: 700; color: #9fb0c4; letter-spacing: 0.1em; }
+.ed .play { margin-top: 18px; font-size: 19px; font-weight: 700; color: #dfe6ee; padding: 8px 18px; border: 2px solid rgba(255,255,255,0.25); border-radius: 999px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-house" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /><path d="M10 19.5v-5h4v5" /></symbol>
+  <symbol id="i-ff" viewBox="0 0 36 24"><path d="M3 4l12 8-12 8z" /><path d="M18 4l12 8-12 8z" /></symbol>
+  <symbol id="i-slow" viewBox="0 0 36 24"><path d="M6 4v16" /><path d="M12 4l14 8-14 8z" /></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6" /><path d="M10 21h4" /><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" /></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z" /><path d="M12 10v4.5" /><path d="M12 17.2v.3" /></symbol>
+</svg>
+
+<div class="head">
+  <div class="brand">
+    <span class="mark"><svg width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-house"/></svg></span>
+    <span>DISASTER PREP JAPAN<small>実践防災・あんしんラボ</small></span>
+  </div>
+  <div class="ep"><span class="no" id="ep-no">#1</span><span class="series">地震からにげろ！ おうち防災RPG</span></div>
+  <div class="title" id="ep-title">タイトル</div>
+</div>
+
+<div class="screen" id="screen">
+  <iframe id="game" title="ゲーム画面"></iframe>
+  <div class="focus" id="focus"><span class="lb" id="focus-lb"></span></div>
+  <div class="speed" id="speed"><svg width="30" height="20" fill="#fff" stroke="none"><use id="speed-ic" href="#i-ff"/></svg><span id="speed-t">早送り</span></div>
+  <div class="stamp" id="stamp"><span class="big" id="stamp-big"></span><span class="sub" id="stamp-sub"></span></div>
+</div>
+
+<div class="talk">
+  <div class="who"><i></i>解説</div>
+  <div class="cap" id="cap"></div>
+  <div class="note" id="note"><svg width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bulb"/></svg><span id="note-t"></span></div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="foot"><span>ブラウザで遊べる3D防災教材</span><span id="foot-r">おうち編・子ども目線100cm</span></div>
+</div>
+
+<div class="full op" id="op">
+  <div class="logo"><svg width="64" height="64" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-house"/></svg></div>
+  <div class="co">DISASTER PREP JAPAN</div>
+  <div class="co2">実践防災・あんしんラボ</div>
+  <div class="rule"></div>
+  <div class="q" id="op-q"></div>
+  <div class="tag" id="op-tag"></div>
+</div>
+
+<div class="full ed" id="ed">
+  <div class="k">今回の気づき</div>
+  <div class="lesson" id="ed-lesson"></div>
+  <div class="tip"><svg width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bulb"/></svg><div><b>地震の前にできること</b><span id="ed-tip"></span></div></div>
+  <div class="next" id="ed-next"></div>
+  <div class="brand2">DISASTER PREP JAPAN<small>実践防災・あんしんラボ</small><span class="play">ブラウザで今すぐ遊べます</span></div>
+</div>
+
+<script>
+/* 録画スクリプト（record.mjs）から1コマごとに呼ぶ API。アニメーションはすべて「動画の時刻 t（秒）」から計算する */
+const $ = (id) => document.getElementById(id);
+const md = (s) => String(s)
+  .replace(/\*\*(.+?)\*\*/g, "<em>$1</em>")
+  .replace(/!!(.+?)!!/g, '<span class="red">$1</span>')
+  .replace(/\+\+(.+?)\+\+/g, '<span class="grn">$1</span>');
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const easeOut = (k) => 1 - Math.pow(1 - k, 3);
+const easeBack = (k) => { const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+
+window.S = {
+  setup(ep) {
+    $("ep-no").textContent = ep.no;
+    $("ep-title").innerHTML = md(ep.title);
+    $("op-q").innerHTML = md(ep.hook);
+    $("op-tag").textContent = ep.hookTag || "";
+    $("ed-lesson").innerHTML = md(ep.lesson);
+    $("ed-tip").innerHTML = md(ep.tip);
+    $("ed-next").innerHTML = ep.next ? `次回 <b>${md(ep.next)}</b>` : "";
+  },
+  /** 1コマ分の状態を反映する。f = { t, dur, op, ed, cap, capT, note, stamp, focus, speed } */
+  frame(f) {
+    // オープニング：最後の0.35秒でフェードアウト
+    const op = $("op");
+    if (f.op) { const k = clamp((f.op.end - f.t) / 0.35); op.style.opacity = k; op.classList.add("on"); }
+    else { op.style.opacity = 0; }
+    const ed = $("ed");
+    if (f.ed) { const k = easeOut(clamp((f.t - f.ed.start) / 0.4)); ed.style.opacity = k; ed.style.transform = `translateY(${(1 - k) * 30}px)`; }
+    else { ed.style.opacity = 0; }
+    // テロップ：出たときに少し跳ねる
+    const cap = $("cap");
+    const html = f.cap ? f.cap.split("\n").map((l) => `<span class="line">${md(l)}</span>`).join("") : "";
+    if (cap.dataset.src !== html) { cap.innerHTML = html; cap.dataset.src = html; }
+    const ck = f.cap ? easeBack(clamp((f.t - f.capT) / 0.22)) : 1;
+    cap.style.transform = `translateY(${(1 - ck) * 18}px)`;
+    cap.style.opacity = clamp((f.t - f.capT) / 0.12);
+    const note = $("note");
+    if (f.note) { $("note-t").innerHTML = md(f.note.text); note.style.opacity = clamp((f.t - f.note.t) / 0.25); }
+    else note.style.opacity = 0;
+    // スタンプ
+    const sp = $("stamp");
+    if (f.stamp) {
+      sp.className = `stamp on ${f.stamp.kind}`;
+      $("stamp-big").textContent = f.stamp.big;
+      $("stamp-sub").textContent = f.stamp.sub || "";
+      $("stamp-sub").style.display = f.stamp.sub ? "" : "none";
+      const k = clamp((f.t - f.stamp.t) / 0.28);
+      const out = f.stamp.end ? clamp((f.stamp.end - f.t) / 0.2) : 1;
+      sp.style.transform = `translate(-50%, -50%) scale(${0.5 + 0.5 * easeBack(k)}) rotate(${f.stamp.kind === "miss" ? -6 : 0}deg)`;
+      sp.style.opacity = Math.min(clamp(k * 3), out);
+    } else { sp.className = "stamp"; sp.style.opacity = 0; }
+    // 注目枠
+    const fo = $("focus");
+    if (f.focus) {
+      fo.className = `focus on ${f.focus.ok ? "ok" : ""}`;
+      Object.assign(fo.style, { left: f.focus.x + "px", top: f.focus.y + "px", width: f.focus.w + "px", height: f.focus.h + "px" });
+      $("focus-lb").textContent = f.focus.label;
+      const blink = 0.75 + 0.25 * Math.sin(f.t * 9);
+      fo.style.opacity = clamp((f.t - f.focus.t) / 0.2) * blink;
+    } else fo.className = "focus";
+    // 早送り・スロー
+    const s = $("speed");
+    s.classList.toggle("on", !!f.speed);
+    if (f.speed) { $("speed-t").textContent = f.speed.label; $("speed-ic").setAttribute("href", f.speed.slow ? "#i-slow" : "#i-ff"); }
+    $("bar").style.width = `${clamp(f.t / f.dur) * 100}%`;
+  },
+};
+</script>
+</body>
+</html>
