@@ -5,8 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#1F3A36">
   <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="description" content="3D防災教材・通学路編。第1部：子ども目線で下校中の地震から逃げる／第2部：おとな目線で通学路を下見して事前対策／第3部：対策の成果をビフォー・アフターで体感。">
   <title>地震からにげろ！通学路編｜3D避難シミュレーション｜危険発見ゲーム</title>
+  <link rel="canonical" href="https://dpj-lab.github.io/kiken-game/tsugakuro.html">
+  <!-- リンク共有（LINE・SNS・Teams など）のプレビュー。画像は tools/make-og.mjs で作り直せる -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:site_name" content="DISASTER PREP JAPAN｜実践防災・あんしんラボ">
+  <meta property="og:title" content="地震からにげろ！通学路編｜3D防災学習教材">
+  <meta property="og:description" content="3D防災教材・通学路編。第1部：子ども目線で下校中の地震から逃げる／第2部：おとな目線で通学路を下見して事前対策／第3部：対策の成果をビフォー・アフターで体感。">
+  <meta property="og:url" content="https://dpj-lab.github.io/kiken-game/tsugakuro.html">
+  <meta property="og:image" content="https://dpj-lab.github.io/kiken-game/assets/og/tsugakuro.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="地震からにげろ！通学路編｜3D防災学習教材">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- アイコンとホーム画面への追加（オフライン対応は sw.js） -->
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icons/icon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="assets/pwa/tsugakuro.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="通学路編">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
@@ -394,5 +414,21 @@
     }, 25000);
   </script>
   <script type="module" src="3d/tsugakuro/game.js?v=20261207"></script>
+  <script>
+    /* オフライン対応（sw.js）。?sw=0 でこの端末の保存内容を消して解除。
+       自動テスト（webdriver）と手元のサーバー（localhost）では、?sw=1 のときだけ登録する */
+    (function () {
+      if (!("serviceWorker" in navigator)) return;
+      var q = location.search, local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+      if (/[?&]sw=0/.test(q)) {
+        navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
+        if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { if (k.indexOf("kiken-") === 0) caches.delete(k); }); });
+        return;
+      }
+      if (/[?&]sw=1/.test(q) || (!navigator.webdriver && !local)) {
+        addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+      }
+    })();
+  </script>
 </body>
 </html>

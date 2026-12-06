@@ -4,8 +4,29 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1F4E47">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="description" content="親子・防災イベントで遊べる「危険発見ゲーム」。リビングにひそむ6つの危険を見つけて、なおして、地震にそなえよう。">
   <title>おうちの危険をさがせ！〜リビング編〜｜危険発見ゲーム</title>
+  <link rel="canonical" href="https://dpj-lab.github.io/kiken-game/">
+  <!-- リンク共有（LINE・SNS・Teams など）のプレビュー。画像は tools/make-og.mjs で作り直せる -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:site_name" content="DISASTER PREP JAPAN｜実践防災・あんしんラボ">
+  <meta property="og:title" content="おうちの危険をさがせ！リビング編｜2D危険発見ゲーム">
+  <meta property="og:description" content="親子・防災イベントで遊べる「危険発見ゲーム」。リビングにひそむ6つの危険を見つけて、なおして、地震にそなえよう。">
+  <meta property="og:url" content="https://dpj-lab.github.io/kiken-game/">
+  <meta property="og:image" content="https://dpj-lab.github.io/kiken-game/assets/og/kiken2d.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="おうちの危険をさがせ！リビング編｜2D危険発見ゲーム">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- アイコンとホーム画面への追加（オフライン対応は sw.js） -->
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icons/icon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="assets/pwa/kiken2d.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="危険さがし">
   <script>
     /* ふりがなの初期値は ON（2D版の設定。3D版の設定とは別に保存） */
     try { if (localStorage.getItem("kiken2d-furi") === "0") document.documentElement.classList.remove("furi-on"); } catch (e) {}
@@ -141,5 +162,21 @@
   <script src="data/stages.js?v=20261208"></script>
   <script src="scene2d.js?v=20261208"></script>
   <script src="app.js?v=20261208"></script>
+  <script>
+    /* オフライン対応（sw.js）。?sw=0 でこの端末の保存内容を消して解除。
+       自動テスト（webdriver）と手元のサーバー（localhost）では、?sw=1 のときだけ登録する */
+    (function () {
+      if (!("serviceWorker" in navigator)) return;
+      var q = location.search, local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+      if (/[?&]sw=0/.test(q)) {
+        navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
+        if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { if (k.indexOf("kiken-") === 0) caches.delete(k); }); });
+        return;
+      }
+      if (/[?&]sw=1/.test(q) || (!navigator.webdriver && !local)) {
+        addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+      }
+    })();
+  </script>
 </body>
 </html>

@@ -1,0 +1,40 @@
+{
+  "id": "3d.html",
+  "name": "地震からにげろ！おうち編",
+  "short_name": "おうち編",
+  "lang": "ja",
+  "dir": "ltr",
+  "description": "DISASTER PREP JAPAN｜実践防災・あんしんラボの防災学習教材。ブラウザで動き、一度開けばオフラインでも使えます。",
+  "start_url": "../../3d.html",
+  "scope": "../../",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F6F4EF",
+  "theme_color": "#1F3A36",
+  "icons": [
+    {
+      "src": "../icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "../icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "../icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

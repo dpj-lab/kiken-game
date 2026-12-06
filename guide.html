@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1F4E47">
+  <meta name="description" content="「地震からにげろ！」シリーズを講義・研修・親子イベントで使うための講師用ガイド。各教材のURLとQRコード、合言葉つきQRコードの作り方、90分講義の進め方、準備チェックリスト。">
+  <title>講師用ガイド｜地震からにげろ！シリーズ｜危険発見ゲーム</title>
+  <link rel="canonical" href="https://dpj-lab.github.io/kiken-game/guide.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:site_name" content="DISASTER PREP JAPAN｜実践防災・あんしんラボ">
+  <meta property="og:title" content="講師用ガイド｜地震からにげろ！シリーズ">
+  <meta property="og:description" content="各教材のURLとQRコード、合言葉つきQRコードの作り方、90分講義の進め方、準備チェックリスト。">
+  <meta property="og:url" content="https://dpj-lab.github.io/kiken-game/guide.html">
+  <meta property="og:image" content="https://dpj-lab.github.io/kiken-game/assets/og/series.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="地震からにげろ！シリーズ｜3D防災学習教材">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icons/icon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+  <style>
+/* =========================================================
+ * 講師用ガイド（印刷すると A4 の配布資料になる）
+ *  デザイントークンは 3d.html / 3d/core/ui.css と同じ
+ * ========================================================= */
+:root {
+  --bg: #F6F4EF; --card: #FFFFFF; --card-soft: #F4F2EC; --line: #E4E0D6;
+  --ink: #1D2A2C; --ink-2: #44514F; --ink-3: #75807D;
+  --green: #1F4E47; --green-2: #2E6B60; --green-soft: #E6F0ED;
+  --navy: #1E2E48; --orange: #E46F2E; --orange-2: #C95B1E; --orange-soft: #FCEBDF;
+  --red: #C8402E; --red-soft: #FBE7E3;
+  --r-lg: 20px; --r-md: 14px; --r-sm: 10px;
+  --shadow: 0 1px 2px rgba(20, 40, 38, .06), 0 6px 18px rgba(20, 40, 38, .08);
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+  font-size: 15.5px; line-height: 1.85; -webkit-text-size-adjust: 100%;
+}
+svg.ic { width: 20px; height: 20px; flex-shrink: 0; max-width: 48px; max-height: 48px; }
+a { color: var(--green-2); text-decoration: underline; text-underline-offset: 3px; }
+a:hover { color: var(--green); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; background: var(--card-soft); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; word-break: break-all; }
+ul, ol { list-style: none !important; padding-left: 0; margin: 0; }
+
+/* ---- 上部バー ---- */
+.bar {
+  position: sticky; top: 0; z-index: 10; background: rgba(255, 255, 255, .86);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4);
+  border-bottom: 1px solid var(--line); padding-top: var(--st);
+}
+.bar-in { max-width: 1040px; margin: 0 auto; padding: 8px calc(20px + var(--sr)) 8px calc(20px + var(--sl)); display: flex; align-items: center; gap: 14px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--green); text-decoration: none; flex-shrink: 0; }
+.brand img { width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0; }
+.brand b { display: block; font-size: 12px; letter-spacing: .14em; line-height: 1.3; }
+.brand span { display: block; font-size: 11.5px; color: var(--ink-2); line-height: 1.3; }
+.nav { display: flex; gap: 4px; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
+.nav::-webkit-scrollbar { display: none; }
+.nav a { white-space: nowrap; text-decoration: none; color: var(--ink-2); font-size: 13.5px; font-weight: 500; padding: 6px 10px; border-radius: 999px; }
+.nav a:hover { background: var(--green-soft); color: var(--green); }
+
+/* ---- 本文 ---- */
+main { max-width: 1040px; margin: 0 auto; padding: 28px calc(20px + var(--sr)) calc(48px + var(--sb)) calc(20px + var(--sl)); }
+.hero { display: grid; grid-template-columns: 1fr auto; gap: 18px 28px; align-items: end; margin-bottom: 22px; }
+.eyebrow { display: inline-block; background: var(--orange); color: #fff; font-weight: 700; font-size: 13px; padding: 3px 12px; border-radius: 999px; letter-spacing: .04em; }
+h1 { margin: 10px 0 4px; font-size: 30px; line-height: 1.35; color: var(--navy); }
+h1 > span { display: block; }
+h1 .h1-sub { font-size: 16px; color: var(--green); letter-spacing: .04em; }
+.lead { margin: 0; color: var(--ink-2); max-width: 640px; }
+.hero-act { display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 240px; }
+section.card { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 26px 28px; margin-top: 18px; }
+h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 21px; line-height: 1.45; color: var(--green); }
+h2 .num { width: 30px; height: 30px; border-radius: 50%; background: var(--green); color: #fff; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+h3 { margin: 18px 0 4px; font-size: 16.5px; color: var(--navy); line-height: 1.5; }
+.sub { margin: 0 0 14px; color: var(--ink-2); }
+.note { font-size: 13.5px; color: var(--ink-3); margin: 10px 0 0; }
+
+/* ---- ボタン ---- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 18px;
+  border-radius: var(--r-md); border: 1.5px solid transparent; font: inherit; font-weight: 700; font-size: 15px; line-height: 1;
+  cursor: pointer; text-decoration: none; white-space: nowrap;
+}
+.btn-main { background: var(--green); color: #fff; }
+.btn-main:hover { background: var(--green-2); color: #fff; }
+.btn-line { background: var(--card); color: var(--green); border-color: var(--green-2); }
+.btn-line:hover { background: var(--green-soft); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid rgba(46, 107, 96, .35); outline-offset: 2px; }
+
+/* ---- オフライン準備の表示 ---- */
+.offline { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 6px 12px; line-height: 1.5; }
+.offline .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-3); flex-shrink: 0; }
+.offline[data-st="ready"] .dot { background: #2E9B6A; }
+.offline[data-st="busy"] .dot { background: var(--orange); }
+
+/* ---- 教材の一覧 ---- */
+.games { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr)); gap: 14px; }
+.game { border: 1.5px solid var(--line); border-radius: var(--r-md); padding: 16px; display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-content: start; break-inside: avoid; }
+.game .t { margin: 0; font-size: 16.5px; line-height: 1.45; color: var(--navy); font-weight: 700; }
+.game .tags { display: flex; flex-wrap: wrap; align-items: center; align-self: start; gap: 4px; margin-top: 4px; }
+.tag { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; line-height: 1.5; padding: 1px 8px; border-radius: 999px; background: var(--green-soft); color: var(--green); }
+.tag.lock { background: var(--orange-soft); color: var(--orange-2); }
+.tag svg.ic { width: 12px; height: 12px; }
+.game .d { grid-column: 1 / -1; margin: 6px 0 0; font-size: 14px; color: var(--ink-2); line-height: 1.75; }
+.game .url { grid-column: 1 / -1; margin-top: 6px; font-size: 12.5px; }
+.game .qr { grid-row: 1 / 3; grid-column: 2; width: 92px; height: 92px; border-radius: 8px; background: #fff; }
+.game .open { grid-column: 1 / -1; margin-top: 10px; height: 42px; font-size: 14px; }
+
+/* ---- 合言葉つきQR ---- */
+.maker { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 22px; align-items: start; }
+.field { display: grid; gap: 6px; margin-bottom: 14px; }
+.field label { font-weight: 700; font-size: 14px; color: var(--ink); }
+.field select, .field input {
+  height: 46px; border: 1.5px solid var(--line); border-radius: var(--r-sm); padding: 0 12px; font: inherit; font-size: 16px; background: #fff; color: var(--ink); width: 100%;
+}
+.row { display: flex; flex-wrap: wrap; gap: 10px; }
+.msg { margin: 12px 0 0; font-size: 14px; font-weight: 500; min-height: 1.85em; }
+.msg.ok { color: #23774F; }
+.msg.ng { color: var(--red); }
+.qr-out { border: 1.5px dashed var(--line); border-radius: var(--r-md); padding: 16px; text-align: center; background: var(--card-soft); min-height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.qr-out img { width: 200px; height: 200px; background: #fff; border-radius: 8px; }
+.qr-out .cap { font-size: 13px; font-weight: 700; color: var(--navy); line-height: 1.5; }
+.qr-out .empty { font-size: 13.5px; color: var(--ink-3); }
+.warn { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; background: var(--orange-soft); color: #7A3A12; border-radius: var(--r-sm); padding: 10px 12px; font-size: 13.5px; line-height: 1.7; }
+.warn svg.ic { margin-top: 2px; }
+
+/* ---- 表 ---- */
+.tbl { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+.tbl th, .tbl td { border-bottom: 1px solid var(--line); padding: 10px 10px; text-align: left; vertical-align: top; line-height: 1.7; }
+.tbl th { background: var(--card-soft); color: var(--ink-2); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.tbl td.time { white-space: nowrap; font-weight: 700; color: var(--green); width: 92px; }
+.tbl td.who { white-space: nowrap; width: 120px; color: var(--ink-2); font-size: 13.5px; }
+.scroll-x { overflow-x: auto; }
+.plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 8px; }
+.plan { border: 1.5px solid var(--line); border-radius: var(--r-md); padding: 14px 16px; }
+.plan b { display: block; color: var(--navy); font-size: 15px; line-height: 1.5; }
+.plan span { display: block; font-size: 13.5px; color: var(--ink-2); line-height: 1.7; margin-top: 4px; }
+
+/* ---- チェックリスト・問い ---- */
+.check { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; }
+.check li { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.7; }
+.check li::before { content: ""; width: 16px; height: 16px; border: 2px solid var(--green-2); border-radius: 4px; flex-shrink: 0; margin-top: 4px; }
+.qs li { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; font-size: 14.5px; line-height: 1.75; }
+.qs li > b { flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--orange-soft); color: var(--orange-2); font-size: 13px; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+.faq dt { font-weight: 700; color: var(--navy); margin-top: 14px; }
+.faq dd { margin: 2px 0 0; color: var(--ink-2); font-size: 14.5px; }
+.foot { margin-top: 26px; font-size: 13px; color: var(--ink-3); text-align: center; line-height: 1.8; }
+
+@media (max-width: 760px) {
+  body { font-size: 15px; }
+  .brand div { display: none; }
+  .hero { grid-template-columns: 1fr; }
+  .hero-act { min-width: 0; }
+  h1 { font-size: 24px; }
+  section.card { padding: 20px 18px; }
+  .maker { grid-template-columns: 1fr; }
+  .plans, .check { grid-template-columns: 1fr; }
+  /* スマホ縦：表を1行ずつのカードにする（列が細くなりすぎないように） */
+  .tbl thead { display: none; }
+  .tbl, .tbl tbody, .tbl tr, .tbl td { display: block; width: auto; }
+  .tbl tr { border-bottom: 1px solid var(--line); padding: 10px 0; }
+  .tbl td { border: 0; padding: 0; }
+  .tbl td.time { width: auto; }
+  .tbl td.who, .tbl td:nth-child(3) { color: var(--ink-3); font-size: 13px; margin-top: 2px; }
+}
+
+/* ---- 印刷（A4の配布資料） ---- */
+@page { size: A4; margin: 12mm 12mm 14mm; }
+@media print {
+  html { scroll-behavior: auto; }
+  body { background: #fff; font-size: 10.5pt; line-height: 1.7; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .bar, .hero-act, .no-print, .game .open { display: none !important; }
+  main { max-width: none; padding: 0; }
+  section.card { box-shadow: none; border: 1px solid var(--line); padding: 14px 16px; margin-top: 10px; break-inside: auto; }
+  section.page { break-before: page; }
+  h1 { font-size: 20pt; }
+  h2 { font-size: 14pt; }
+  .games { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+  .game { padding: 8px 10px; grid-template-columns: 1fr; }
+  .game .t { font-size: 10.5pt; }
+  .game .qr { grid-row: auto; grid-column: 1; width: 30mm; height: 30mm; margin: 4px 0 0; }
+  .game .d { font-size: 8.5pt; line-height: 1.6; margin-top: 2px; }
+  .game .url { font-size: 7.5pt; }
+  #code:not(.has-qr) { display: none; }
+  .tbl tr, .qs li, .check li, .faq dt, .faq dd, .plan { break-inside: avoid; }
+  .faq dt { break-after: avoid; }
+  #faq, #prep, .qs { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+  .maker { grid-template-columns: 1fr; }
+  .maker .form { display: none; }
+  .maker:not(.has-qr) { display: none; }
+  .qr-out { border: 1px solid var(--line); background: #fff; }
+  .qr-out img { width: 60mm; height: 60mm; }
+  a { color: var(--ink); text-decoration: none; }
+  .tbl, .check li, .qs li, .faq dd { font-size: 9.5pt; }
+}
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-in">
+      <a class="brand" href="index.html"><img src="assets/icons/icon-192.png" alt="" width="34" height="34"><div><b>DISASTER PREP JAPAN</b><span>実践防災・あんしんラボ</span></div></a>
+      <nav class="nav" aria-label="このページの目次">
+        <a href="#games">教材と QR</a>
+        <a href="#code">合言葉つき QR</a>
+        <a href="#plan">授業の進め方</a>
+        <a href="#prep">準備</a>
+        <a href="#urls">便利な URL</a>
+        <a href="#faq">困ったとき</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <div>
+        <span class="eyebrow">講義・研修・親子イベント向け</span>
+        <h1><span class="h1-sub">地震からにげろ！シリーズ</span><span>講師用ガイド</span></h1>
+        <p class="lead">ブラウザだけで動く防災学習教材です。インストールは不要で、URL か QR コードを配るだけで受講者のスマホ・iPad・PC から使えます。このページは、そのまま印刷すると A4 の配布資料になります。</p>
+      </div>
+      <div class="hero-act">
+        <button class="btn btn-main" type="button" id="btn-print"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9V3h12v6 M6 18H4a1 1 0 01-1-1v-6a2 2 0 012-2h14a2 2 0 012 2v6a1 1 0 01-1 1h-2 M6 14h12v7H6z"/></svg><span>このページを印刷する</span></button>
+        <div class="offline" id="offline" data-st="none" role="status"><span class="dot"></span><span id="offline-text">オフライン対応：確認しています</span></div>
+      </div>
+    </div>
+
+    <!-- ========== 1. 教材の一覧 ========== -->
+    <section class="card" id="games">
+      <h2><span class="num">1</span><span>教材の一覧と QR コード</span></h2>
+      <p class="sub">スクリーンに映すか、印刷して配ってください。QR コードは、このページを開いている URL をもとに自動で作っています。</p>
+      <div class="games" id="game-list">
+        <article class="game" data-page="index.html">
+          <p class="t">おうちの危険をさがせ！リビング編</p>
+          <div class="tags"><span class="tag">2D</span><span class="tag">親子・小学生</span><span class="tag">約5分</span></div>
+          <img class="qr" alt="リビング編の QR コード" width="92" height="92">
+          <p class="d">リビングの絵から6つの危険をタップで見つけ、1タップでなおすと絵が安全に変わります。ふりがなつき（初期値 ON）。</p>
+          <code class="url"></code>
+          <a class="btn btn-line open" href="index.html">開く</a>
+        </article>
+        <article class="game" data-page="3d.html">
+          <p class="t">地震からにげろ！おうち編</p>
+          <div class="tags"><span class="tag">3D</span><span class="tag">3部構成</span><span class="tag">約15〜20分</span></div>
+          <img class="qr" alt="おうち編の QR コード" width="92" height="92">
+          <p class="d">子ども目線で地震直後の家から逃げ（第1部）、おとな目線で部屋を対策し（第2部）、同じ地震で成果をたしかめます（第3部）。</p>
+          <code class="url"></code>
+          <a class="btn btn-line open" href="3d.html">開く</a>
+        </article>
+        <article class="game" data-page="tsugakuro.html" data-stage="tsugakuro">
+          <p class="t">地震からにげろ！通学路編</p>
+          <div class="tags"><span class="tag">3D</span><span class="tag">屋外</span><span class="tag lock"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11h12v10H6z M8.5 11V7.5a3.5 3.5 0 017 0V11 M12 15v2.5"/></svg><span>合言葉</span></span></div>
+          <img class="qr" alt="通学路編の QR コード" width="92" height="92">
+          <p class="d">下校中の地震から公園へ。ブロック塀・自動販売機・垂れた電線・子どもの目の高さの枝など、屋外の危険と通学路の下見を学びます。</p>
+          <code class="url"></code>
+          <a class="btn btn-line open" href="tsugakuro.html">開く</a>
+        </article>
+        <article class="game" data-page="hoikushitsu.html" data-stage="hoikushitsu">
+          <p class="t">地震からにげろ！保育室編</p>
+          <div class="tags"><span class="tag">3D</span><span class="tag">保育者向け</span><span class="tag lock"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11h12v10H6z M8.5 11V7.5a3.5 3.5 0 017 0V11 M12 15v2.5"/></svg><span>合言葉</span></span></div>
+          <img class="qr" alt="保育室編の QR コード" width="92" height="92">
+          <p class="d">保育中の地震から園庭へ。第2部では、一般的な指導検査のチェック項目をもとに7つの指摘リスクを是正し、費用の目安も比べます。</p>
+          <code class="url"></code>
+          <a class="btn btn-line open" href="hoikushitsu.html">開く</a>
+        </article>
+        <article class="game" data-page="hinan.html" data-stage="hinan">
+          <p class="t">完全避難チャレンジ（番外編）</p>
+          <div class="tags"><span class="tag">3D</span><span class="tag">高難度</span><span class="tag">120秒</span></div>
+          <img class="qr" alt="完全避難チャレンジの QR コード" width="92" height="92">
+          <p class="d">マンション5階から避難所の体育館まで、4エリアを通し120秒で。ランクと自己ベストが出るので、授業の最後や希望者向けに。</p>
+          <code class="url"></code>
+          <a class="btn btn-line open" href="hinan.html">開く</a>
+        </article>
+      </div>
+      <p class="note" id="local-note" hidden>いまは手元のサーバー（localhost など）で開いているため、QR コードも手元の URL になっています。配布用には公開中の URL でこのページを開いてください。</p>
+    </section>
+
+    <!-- ========== 2. 合言葉つきQR ========== -->
+    <section class="card" id="code">
+      <h2><span class="num">2</span><span>合言葉つき QR コードを作る</span></h2>
+      <p class="sub">通学路編・保育室編は、講義導入校・体験者向けに合言葉で解放するステージです。合言葉を入れた QR コードを配ると、読み取るだけで解放されます（受講者が合言葉を入力する必要はありません）。</p>
+      <div class="maker" id="maker">
+        <div class="form">
+          <div class="field">
+            <label for="code-stage">ステージ</label>
+            <select id="code-stage">
+              <option value="tsugakuro">地震からにげろ！通学路編</option>
+              <option value="hoikushitsu">地震からにげろ！保育室編</option>
+              <option value="hinan">完全避難チャレンジ（番外編）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="code-input">合言葉</label>
+            <input id="code-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="配布された合言葉を入力">
+          </div>
+          <div class="row">
+            <button class="btn btn-main" type="button" id="btn-make">QR コードを作る</button>
+            <button class="btn btn-line" type="button" id="btn-save" disabled>画像を保存</button>
+          </div>
+          <p class="msg" id="code-msg" role="status" aria-live="polite"></p>
+          <div class="warn"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l10 18H2L12 3z M12 10v5 M12 18h.01"/></svg><span>合言葉はこの端末の中だけで照合し、どこにも送信・保存しません。合言葉入りの QR コードは受講者だけに配り、SNS などには載せないでください。なお、合言葉は簡易的なしくみで、本当の意味での保護（アクセス制限）ではありません。</span></div>
+        </div>
+        <div class="qr-out" id="qr-out" aria-live="polite">
+          <span class="empty">ここに QR コードが表示されます</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 3. 90分講義の進め方 ========== -->
+    <section class="card page" id="plan">
+      <h2><span class="num">3</span><span>90分講義の進め方（例）</span></h2>
+      <p class="sub">「子ども目線で体験する → おとな目線で備える → 備えの効果をたしかめる」の3部構成を、そのまま授業の流れにします。時間は受講者の人数や端末に合わせて調整してください。</p>
+      <div class="scroll-x">
+        <table class="tbl">
+          <thead><tr><th>時間</th><th>内容</th><th>受講者がすること</th></tr></thead>
+          <tbody>
+            <tr><td class="time">0〜10分</td><td>導入：なぜ「子どもの目線」なのか。スクリーンで操作を見せる（「れんしゅう」モード、または <code>?part=0</code>）</td><td class="who">QR から開く・音量を確認</td></tr>
+            <tr><td class="time">10〜25分</td><td><b>第1部 子ども編</b>（45秒）。失敗してもすぐやり直せるので、何度か挑戦してもらう</td><td class="who">各自で体験</td></tr>
+            <tr><td class="time">25〜35分</td><td>ふりかえり①：どこでケガをしたか、何に気をとられたか（誘惑アイテム・時間の焦り）</td><td class="who">隣の人と共有</td></tr>
+            <tr><td class="time">35〜55分</td><td><b>第2部 おとな編</b>（時間制限なし）。対策と費用の目安を見ながら、「0円で今日からできる対策」に注目する</td><td class="who">各自で対策</td></tr>
+            <tr><td class="time">55〜65分</td><td><b>第3部 検証ラン</b>。最後の比較画面（タイム・ケガ・費用）をスクリーンショットしてもらう</td><td class="who">各自で体験</td></tr>
+            <tr><td class="time">65〜82分</td><td>ふりかえり②：グループで比較画面を見せ合い、下の「問い」について話し合う</td><td class="who">グループ討議</td></tr>
+            <tr><td class="time">82〜90分</td><td>まとめ：自宅・実習先・通学路で、今週やる「0円対策」を1つ決めて書く</td><td class="who">個人ワーク</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>対象に合わせたステージの選び方</h3>
+      <div class="plans">
+        <div class="plan"><b>保育・幼児教育系の養成校</b><span>保育室編が中心。第2部の「指摘リスク」と是正費用をもとに、保育者として日常点検で見るべき場所を話し合う。</span></div>
+        <div class="plan"><b>教育系・一般の講義</b><span>おうち編で3部構成に慣れてから、通学路編で「屋外の危険」と「通学路の下見」に広げる。</span></div>
+        <div class="plan"><b>親子イベント・短い時間</b><span>2D版リビング編（約5分）→ おうち編の第1部だけ、でも十分。2D版はふりがなつき。</span></div>
+      </div>
+
+      <h3>ふりかえりの問い（例）</h3>
+      <ol class="qs">
+        <li><b>1</b><span>100cm の目線では、170cm のときと何が違って見えましたか。（例：枝や看板がちょうど顔の高さにある）</span></li>
+        <li><b>2</b><span>第1部で「拾うかどうか」迷った物はありましたか。そのとき、何秒くらい失いましたか。</span></li>
+        <li><b>3</b><span>0円でできた対策はいくつありましたか。お金のかかる対策のうち、優先したいのはどれですか。</span></li>
+        <li><b>4</b><span>対策し忘れた場所は、第3部でどうなりましたか。現実の家・園・通学路で、同じ場所はどこですか。</span></li>
+        <li><b>5</b><span>子どもに「どう逃げるか」を伝えるとしたら、どんな言葉で伝えますか。</span></li>
+      </ol>
+    </section>
+
+    <!-- ========== 4. 準備チェックリスト ========== -->
+    <section class="card" id="prep">
+      <h2><span class="num">4</span><span>準備チェックリスト</span></h2>
+      <ul class="check">
+        <li>投影用 PC で、使うステージを一度ずつ開いて動作を確認した（Chrome・Edge・Safari の最新版がおすすめ）</li>
+        <li>会場の Wi-Fi が弱いときのために、受講者には事前に一度開いてもらうよう案内した（一度開くとオフラインでも動きます）</li>
+        <li>合言葉つき QR コードを、スライドか配布資料に入れた（上の「2」で作成）</li>
+        <li>スマホは横向きがおすすめと伝える。画面の向きのロックを外してもらう</li>
+        <li>効果音があるので、イヤホンか、端末の音量を小さめに。マナーモードでは音が出ないことがある</li>
+        <li>漢字にふりがなが必要な受講者には、画面右上の「ふりがな」スイッチを案内する</li>
+        <li>時間が足りないときは、第2部から始める（タイトルの「第2部（おとな編）から試す」）</li>
+        <li>3D が動かない端末の受講者には、2D 版リビング編か、隣の人とのペアで参加してもらう</li>
+      </ul>
+    </section>
+
+    <!-- ========== 5. 便利なURL ========== -->
+    <section class="card" id="urls">
+      <h2><span class="num">5</span><span>講義で便利な URL のつけ足し</span></h2>
+      <p class="sub">各ステージの URL の後ろに付けて使います（例：<code>3d.html?part=2</code>）。</p>
+      <div class="scroll-x">
+        <table class="tbl">
+          <thead><tr><th>つけ足し</th><th>できること</th><th>使えるステージ</th></tr></thead>
+          <tbody>
+            <tr><td><code>?part=0</code></td><td>れんしゅう（災害なし・時間制限なし）から始める</td><td>おうち・通学路・保育室</td></tr>
+            <tr><td><code>?part=1</code></td><td>第1部 子ども編から始める</td><td>おうち・通学路・保育室</td></tr>
+            <tr><td><code>?part=2</code></td><td>第2部 おとな編から始める（説明のデモに便利）</td><td>おうち・通学路・保育室</td></tr>
+            <tr><td><code>?part=3</code></td><td>第3部 検証ランから始める（その端末で保存した対策を使う）</td><td>おうち・通学路・保育室</td></tr>
+            <tr><td><code>?code=合言葉</code></td><td>合言葉で解放する（上の「2」で作る QR コードはこれ）</td><td>通学路・保育室</td></tr>
+            <tr><td><code>?area=3&amp;items=helmet,towel</code></td><td>途中のエリアから、決めた装備で始める（記録は残らない）</td><td>完全避難チャレンジ</td></tr>
+            <tr><td><code>?lq</code></td><td>画質を下げて軽くする（古い端末で動きが重いとき）</td><td>3D のすべて</td></tr>
+            <tr><td><code>?sw=0</code></td><td>この端末のオフライン用データを消す（表示がおかしいとき）</td><td>すべて</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ========== 6. 困ったとき ========== -->
+    <section class="card" id="faq">
+      <h2><span class="num">6</span><span>困ったとき</span></h2>
+      <dl class="faq">
+        <dt>「3D表示が使えない」と出る・画面が真っ黒</dt>
+        <dd>端末やブラウザが 3D 表示（WebGL）に対応していないか、省電力の設定で止まっています。ブラウザを最新にするか、別の端末・2D 版でご参加ください。</dd>
+        <dt>動きがカクカクする</dt>
+        <dd>ほかのアプリやタブを閉じてください。改善しないときは URL の後ろに <code>?lq</code> を付けると軽くなります。</dd>
+        <dt>合言葉の画面が出て先に進めない</dt>
+        <dd>合言葉つきの QR コードから開き直すか、配布された合言葉を入力してください（全角・半角や前後の空白は気にしなくて大丈夫です）。一度解放すると、その端末とブラウザでは次から入力不要です。</dd>
+        <dt>新しい内容に変わらない・表示が崩れる</dt>
+        <dd>ページを再読み込みしてください。直らないときは URL の後ろに <code>?sw=0</code> を付けて一度開き、もう一度ふつうに開いてください。</dd>
+        <dt>記録を消したい</dt>
+        <dd>記録や解放の状態は、その端末のブラウザの中だけに保存されています（サーバーには送っていません）。ブラウザの設定で、このサイトのデータを削除すると消えます。</dd>
+      </dl>
+      <p class="note">保育室編の「指導検査」の表現は、特定の自治体の基準ではなく、一般的な保育所の指導検査チェック項目をもとにした教材用の表現です。費用は目安です。</p>
+    </section>
+
+    <p class="foot">DISASTER PREP JAPAN｜実践防災・あんしんラボ<br><a class="no-print" href="index.html">教材のトップへ</a></p>
+  </main>
+
+  <script src="assets/vendor/qrcode.js?v=20261207"></script>
+  <script type="module">
+    import { stageById } from "./3d/stages/index.js?v=20261207";
+    import { sha256Hex, normalizeCode } from "./3d/core/lock.js?v=20261207";
+
+    const $ = (id) => document.getElementById(id);
+    const BASE = new URL("./", location.href);
+    const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === "file:";
+
+    /** QR コードを SVG の画像（data URL）にする。<svg> 要素は使わない（画面内 SVG は 48px 以下の規則のため） */
+    function qrImage(text) {
+      const qr = window.qrcode(0, "M");
+      qr.addData(text);
+      qr.make();
+      const n = qr.getModuleCount();
+      const m = 4;
+      let d = "";
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x + m} ${y + m}h1v1h-1z`;
+      const s = n + m * 2;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s} ${s}" width="${s * 8}" height="${s * 8}" shape-rendering="crispEdges"><rect width="${s}" height="${s}" fill="#fff"/><path d="${d}" fill="#1D2A2C"/></svg>`;
+      return { src: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg), qr, n };
+    }
+
+    // ---- 1. 教材の一覧 ----
+    for (const card of document.querySelectorAll(".game")) {
+      const url = new URL(card.dataset.page === "index.html" ? "./" : card.dataset.page, BASE).href;
+      card.querySelector(".url").textContent = url;
+      card.querySelector(".qr").src = qrImage(url).src;
+    }
+    $("local-note").hidden = !isLocal;
+    $("btn-print").addEventListener("click", () => window.print());
+
+    // ---- 2. 合言葉つき QR ----
+    let made = null;
+    const msg = (text, cls) => { $("code-msg").textContent = text; $("code-msg").className = "msg " + (cls || ""); };
+    function clearQR() {
+      made = null;
+      $("btn-save").disabled = true;
+      $("maker").classList.remove("has-qr");
+      $("code").classList.remove("has-qr");
+      $("qr-out").innerHTML = '<span class="empty">ここに QR コードが表示されます</span>';
+    }
+    async function make() {
+      const id = $("code-stage").value;
+      const st = stageById(id);
+      const page = new URL(st.url, BASE);
+      const raw = $("code-input").value;
+      const needCode = st.locked && st.passcodeEnabled !== false;
+      if (!needCode) {
+        msg("このステージは今は合言葉なしで公開しています。合言葉を付けない QR コードを作りました。", "ok");
+      } else {
+        if (!normalizeCode(raw)) { clearQR(); msg("合言葉を入力してください。", "ng"); $("code-input").focus(); return; }
+        const h = await sha256Hex(st.salt + normalizeCode(raw));
+        if (h !== st.passHash) { clearQR(); msg("合言葉がちがいます。配布された合言葉を確認してください。", "ng"); return; }
+        page.searchParams.set("code", normalizeCode(raw));
+        msg("合言葉を確認しました。この QR コードを読み取ると、すぐに遊べます。", "ok");
+      }
+      const url = page.href;
+      const img = qrImage(url);
+      made = { url, img, title: $("code-stage").selectedOptions[0].textContent, id };
+      const out = $("qr-out");
+      out.innerHTML = "";
+      const el = new Image(200, 200);
+      el.alt = made.title + " の QR コード";
+      el.src = img.src;
+      const cap = document.createElement("span");
+      cap.className = "cap";
+      cap.textContent = made.title;
+      out.append(el, cap);
+      $("btn-save").disabled = false;
+      $("maker").classList.add("has-qr");
+      $("code").classList.add("has-qr");
+    }
+    $("btn-make").addEventListener("click", make);
+    $("code-input").addEventListener("keydown", (e) => { if (e.key === "Enter") make(); });
+    $("code-stage").addEventListener("change", () => { clearQR(); msg(""); });
+    $("code-input").addEventListener("input", () => { if (made) clearQR(); });
+
+    // 画像として保存（PNG・見出しつき）
+    $("btn-save").addEventListener("click", () => {
+      if (!made) return;
+      const { qr, n } = made.img;
+      const cell = 14, m = 4, size = (n + m * 2) * cell, head = 96;
+      const c = document.createElement("canvas");
+      c.width = size; c.height = size + head;
+      const g = c.getContext("2d");
+      g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+      g.fillStyle = "#1E2E48";
+      g.font = '700 30px "Noto Sans JP", sans-serif';
+      g.textAlign = "center";
+      g.fillText(made.title, size / 2, 58, size - 40);
+      g.fillStyle = "#1D2A2C";
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) g.fillRect((x + m) * cell, head + (y + m) * cell, cell, cell);
+      const a = document.createElement("a");
+      a.download = `qr-${made.id}.png`;
+      a.href = c.toDataURL("image/png");
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+
+    // ---- オフライン対応の状態 ----
+    const off = $("offline"), offText = $("offline-text");
+    function setOffline(st, text) { off.dataset.st = st; offText.textContent = text; }
+    if (!("serviceWorker" in navigator)) {
+      setOffline("none", "オフライン対応：このブラウザでは使えません");
+    } else if (isLocal && !/[?&]sw=1/.test(location.search)) {
+      setOffline("none", "オフライン対応：公開中の URL で有効になります");
+    } else {
+      setOffline("busy", "オフライン対応：準備しています");
+      navigator.serviceWorker.addEventListener("message", (e) => {
+        const d = e.data || {};
+        if (d.type !== "status") return;
+        if (d.total && d.ready >= d.total) setOffline("ready", "この端末はオフラインでも使えます");
+        else setOffline("busy", `オフライン対応：準備しています（${d.ready}/${d.total}）`);
+      });
+      let tries = 0;
+      const ask = async () => {
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sw = reg && (reg.active || reg.waiting || reg.installing);
+        if (reg && reg.active) reg.active.postMessage({ type: "status" });
+        if (off.dataset.st !== "ready" && ++tries < 40) setTimeout(ask, sw ? 1500 : 800);
+        else if (off.dataset.st !== "ready") setOffline("none", "オフライン対応：準備できませんでした（再読み込みしてください）");
+      };
+      ask();
+    }
+  </script>
+  <script>
+    /* オフライン対応（sw.js）。?sw=0 でこの端末の保存内容を消して解除。
+       自動テスト（webdriver）と手元のサーバー（localhost）では、?sw=1 のときだけ登録する */
+    (function () {
+      if (!("serviceWorker" in navigator)) return;
+      var q = location.search, local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+      if (/[?&]sw=0/.test(q)) {
+        navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
+        if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { if (k.indexOf("kiken-") === 0) caches.delete(k); }); });
+        return;
+      }
+      if (/[?&]sw=1/.test(q) || (!navigator.webdriver && !local)) {
+        addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+      }
+    })();
+  </script>
+</body>
+</html>
