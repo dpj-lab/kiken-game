@@ -50,6 +50,7 @@ hinan.html         完全避難チャレンジ編の画面（共通CSS＋ステ�
 3d/hinan/          完全避難チャレンジ編：game.js（4エリアの進行・引き継ぎ・ランク・記録）/ world.js（4エリアの3D空間。出口ごとにシーンを作り直す）/
                    data.js（文言・装備・危険・ランク）/ textures.js / config.js（PASSCODE_ENABLED。初期値 false＝公開）
 tests/e2e/         自動テスト（node tests/e2e/run-all.mjs。README あり）
+tools/shorts/      切り抜き動画（縦型ショート）の自動録画：おうち編第1部をコマ送りで録画し、解説テロップ・効果音付きの mp4 を書き出す（README あり。出力 out/ はコミットしない）
 ```
 - おうち編（`3d/game3d.js`）はまだ `3d/core/` を使っていない（単体のまま）。共通モジュールへの移行は次の段階で、回帰テスト（`tests/e2e/ouchi-regression.mjs`）を通しながら行う。
 - `icons.js` / `textures.js` / `audio3d.js` は両ステージで共有（今は `3d/` 直下のまま）。変更は「追加のみ」にし、既存の名前・挙動を変えない。
