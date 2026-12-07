@@ -29,7 +29,7 @@ node tools/shorts/make.mjs all              # 全部
 node tools/shorts/make.mjs shelf --draft    # 確認用（540×960・10fps。1〜2分）
 ```
 
-- 出力：`tools/shorts/out/<番号>-<id>.mp4`（`out/` はコミットしない）
+- 出力：`tools/shorts/out/<番号>-<id>.mp4`（`out/` はコミットしない）。同じ名前の `.cues.json` に、テロップ・スタンプが出た時刻が入る（ナレーションの位置合わせに使う）
 - 必要なもの：Node.js・Playwright（Chromium）・ffmpeg・Python 3（静的サーバー）。Three.js とフォントの扱いは `tests/e2e/helpers.mjs` と同じ
 
 ## しくみ
@@ -39,6 +39,7 @@ node tools/shorts/make.mjs shelf --draft    # 確認用（540×960・10fps。1�
 | `studio.html` | 縦型の画面（上：会社名と回のタイトル／中：ゲーム／下：解説テロップ）。オープニング・スタンプ・エンディングもここで描く |
 | `vclock.js` | ゲームの時計（`performance.now`・`requestAnimationFrame`・`setTimeout`）をコマ送りに差し替える。音は `OfflineAudioContext` に録音して WAV にする |
 | `director.mjs` | 1コマずつ進めてスクリーンショット → ffmpeg。自動操縦（経路をなめらかに歩く）、早送り・スロー、テロップ・効果音の API |
+| `narration.md` | ナレーション（声）の台本。各場面の時間・画面・読む文・文字数 |
 | `episodes.mjs` | 各回の台本。テロップは `**黄色**`・`!!赤!!`・`++緑++`、改行は `\n` |
 
 - コマ送りなので、パソコンが遅くても動画はなめらかです（ソフトウェア描画でも 30fps の映像になる）。
