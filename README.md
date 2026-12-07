@@ -281,11 +281,56 @@ DISASTER PREP JAPAN｜実践防災・あんしんラボ
 
 目安タイム（自動テストのロボット操作。人はおよそ1.5倍）：装備なし 約68秒・1つ 約65〜70秒・2つ 約64〜72秒（人なら100秒前後〜120秒ギリギリ。S+ はノーミス＆80秒以内）
 
+## 公開・講義での配布
+
+公開 URL（GitHub Pages）：`https://dpj-lab.github.io/kiken-game/`
+
+| ページ | URL |
+|---|---|
+| 2D版 リビング編 | `https://dpj-lab.github.io/kiken-game/` |
+| 3D おうち編 | `https://dpj-lab.github.io/kiken-game/3d.html` |
+| 3D 通学路編（合言葉） | `https://dpj-lab.github.io/kiken-game/tsugakuro.html` |
+| 3D 保育室編（合言葉） | `https://dpj-lab.github.io/kiken-game/hoikushitsu.html` |
+| 完全避難チャレンジ | `https://dpj-lab.github.io/kiken-game/hinan.html` |
+| **講師用ガイド** | `https://dpj-lab.github.io/kiken-game/guide.html` |
+
+### 公開のしかた（GitHub Pages）
+
+1. リポジトリの **Settings → Pages** で、Source を「Deploy from a branch」、Branch を **`main`**・フォルダを **`/ (root)`** にして Save します（初回だけ）。
+2. 変更は作業用ブランチ → プルリクエスト → **Merge** で `main` に入れます。1〜数分で自動的に公開されます（進み具合は Actions タブの「pages build and deployment」）。
+3. 公開 URL を開いて確認します。古い表示のままなら再読み込みしてください。
+
+### 講師用ガイド（`guide.html`）
+
+講義・研修で配る資料をそのまま作れるページです（印刷すると A4 の配布資料になります）。
+
+- 教材ごとの URL と **QR コード**（開いている URL をもとにその場で作るので、独自ドメインに移しても作り直し不要）
+- **合言葉つき QR コード**：ステージを選んで合言葉を入れると、端末の中で合言葉を照合してから `?code=` 付きの QR コードを作ります（合言葉は送信・保存しません）。PNG で保存もできます。
+- 90分講義の進め方（例）・対象別のステージの選び方・ふりかえりの問い・準備チェックリスト・便利な URL・困ったとき
+
+### オフライン対応（会場の Wi-Fi が弱いとき）
+
+- どれか1ページを一度開くと、**全ステージの画面・プログラム・Three.js を端末に保存**し、電波がなくても遊べます（`sw.js`）。受講者には事前に一度開いてもらうよう案内してください。講師用ガイドの右上に「この端末はオフラインでも使えます」と出れば準備完了です。
+- ページ（HTML）は毎回ネットワークを優先するので、更新はすぐ届きます。電波が弱く4秒以内に返事がないときだけ、保存版を表示します。
+- 表示がおかしいときは、URL に `?sw=0` を付けて開くと保存内容を消して元に戻せます。
+- 各ステージは「ホーム画面に追加」でアプリのように起動できます（アイコン・`assets/pwa/*.webmanifest`）。
+- 手元のサーバー（`localhost`）と自動テストでは、`?sw=1` を付けたときだけ有効になります（開発中に古い内容が残らないように）。
+
+### リンク共有のプレビュー（LINE・SNS・Teams など）
+
+各ページに OGP（タイトル・説明・1200×630 の画像 `assets/og/*.jpg`）を設定しています。画像は実際の3D画面を撮影して作っています（`node tools/make-og.mjs`。新しいステージを足したときに作り直す）。
+**独自ドメインに移すとき**は、各 HTML の `og:url`・`og:image`・`canonical` の `https://dpj-lab.github.io/kiken-game/` を新しい URL に置きかえてください（SNS のプレビューは絶対 URL が必要なため）。Settings → Pages の Custom domain に入力し、DNS に CNAME（`dpj-lab.github.io`）を設定します。
+
+### ファイルを変えたとき（開発者向け）
+
+1. JS・共通CSS を変えたら、これまでどおり `?v=` を全ファイルでそろえて上げる（CLAUDE.md 4章）
+2. **`node tools/update-sw.mjs`** を実行して、`sw.js` の保存一覧と VERSION を更新する（忘れると自動テスト `pwa.mjs` が失敗します）
+
 ## 動かし方
 
 ビルド不要です。静的ファイルだけで動きます。
 
-- **GitHub Pages**：リポジトリの Settings → Pages で、公開元をこのブランチの `/ (root)` に設定するだけで公開できます。
+- **GitHub Pages**：上の「公開のしかた」を参照してください。
 - **ローカル**：`index.html` をブラウザで開くか、簡易サーバーを起動します。
 
 ```bash
@@ -319,6 +364,17 @@ hinan.html              3D 番外編・完全避難チャレンジ（画面）
 3d/tsugakuro/           通学路編（game.js 本体・world.js 3D空間・data.js 文言と費用・textures.js 屋外テクスチャ）
 3d/hoikushitsu/         保育室編（game.js 本体・world.js 3D空間・data.js 文言・指導検査バッジと費用・textures.js 室内テクスチャ）
 3d/hinan/               完全避難チャレンジ編（game.js 本体・world.js 4エリアの3D空間・data.js 文言とランク・textures.js・config.js 合言葉の切り替え）
+guide.html              講師用ガイド（教材の QR・合言葉つき QR・授業の進め方。A4 印刷対応）
+404.html                見つからないページ（教材の一覧。深い URL でもリンクがずれない）
+sw.js                   オフライン対応（Service Worker。保存一覧は tools/update-sw.mjs が生成）
+assets/icons/           アプリアイコン（SVG・PNG・apple-touch-icon・maskable）
+assets/og/              リンク共有のプレビュー画像（1200×630。tools/make-og.mjs で作成）
+assets/pwa/             ステージごとの manifest（ホーム画面に追加）
+assets/vendor/qrcode.js QR コード生成ライブラリ（qrcode-generator 2.0.4・MIT）
+tools/update-sw.mjs     sw.js の保存一覧と VERSION を更新（--check で確認だけ）
+tools/make-og.mjs       OGP 画像を作り直す
+sitemap.xml             検索エンジン向けのページ一覧（Search Console に登録するときに使う）
+.github/workflows/      プルリクエストの軽いチェック（sw.js の保存一覧が最新か）
 tests/e2e/              自動テスト（Playwright）
 （3D版のUIスタイルは 3d.html 内の <style> に直接記述。外部CSSのキャッシュずれ対策）
 .nojekyll               GitHub Pages 用

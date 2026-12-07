@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1F4E47">
+  <meta name="robots" content="noindex">
+  <title>ページが見つかりません｜地震からにげろ！シリーズ</title>
+  <script>
+    /* GitHub Pages は、どの深さの URL でもこのページを返す。リンクや画像がずれないよう、
+       サイトの入り口（/kiken-game/ または独自ドメインの /）を基準にする */
+    (function () {
+      var m = location.pathname.match(/^(.*?\/kiken-game\/)/);
+      var b = document.createElement("base");
+      b.href = m ? m[1] : "/";
+      document.head.appendChild(b);
+    })();
+  </script>
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icons/icon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+  <style>
+:root {
+  --bg: #F6F4EF; --card: #FFFFFF; --card-soft: #F4F2EC; --line: #E4E0D6;
+  --ink: #1D2A2C; --ink-2: #44514F; --ink-3: #75807D;
+  --green: #1F4E47; --green-2: #2E6B60; --green-soft: #E6F0ED;
+  --navy: #1E2E48; --orange: #E46F2E; --orange-soft: #FCEBDF;
+  --r-lg: 20px; --r-md: 14px; --r-sm: 10px;
+  --shadow: 0 1px 2px rgba(20, 40, 38, .06), 0 6px 18px rgba(20, 40, 38, .08);
+  --shadow-lg: 0 2px 6px rgba(20, 40, 38, .08), 0 18px 48px rgba(20, 40, 38, .14);
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  min-height: 100vh; background: var(--bg); color: var(--ink);
+  font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+  line-height: 1.7; -webkit-text-size-adjust: 100%;
+  padding: calc(24px + var(--st)) calc(16px + var(--sr)) calc(24px + var(--sb)) calc(16px + var(--sl));
+  display: flex; align-items: center; justify-content: center;
+}
+svg.ic { width: 24px; height: 24px; flex-shrink: 0; max-width: 48px; max-height: 48px; }
+.card {
+  width: 100%; max-width: 760px; background: var(--card); border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg); padding: 32px 32px 26px;
+}
+.brand { display: flex; align-items: center; gap: 12px; color: var(--green); }
+.brand img { width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0; }
+.brand b { display: block; font-size: 13px; letter-spacing: .14em; }
+.brand span { display: block; font-size: 12px; color: var(--ink-2); }
+.code { margin: 22px 0 0; font-size: 13px; font-weight: 700; letter-spacing: .12em; color: var(--orange); }
+h1 { margin: 2px 0 6px; font-size: 26px; line-height: 1.4; color: var(--navy); }
+.lead { margin: 0 0 20px; color: var(--ink-2); font-size: 15px; }
+.games { list-style: none !important; padding-left: 0; margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.games a {
+  display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 10px 14px;
+  border: 1.5px solid var(--line); border-radius: var(--r-md); color: var(--ink); text-decoration: none;
+  background: var(--card); transition: border-color .15s, background .15s;
+}
+.games a:hover, .games a:focus-visible { border-color: var(--green-2); background: var(--green-soft); outline: none; }
+.games .tile { width: 40px; height: 40px; border-radius: var(--r-sm); background: var(--green-soft); color: var(--green); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.games .t { display: block; font-weight: 700; font-size: 15px; line-height: 1.4; }
+.games .s { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--ink-3); line-height: 1.4; }
+.games .s svg.ic { width: 14px; height: 14px; }
+.foot { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13.5px; }
+.foot a { color: var(--green-2); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 600px) {
+  .card { padding: 24px 18px 20px; }
+  h1 { font-size: 22px; }
+  .games { grid-template-columns: 1fr; }
+}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand"><img src="assets/icons/icon-192.png" alt="" width="40" height="40"><div><b>DISASTER PREP JAPAN</b><span>実践防災・あんしんラボ</span></div></div>
+    <p class="code">404 NOT FOUND</p>
+    <h1>ページが見つかりません</h1>
+    <p class="lead">URL が変わったか、入力をまちがえたかもしれません。下の一覧から遊びたい教材を選んでください。</p>
+    <ul class="games">
+      <li><a href="index.html"><span class="tile"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 11l9-8 9 8 M5 9.5V21h14V9.5 M10 21v-6h4v6"/></svg></span><span><span class="t">おうちの危険をさがせ！</span><span class="s">リビング編（2D・親子向け）</span></span></a></li>
+      <li><a href="3d.html"><span class="tile"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12h3l2-5 3 10 3-14 3 12 2-3h4"/></svg></span><span><span class="t">地震からにげろ！おうち編</span><span class="s">3D・3部構成</span></span></a></li>
+      <li><a href="tsugakuro.html"><span class="tile"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 19a2 2 0 100-4 2 2 0 000 4z M18 9a2 2 0 100-4 2 2 0 000 4z M6 15V9a4 4 0 014-4h2 M18 9v6a4 4 0 01-4 4h-2"/></svg></span><span><span class="t">地震からにげろ！通学路編</span><span class="s"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11h12v10H6z M8.5 11V7.5a3.5 3.5 0 017 0V11 M12 15v2.5"/></svg><span>3D・合言葉で解放</span></span></span></a></li>
+      <li><a href="hoikushitsu.html"><span class="tile"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 13h8v8H3z M13 13h8v8h-8z M8 3h8v8H8z"/></svg></span><span><span class="t">地震からにげろ！保育室編</span><span class="s"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11h12v10H6z M8.5 11V7.5a3.5 3.5 0 017 0V11 M12 15v2.5"/></svg><span>3D・保育者向け・合言葉で解放</span></span></span></a></li>
+      <li><a href="hinan.html"><span class="tile"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 22a8 8 0 100-16 8 8 0 000 16z M12 10v4.5 M10 2h4 M18.5 6.5l1.5-1.5"/></svg></span><span><span class="t">完全避難チャレンジ</span><span class="s">番外編・高難度タイムアタック</span></span></a></li>
+      <li><a href="guide.html"><span class="tile"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3h6v3H9z M7 4.5H5.5A1.5 1.5 0 004 6v14.5A1.5 1.5 0 005.5 22h13a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H17 M8 13l2.5 2.5L16 10 M8 18.5h8"/></svg></span><span><span class="t">講師用ガイド</span><span class="s">URL・QRコード・授業の進め方</span></span></a></li>
+    </ul>
+    <div class="foot"><a href="index.html">トップページへ</a><a href="guide.html">講師用ガイド</a></div>
+  </main>
+</body>
+</html>
