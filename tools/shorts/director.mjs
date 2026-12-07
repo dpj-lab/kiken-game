@@ -90,6 +90,7 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
   const ffDone = new Promise((res) => ff.on("close", res));
 
   // ---- 監督（エピソードの台本から呼ぶ） ----
+  const cues = []; // ナレーション台本づくり用：テロップ・スタンプが出た時刻
   const ov = { op: null, ed: null, cap: "", capT: 0, note: null, stamp: null, focus: null, speed: null };
   let t = 0;
   let frames = 0;
@@ -122,9 +123,9 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
       return false;
     },
     state: () => gf.evaluate(() => window.__g3d.state),
-    cap(text) { if (ov.cap !== text) { ov.cap = text; ov.capT = t; if (text) D.sfx("pop"); } },
+    cap(text) { if (ov.cap !== text) { ov.cap = text; ov.capT = t; cues.push({ t: +t.toFixed(2), type: "テロップ", text: text || "（消える）" }); if (text) D.sfx("pop"); } },
     note(text) { ov.note = text ? { text, t } : null; },
-    stamp(kind, big, sub = "") { ov.stamp = kind ? { kind, big, sub, t } : null; },
+    stamp(kind, big, sub = "") { ov.stamp = kind ? { kind, big, sub, t } : null; if (kind) cues.push({ t: +t.toFixed(2), type: "スタンプ", text: big }); },
     speed(label, slow = false) { ov.speed = label ? { label, slow } : null; },
     sfx: (name) => gf.evaluate((n) => window.__sfx[n](), name),
     /** 経路を歩かせて、着くか状態が変わるまで進める */
@@ -141,6 +142,7 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
 
   await ep.script(D);
   const total = t;
+  fs.writeFileSync(out.replace(/\.mp4$/, ".cues.json"), JSON.stringify({ id: ep.id, total: +total.toFixed(2), cues }, null, 2));
   ff.stdin.end();
   await ffDone;
   process.stdout.write("\n");
