@@ -36,7 +36,8 @@ node tools/shorts/make.mjs shelf --draft    # 確認用（540×960・10fps。1�
 
 | ファイル | 役割 |
 |---|---|
-| `studio.html` | 縦型の画面（上：会社名と回のタイトル／中：ゲーム／下：解説テロップ）。オープニング・スタンプ・エンディングもここで描く |
+| `studio.html` | 縦型の画面（上：会社名と回のタイトル／中：ゲーム／下：解説テロップ）。オープニング・スタンプ・エンディングもここで描く。会社のベースデザイン（ディープネイビー × セージグリーン、方眼のライトグリッド、社名はセリフ体）に合わせている |
+| `brand/` | 会社ロゴ（ロゴ・名刺データシートのメインロゴから切り出した透過PNG）：`logo-full.png`（明るい背景用の全体ロゴ）、`crest-light.png`（ネイビー背景用の紋章）、`crest-dark.png`（明るい背景用の紋章） |
 | `vclock.js` | ゲームの時計（`performance.now`・`requestAnimationFrame`・`setTimeout`）をコマ送りに差し替える。音は `OfflineAudioContext` に録音して WAV にする |
 | `director.mjs` | 1コマずつ進めてスクリーンショット → ffmpeg。自動操縦（経路をなめらかに歩く）、早送り・スロー、テロップ・効果音の API |
 | `narration.md` | ナレーション（声）の台本。各場面の時間・画面・読む文・文字数 |
