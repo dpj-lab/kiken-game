@@ -77,6 +77,7 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
   await gf.addStyleTag({ content: HIDE_CSS });
   await gf.evaluate(PILOT);
   await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0));
   await gf.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(500);
   await gf.evaluate(() => window.__vmanual());

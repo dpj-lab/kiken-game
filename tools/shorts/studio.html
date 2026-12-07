@@ -3,105 +3,119 @@
 <head>
 <meta charset="utf-8">
 <title>切り抜き動画スタジオ（録画用）</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Noto+Serif+JP:wght@600;700;900&display=block">
 <style>
+/* 会社のベースデザイン（ロゴ・名刺データ）に合わせる
+   ディープネイビー × セージグリーン × 方眼のライトグリッド、社名はセリフ体 */
 :root {
-  --navy: #1E2E48; --navy-2: #15223a; --green: #1F4E47; --green-2: #2E6B60; --orange: #E46F2E; --amber: #F2B441;
-  --red: #C8402E; --ink: #1D2A2C; --bg: #F6F4EF;
-  --font: "Noto Sans JP", system-ui, sans-serif;
+  --navy: #0D2139; --navy-deep: #081A2C; --navy-2: #13294A;
+  --sage: #6F897C; --sage-d: #4F6E61; --sage-l: #A8C4B7; --sage-xl: #D3E3DB;
+  --mint: #F0F9F8; --ink: #0D2139; --ink-2: #4C5D5A;
+  --red: #C8473B; --red-l: #FF8676; --ok: #8FD3B4;
+  --sans: "Noto Sans JP", system-ui, sans-serif;
+  --serif: "Noto Serif JP", "Hiragino Mincho ProN", serif;
+  --grid-dark: linear-gradient(rgba(168,196,183,0.075) 1px, transparent 1px) 0 0 / 36px 36px,
+               linear-gradient(90deg, rgba(168,196,183,0.075) 1px, transparent 1px) 0 0 / 36px 36px;
+  --grid-light: linear-gradient(rgba(13,33,57,0.055) 1px, transparent 1px) 0 0 / 30px 30px,
+                linear-gradient(90deg, rgba(13,33,57,0.055) 1px, transparent 1px) 0 0 / 30px 30px;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 720px; height: 1280px; overflow: hidden; background: var(--navy-2); font-family: var(--font); color: #fff; }
+html, body { width: 720px; height: 1280px; overflow: hidden; background: var(--navy-deep); font-family: var(--sans); color: #fff; }
 body { position: relative; }
-svg.ic { width: 28px; height: 28px; flex-shrink: 0; max-width: 48px; max-height: 48px; }
+img { display: block; }
 
-/* ---- 上：会社名と回のタイトル ---- */
-.head { position: absolute; left: 0; right: 0; top: 0; height: 236px; padding: 30px 36px 0;
-  background: linear-gradient(180deg, #1b2b45 0%, #15223a 100%); }
-.brand { display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 700; letter-spacing: 0.04em; color: #dfe6ee; }
-.brand .mark { width: 40px; height: 40px; border-radius: 11px; background: var(--green); display: grid; place-items: center; }
-.brand .mark svg { width: 26px; height: 26px; }
-.brand small { display: block; font-size: 14px; font-weight: 500; color: #9fb0c4; letter-spacing: 0.06em; margin-top: 1px; }
-.ep { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
-.ep .no { font-size: 17px; font-weight: 900; color: var(--navy-2); background: var(--amber); padding: 4px 12px; border-radius: 8px; letter-spacing: 0.04em; }
-.ep .series { font-size: 17px; font-weight: 700; color: #b9c6d6; }
-.title { margin-top: 10px; font-size: 44px; font-weight: 900; line-height: 1.22; letter-spacing: 0.01em; }
-.title em { font-style: normal; color: var(--orange); }
+/* ---- 上：会社名と回のタイトル（名刺の裏面：ディープネイビー＋方眼） ---- */
+.head { position: absolute; left: 0; right: 0; top: 0; height: 236px; padding: 24px 36px 0; background: var(--grid-dark), var(--navy-deep); }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand img { width: 50px; height: 56px; object-fit: contain; }
+.brand .wm { font-family: var(--serif); font-size: 22px; font-weight: 700; letter-spacing: 0.06em; color: #F2F7F6; line-height: 1.15; }
+.brand .wm small { display: block; font-family: var(--sans); font-size: 14px; font-weight: 500; color: var(--sage-l); letter-spacing: 0.12em; margin-top: 3px; }
+.ep { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.ep .no { font-family: var(--serif); font-size: 18px; font-weight: 900; color: var(--navy-deep); background: var(--sage-l); padding: 2px 12px; border-radius: 6px; letter-spacing: 0.04em; }
+.ep .series { font-size: 17px; font-weight: 700; color: var(--sage-l); letter-spacing: 0.04em; }
+.title { margin-top: 8px; font-family: var(--serif); font-size: 46px; font-weight: 900; line-height: 1.22; letter-spacing: 0.02em; color: #fff; }
+.title em { font-style: normal; color: #fff; background: linear-gradient(transparent 66%, rgba(111,137,124,0.75) 66%); padding: 0 2px; }
 
-/* ---- 中：ゲーム画面 ---- */
-.screen { position: absolute; left: 0; top: 236px; width: 720px; height: 640px; overflow: hidden; background: #000; }
-.screen iframe { width: 720px; height: 640px; border: 0; display: block; }
-.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06); }
+/* ---- 中：ゲーム画面（上下にセージの細線） ---- */
+.screen { position: absolute; left: 0; top: 236px; width: 720px; height: 640px; overflow: hidden; background: #000;
+  border-top: 3px solid var(--sage); border-bottom: 3px solid var(--sage); }
+.screen iframe { width: 720px; height: 634px; border: 0; display: block; }
 
 /* 早送り・スローの表示 */
-.speed { position: absolute; left: 18px; bottom: 18px; display: none; align-items: center; gap: 8px; padding: 8px 14px 8px 12px;
-  border-radius: 10px; background: rgba(10,16,24,0.72); font-size: 20px; font-weight: 900; letter-spacing: 0.06em; }
+.speed { position: absolute; left: 18px; bottom: 18px; display: none; align-items: center; gap: 8px; padding: 7px 14px 7px 12px;
+  border-radius: 8px; background: rgba(8,26,44,0.8); border: 1.5px solid rgba(168,196,183,0.55); font-size: 20px; font-weight: 900; letter-spacing: 0.08em; color: var(--sage-xl); }
 .speed.on { display: flex; }
 .speed svg { width: 30px; height: 20px; }
 
-/* スタンプ（ミス！・クリア！・よーい） */
+/* スタンプ（よーい・スタート！・ミス！・クリア！） */
 .stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none;
   font-weight: 900; white-space: nowrap; text-align: center; transition: none; }
 .stamp.on { opacity: 1; }
-.stamp .big { display: block; font-size: 112px; line-height: 1; letter-spacing: 0.02em; -webkit-text-stroke: 10px var(--navy-2); paint-order: stroke fill; }
-.stamp .sub { display: inline-block; margin-top: 14px; font-size: 30px; padding: 8px 20px; border-radius: 12px; background: var(--navy-2); }
+.stamp .big { display: block; font-size: 112px; line-height: 1; letter-spacing: 0.02em; -webkit-text-stroke: 11px var(--navy-deep); paint-order: stroke fill; }
+.stamp .sub { display: inline-block; margin-top: 14px; font-size: 30px; padding: 8px 20px; border-radius: 10px; background: var(--navy-deep); }
 .stamp.ready .big { color: #fff; }
-.stamp.go .big { color: var(--amber); font-size: 128px; }
-.stamp.miss .big { color: #ff5a44; }
+.stamp.go .big { color: var(--sage-xl); font-size: 128px; }
+.stamp.miss .big { color: #F0614F; }
 .stamp.miss { top: 15%; }
-.stamp.clear .big { color: #6fe0b8; }
+.stamp.clear .big { color: var(--ok); }
 
-/* 赤い枠（危ない場所に注目） */
-.focus { position: absolute; border: 6px solid #ff5a44; border-radius: 18px; opacity: 0; box-shadow: 0 0 0 4px rgba(255,90,68,0.25); pointer-events: none; }
+/* 注目枠 */
+.focus { position: absolute; border: 6px solid var(--red-l); border-radius: 16px; opacity: 0; pointer-events: none; }
 .focus.on { opacity: 1; }
-.focus .lb { position: absolute; left: -6px; top: -46px; background: #ff5a44; color: #fff; font-size: 22px; font-weight: 900; padding: 4px 12px; border-radius: 8px; white-space: nowrap; }
-.focus.ok { border-color: #6fe0b8; box-shadow: 0 0 0 4px rgba(111,224,184,0.25); }
-.focus.ok .lb { background: #2E6B60; }
+.focus .lb { position: absolute; left: -6px; top: -46px; background: var(--red); color: #fff; font-size: 22px; font-weight: 900; padding: 4px 12px; border-radius: 8px; white-space: nowrap; }
+.focus.ok { border-color: var(--ok); }
+.focus.ok .lb { background: var(--sage-d); }
 
-/* ---- 下：解説テロップ ---- */
-.talk { position: absolute; left: 0; right: 0; top: 876px; height: 404px; padding: 30px 36px 0; background: var(--navy-2); }
-.who { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; color: #9fb0c4; letter-spacing: 0.08em; }
-.who i { width: 10px; height: 10px; border-radius: 50%; background: var(--orange); display: block; }
-.cap { margin-top: 14px; min-height: 150px; font-size: 40px; font-weight: 900; line-height: 1.42; letter-spacing: 0.01em; }
-.cap em { font-style: normal; color: var(--amber); }
-.cap .red { color: #ff7a66; }
-.cap .grn { color: #6fe0b8; }
+/* ---- 下：解説テロップ（名刺の表面：ライトグリッド＋左の縦ライン） ---- */
+.talk { position: absolute; left: 0; right: 0; top: 876px; height: 404px; padding: 28px 40px 0 52px; background: var(--grid-light), var(--mint); color: var(--ink); }
+.talk::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: var(--navy); }
+.talk::after { content: ""; position: absolute; left: 18px; top: 0; bottom: 0; width: 5px; background: var(--sage); }
+.who { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; color: var(--sage-d); letter-spacing: 0.14em; }
+.who i { width: 22px; height: 2px; background: var(--sage); display: block; }
+.cap { margin-top: 12px; min-height: 150px; font-size: 41px; font-weight: 900; line-height: 1.45; letter-spacing: 0.01em; color: var(--ink); }
+.cap em { font-style: normal; color: var(--navy); background: linear-gradient(transparent 62%, rgba(111,137,124,0.38) 62%); padding: 0 2px; }
+.cap .red { color: var(--red); }
+.cap .grn { color: var(--sage-d); }
 .cap .line { display: block; }
-.cap.pop .line { animation: none; }
-.note { position: absolute; left: 36px; right: 36px; bottom: 96px; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 14px;
-  background: rgba(255,255,255,0.07); font-size: 22px; font-weight: 700; color: #dfe6ee; line-height: 1.45; opacity: 0; }
-.note.on { opacity: 1; }
-.note svg { width: 30px; height: 30px; color: var(--amber); }
-.bar { position: absolute; left: 36px; right: 36px; bottom: 52px; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; }
-.bar i { display: block; height: 100%; width: 0; background: var(--orange); }
-.foot { position: absolute; left: 36px; right: 36px; bottom: 16px; display: flex; justify-content: space-between; font-size: 15px; font-weight: 500; color: #7f91a8; letter-spacing: 0.04em; }
+.note { position: absolute; left: 52px; right: 40px; bottom: 96px; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 12px;
+  background: #fff; border: 1px solid rgba(13,33,57,0.1); font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.45; opacity: 0; }
+.note svg { width: 30px; height: 30px; color: var(--sage-d); }
+.bar { position: absolute; left: 52px; right: 40px; bottom: 54px; height: 5px; border-radius: 3px; background: rgba(13,33,57,0.1); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--sage); }
+.foot { position: absolute; left: 52px; right: 40px; bottom: 16px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 500; color: var(--ink-2); letter-spacing: 0.04em; }
+.foot .serif { font-family: var(--serif); font-weight: 700; color: var(--navy); letter-spacing: 0.08em; }
 
-/* ---- 全面：オープニング・エンディング ---- */
+/* ---- 全面：オープニング（ライトグリッド＋メインロゴ）・エンディング（ネイビー） ---- */
 .full { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-  background: radial-gradient(120% 80% at 50% 30%, #24395a 0%, #15223a 60%, #0f1a2d 100%); opacity: 0; pointer-events: none; padding: 0 48px; }
+  opacity: 0; pointer-events: none; padding: 0 52px; }
 .full.on { opacity: 1; }
-.op .logo { width: 108px; height: 108px; border-radius: 28px; background: var(--green); display: grid; place-items: center; box-shadow: 0 20px 60px rgba(0,0,0,0.35); }
-.op .logo svg { width: 64px; height: 64px; max-width: 64px; max-height: 64px; }
-.op .co { margin-top: 26px; font-size: 30px; font-weight: 900; letter-spacing: 0.08em; }
-.op .co2 { margin-top: 8px; font-size: 24px; font-weight: 700; color: #b9c6d6; letter-spacing: 0.1em; }
-.op .rule { width: 80px; height: 4px; border-radius: 2px; background: var(--orange); margin: 34px auto 30px; }
-.op .q { font-size: 54px; font-weight: 900; line-height: 1.3; }
-.op .q em { font-style: normal; color: var(--orange); }
-.op .tag { margin-top: 22px; font-size: 24px; font-weight: 700; color: var(--amber); letter-spacing: 0.06em; }
+.op { background: var(--grid-light), var(--mint); color: var(--ink); }
+.op::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: var(--navy); }
+.op::after { content: ""; position: absolute; left: 21px; top: 0; bottom: 0; width: 6px; background: var(--sage); }
+.op .logo { width: 400px; height: auto; }
+.op .rule { width: 72px; height: 3px; background: var(--sage); margin: 44px auto 34px; }
+.op .q { font-family: var(--serif); font-size: 54px; font-weight: 900; line-height: 1.38; color: var(--navy); }
+.op .q em { font-style: normal; background: linear-gradient(transparent 64%, rgba(111,137,124,0.4) 64%); }
+.op .tag { margin-top: 24px; font-size: 23px; font-weight: 700; color: var(--sage-d); letter-spacing: 0.12em; }
 
-.ed .k { font-size: 22px; font-weight: 700; color: var(--amber); letter-spacing: 0.12em; }
-.ed .lesson { margin-top: 18px; font-size: 46px; font-weight: 900; line-height: 1.38; }
-.ed .lesson em { font-style: normal; color: #6fe0b8; }
-.ed .tip { margin-top: 30px; width: 100%; padding: 22px 24px; border-radius: 18px; background: rgba(255,255,255,0.08); text-align: left; display: flex; gap: 14px; align-items: flex-start; }
-.ed .tip svg { width: 34px; height: 34px; color: var(--amber); margin-top: 3px; }
-.ed .tip span em { font-style: normal; color: var(--amber); }
-.ed .tip b { display: block; font-size: 20px; color: var(--amber); letter-spacing: 0.08em; }
-.ed .tip span { display: block; margin-top: 4px; font-size: 27px; font-weight: 700; line-height: 1.5; }
-.ed .next { margin-top: 34px; font-size: 24px; font-weight: 700; color: #b9c6d6; }
+.ed { background: var(--grid-dark), radial-gradient(110% 70% at 50% 35%, #12294a 0%, #0A1C31 55%, #06121F 100%); }
+.ed .k { font-size: 22px; font-weight: 700; color: var(--sage-l); letter-spacing: 0.2em; display: flex; align-items: center; gap: 14px; }
+.ed .k::before, .ed .k::after { content: ""; width: 34px; height: 1.5px; background: var(--sage); }
+.ed .lesson { margin-top: 20px; font-family: var(--serif); font-size: 48px; font-weight: 900; line-height: 1.42; }
+.ed .lesson em { font-style: normal; color: var(--sage-l); }
+.ed .tip { margin-top: 34px; width: 100%; padding: 22px 26px; border-radius: 12px; background: rgba(240,249,248,0.06); border: 1px solid rgba(168,196,183,0.35); text-align: left; display: flex; gap: 16px; align-items: flex-start; }
+.ed .tip svg { width: 34px; height: 34px; color: var(--sage-l); margin-top: 3px; flex-shrink: 0; }
+.ed .tip span em { font-style: normal; color: var(--sage-l); }
+.ed .tip b { display: block; font-size: 19px; color: var(--sage-l); letter-spacing: 0.12em; }
+.ed .tip span { display: block; margin-top: 6px; font-size: 27px; font-weight: 700; line-height: 1.5; color: #F2F7F6; }
+.ed .next { margin-top: 34px; font-size: 24px; font-weight: 700; color: var(--sage-xl); }
 .ed .next b { color: #fff; }
-.ed .brand2 { position: absolute; bottom: 64px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 20px; font-weight: 900; letter-spacing: 0.08em; }
-.ed .brand2 small { font-size: 17px; font-weight: 700; color: #9fb0c4; letter-spacing: 0.1em; }
-.ed .play { margin-top: 18px; font-size: 19px; font-weight: 700; color: #dfe6ee; padding: 8px 18px; border: 2px solid rgba(255,255,255,0.25); border-radius: 999px; }
+.ed .brand2 { position: absolute; bottom: 58px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; }
+.ed .brand2 .lock { display: flex; align-items: center; gap: 14px; }
+.ed .brand2 img { width: 54px; height: 60px; object-fit: contain; }
+.ed .brand2 .wm { text-align: left; font-family: var(--serif); font-size: 23px; font-weight: 700; letter-spacing: 0.06em; color: #F2F7F6; line-height: 1.2; }
+.ed .brand2 .wm small { display: block; font-family: var(--sans); font-size: 15px; font-weight: 500; color: var(--sage-l); letter-spacing: 0.12em; margin-top: 3px; }
+.ed .play { margin-top: 20px; font-size: 19px; font-weight: 700; color: var(--sage-xl); padding: 8px 20px; border: 1.5px solid rgba(168,196,183,0.5); border-radius: 999px; letter-spacing: 0.06em; }
 </style>
 </head>
 <body>
@@ -115,8 +129,8 @@ svg.ic { width: 28px; height: 28px; flex-shrink: 0; max-width: 48px; max-height:
 
 <div class="head">
   <div class="brand">
-    <span class="mark"><svg width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-house"/></svg></span>
-    <span>DISASTER PREP JAPAN<small>実践防災・あんしんラボ</small></span>
+    <img src="brand/crest-light.png" width="50" height="56" alt="">
+    <span class="wm">DISASTER PREP JAPAN<small>実践防災・あんしんラボ</small></span>
   </div>
   <div class="ep"><span class="no" id="ep-no">#1</span><span class="series">地震からにげろ！ おうち防災RPG</span></div>
   <div class="title" id="ep-title">タイトル</div>
@@ -134,13 +148,11 @@ svg.ic { width: 28px; height: 28px; flex-shrink: 0; max-width: 48px; max-height:
   <div class="cap" id="cap"></div>
   <div class="note" id="note"><svg width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bulb"/></svg><span id="note-t"></span></div>
   <div class="bar"><i id="bar"></i></div>
-  <div class="foot"><span>ブラウザで遊べる3D防災教材</span><span id="foot-r">おうち編・子ども目線100cm</span></div>
+  <div class="foot"><span class="serif">DISASTER PREP JAPAN</span><span id="foot-r">ブラウザで遊べる3D防災教材</span></div>
 </div>
 
 <div class="full op" id="op">
-  <div class="logo"><svg width="64" height="64" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-house"/></svg></div>
-  <div class="co">DISASTER PREP JAPAN</div>
-  <div class="co2">実践防災・あんしんラボ</div>
+  <img class="logo" src="brand/logo-full.png" width="400" height="288" alt="DISASTER PREP JAPAN 実践防災・あんしんラボ">
   <div class="rule"></div>
   <div class="q" id="op-q"></div>
   <div class="tag" id="op-tag"></div>
@@ -151,7 +163,10 @@ svg.ic { width: 28px; height: 28px; flex-shrink: 0; max-width: 48px; max-height:
   <div class="lesson" id="ed-lesson"></div>
   <div class="tip"><svg width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bulb"/></svg><div><b>地震の前にできること</b><span id="ed-tip"></span></div></div>
   <div class="next" id="ed-next"></div>
-  <div class="brand2">DISASTER PREP JAPAN<small>実践防災・あんしんラボ</small><span class="play">ブラウザで今すぐ遊べます</span></div>
+  <div class="brand2">
+    <div class="lock"><img src="brand/crest-light.png" width="54" height="60" alt=""><span class="wm">DISASTER PREP JAPAN<small>実践防災・あんしんラボ</small></span></div>
+    <span class="play">ブラウザで今すぐ遊べます</span>
+  </div>
 </div>
 
 <script>
