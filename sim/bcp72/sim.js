@@ -7,12 +7,12 @@
  *  - テスト用フック：window.__bcp
  * ========================================================= */
 import { svg, injectSprite } from "../../3d/icons.js?v=20261207";
-import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, END_H, STAFF, FLOOR2, BASIS, CFG, CUSTOM, KIDS_TOTAL } from "./data.js?v=20261216";
-import { FIELDS, DEFAULTS, validate, saveAndReload, clearAndReload, loadSaved } from "./settings.js?v=20261216";
+import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, END_H, STAFF, FLOOR2, BASIS, CFG, CUSTOM, KIDS_TOTAL } from "./data.js?v=20261217";
+import { FIELDS, DEFAULTS, validate, saveAndReload, clearAndReload, loadSaved } from "./settings.js?v=20261217";
 import {
   clockOf, hourOf, darkness, isNight, KIDS, PARENTS, kidPlace, parentPlace, staffAt, carrying, stockAt,
   SIM, DT, ALL_EVENTS, SHORTAGES, summary, kidsByAge, needStaff, NEEDS, LIFE,
-} from "./model.js?v=20261216";
+} from "./model.js?v=20261217";
 
 const furi = (s) => String(s).replace(/\{([^|{}]+)\|([^{}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
 const $ = (id) => document.getElementById(id);

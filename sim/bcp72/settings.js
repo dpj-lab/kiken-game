@@ -22,7 +22,7 @@ export const FIELDS = [
   { key: "k5", group: "kids", label: "5歳", unit: "名", def: 17, min: 0, max: 30 },
   { key: "care", group: "staff", label: "保育士", unit: "名", def: 16, min: 1, max: 40 },
   { key: "other", group: "staff", label: "保育士以外の職員", sub: "園長・主任・看護師・調理員・事務など", unit: "名", def: 7, min: 0, max: 12 },
-  { key: "water", group: "stock", label: "飲料水", unit: "L", def: 240, min: 0, max: 5000 },
+  { key: "water", group: "stock", label: "飲料水", unit: "L", def: 150, min: 0, max: 5000 },
   { key: "food", group: "stock", label: "非常食", unit: "食", def: 300, min: 0, max: 10000 },
   { key: "powder", group: "stock", label: "粉ミルク", unit: "回分", def: 36, min: 0, max: 1000 },
   { key: "liquid", group: "stock", label: "液体ミルク", unit: "本", def: 6, min: 0, max: 300 },

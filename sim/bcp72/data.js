@@ -7,7 +7,7 @@
  *  - 絵文字は使わない（CLAUDE.md 4章）
  * ========================================================= */
 
-import { current, DEFAULTS } from "./settings.js?v=20261216";
+import { current, DEFAULTS } from "./settings.js?v=20261217";
 
 /**
  * 自分の園の数字（はじめの画面「自分の園の数字を入れる」）。空欄の項目は教材の値

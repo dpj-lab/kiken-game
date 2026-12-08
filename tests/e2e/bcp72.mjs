@@ -168,7 +168,7 @@ for (const [name, vp, dev] of NARROW) {
   R.ok("72時間のどの時刻でも、備蓄と人数が正しい範囲", m.bad === 0, `${m.bad}`);
   R.ok("子ども：はじめ85名・18:00に30名・72時間後に0名", m.k0 === 85 && m.k75 === 30 && m.k72 === 0, `${m.k0}/${m.k75}/${m.k72}`);
   R.ok("出来事が時刻順", m.sorted);
-  R.ok("おむつ・簡易トイレが尽きる出来事がある。水（240L）は、子ども1.5L・大人3Lでは72時間もつ", ["diaper", "toilet"].every((k) => m.keys.includes(k)) && !m.keys.includes("water"), m.keys.join(","));
+  R.ok("おむつ・水・簡易トイレが尽きる出来事がある（水150Lは、子ども1.5L・大人3Lでは72時間もたない）", ["diaper", "water", "toilet"].every((k) => m.keys.includes(k)), m.keys.join(","));
   R.ok("なくなったら区へ要請する出来事がある（なくなった後に）・保育士不足の出来事がある", m.supply && m.keys.includes("staff") && m.shortage >= 1);
   R.ok("72時間のあいだ支援物資は届かない（備蓄は増えない）", m.noArrive);
   R.ok("最初は地震発生、最後は72時間", m.first === "地震発生" && m.last === 72);
@@ -341,7 +341,7 @@ for (const [name, vp, dev] of NARROW) {
   // 範囲外・数字以外は保存しない
   await page.click("#btn-settings");
   const ph = await page.evaluate(() => [...document.querySelectorAll("#st-form input")].map((i) => i.placeholder));
-  R.ok("入力欄のうすい字が教材の数字", ph.join(",") === "プレップ保育園,8,14,14,16,16,17,16,7,240,300,36,6,100,300", ph.join(","));
+  R.ok("入力欄のうすい字が教材の数字", ph.join(",") === "プレップ保育園,8,14,14,16,16,17,16,7,150,300,36,6,100,300", ph.join(","));
   await page.fill("#st-water", "abc");
   await page.fill("#st-k3", "99");
   await page.click("#st-apply");
@@ -429,7 +429,7 @@ for (const [name, vp, dev] of NARROW) {
   await page.addInitScript(() => localStorage.setItem("bcp72-settings-v1", JSON.stringify({ k0: 999, water: "x", care: 12 })));
   await page.goto(`${BASE}/bcp72.html`);
   await page.waitForFunction(() => window.__bcpReady === true);
-  R.ok("壊れた保存値：範囲外・文字は使わず、正しい値だけ使う", await page.evaluate(() => { const S = window.__bcp.settings.CFG; return S.k0 === 8 && S.water === 240 && S.care === 12; }));
+  R.ok("壊れた保存値：範囲外・文字は使わず、正しい値だけ使う", await page.evaluate(() => { const S = window.__bcp.settings.CFG; return S.k0 === 8 && S.water === 150 && S.care === 12; }));
   await page.context().close();
 }
 {

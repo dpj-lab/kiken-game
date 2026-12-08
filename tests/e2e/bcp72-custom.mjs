@@ -25,7 +25,7 @@ const CASES = [
   ["保育士以外の職員がいない園", { care: "12", other: "0" }],
   ["最大の園", { k0: "30", k1: "30", k2: "30", k3: "30", k4: "30", k5: "30", care: "40", other: "12", water: "5000", food: "10000", powder: "1000", liquid: "300", diaper: "5000", toilet: "10000" }],
 ];
-const DEF = { name: "プレップ保育園", k0: 8, k1: 14, k2: 14, k3: 16, k4: 16, k5: 17, care: 16, other: 7, water: 240, food: 300, powder: 36, liquid: 6, diaper: 100, toilet: 300 };
+const DEF = { name: "プレップ保育園", k0: 8, k1: 14, k2: 14, k3: 16, k4: 16, k5: 17, care: 16, other: 7, water: 150, food: 300, powder: 36, liquid: 6, diaper: 100, toilet: 300 };
 
 /** ページの中で、計算と画面を確かめる */
 const AUDIT = (want) => {
