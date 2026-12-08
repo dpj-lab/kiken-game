@@ -1,17 +1,17 @@
 /* =========================================================
  * 保育所72時間シミュレーション：画面（見取り図のアニメーション・数字・時間軸・出来事）
  *  受講者は判断を選ばない。72時間を早送りで「見る」。
- *  出来事（水がなくなった・支援物資が届いた など）の時刻で自動的に止まり、講師が説明してから「続ける」。
- *  - 見取り図は Canvas に描く（子ども・職員・保護者・支援のトラックが動く）
+ *  出来事（水がなくなった・区へ要請した など）の時刻で自動的に止まり、講師が説明してから「続ける」。
+ *  - 見取り図は Canvas に描く（子ども・職員・保護者が動く。72時間、支援物資は届かない）
  *  - 数字は model.js の計算結果を、その時刻で読むだけ（どこへ飛んでも同じ）
  *  - テスト用フック：window.__bcp
  * ========================================================= */
 import { svg, injectSprite } from "../../3d/icons.js?v=20261207";
-import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, SUPPLY, END_H, STAFF, FLOOR2, BASIS } from "./data.js?v=20261212";
+import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, END_H, STAFF, FLOOR2, BASIS } from "./data.js?v=20261213";
 import {
   clockOf, hourOf, darkness, isNight, KIDS, PARENTS, kidPlace, parentPlace, staffAt, carrying, stockAt,
-  SIM, DT, ALL_EVENTS, SHORTAGES, summary, kidsByAge, needStaff,
-} from "./model.js?v=20261212";
+  SIM, DT, ALL_EVENTS, SHORTAGES, summary, kidsByAge, needStaff, NEEDS,
+} from "./model.js?v=20261213";
 
 const furi = (s) => String(s).replace(/\{([^|{}]+)\|([^{}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
 const $ = (id) => document.getElementById(id);
@@ -272,7 +272,9 @@ function setSpeed(n) {
 }
 
 /* ---------- 出来事のカード ---------- */
-const KIND = { info: "ようす", warn: "注意", bad: "足りない", good: "よい知らせ", supply: "支援" };
+/** 区への要請（なくなったあとに要請する。72時間のあいだは届かない） */
+const REQS = summary().requests;
+const KIND = { info: "ようす", warn: "注意", bad: "足りない", good: "よい知らせ", supply: "要請" };
 function showEvent(i) {
   S.shown = i;
   const e = ALL_EVENTS[i];
@@ -516,18 +518,10 @@ function drawMap(time) {
   if (checked) { brokenWindow(c, PLACES.r3); fallenLight(c, PLACES.play2); }
   if (h >= 0.01) tr("kitchen", "給食停止", "#75807D");
   if (isNight(h) && h > 1) tr("hall", "子どもが眠る", "#4A57A6");
-  // 支援物資：玄関に積まれて通路がふさがる
-  const boxes = h >= SUPPLY.h ? Math.floor(clamp((h - SUPPLY.h) / 0.8, 0, 1) * 12) : 0;
-  if (boxes > 0) {
-    const e = PLACES.entrance;
-    for (let i = 0; i < boxes; i++) {
-      const bx = e.x + 6.8 + (i % 4) * 1.7, by = e.y + 3.6 + Math.floor(i / 4) * 1.7;
-      c.fillStyle = "#C9A46A"; c.fillRect(X(bx), Y(by), L(1.45), L(1.45));
-      c.strokeStyle = "#9C7A43"; c.lineWidth = L(0.15); c.strokeRect(X(bx), Y(by), L(1.45), L(1.45));
-    }
-    rr(c, X(e.x), Y(e.y), L(e.w), L(e.h), L(0.8)); c.strokeStyle = "#C8402E"; c.lineWidth = L(0.45); c.stroke();
-    tag(c, "物資で通路がふさがる", e.x + e.w - 0.6, e.y + e.h - 3.1, "#C8402E", "#fff", true);
-  }
+  // 要請中：なくなって区へ要請したもの（72時間のあいだ届かない）
+  const req = REQS.filter((r) => r.h <= h).map((r) => r.label);
+  if (req.length) tag(c, `要請中：${req.join("・")}`, PLACES.office.x + 0.8, PLACES.office.y + PLACES.office.h - 3.0, "#4A57A6");
+
   // 備蓄倉庫：尽きた物の札
   const sk = stockAt(h);
   let ty = PLACES.storage.y + 3.4;
@@ -543,14 +537,7 @@ function drawMap(time) {
       c.strokeStyle = `rgba(228,111,46,${0.45 + 0.45 * p})`; c.lineWidth = L(0.7); c.stroke();
     }
   }
-  // トラック（支援物資）
-  if (h >= SUPPLY.h - 0.4 && h <= SUPPLY.h + 1.4) {
-    const t = h - (SUPPLY.h - 0.4);
-    const x = t < 0.4 ? -14 + (t / 0.4) * 65 : t < 1.0 ? 51 : 51 + ((t - 1.0) / 0.4) * 70;
-    rr(c, X(x), Y(58), L(11), L(4.6), L(0.7)); c.fillStyle = "#4A57A6"; c.fill();
-    rr(c, X(x + 8.2), Y(58.4), L(2.4), L(3.8), L(0.5)); c.fillStyle = "#2F3A7A"; c.fill();
-    label(c, "支援物資", x + 4, 60.6, "#fff", 1.4, "center", 700);
-  }
+
   // 動くもの（人の形：子どもは赤い帽子、保育士はピンクのエプロン）
   const nightNow = isNight(h) && h > 1;
   const order = AGENTS.filter((a) => !a.hidden).sort((p, q) => p.y - q.y);
@@ -657,7 +644,7 @@ function updatePanel(force) {
     const lv = o.out ? "bad" : o.rate <= 0 ? "ok" : o.hours < 6 ? "bad" : o.hours < 24 ? "warn" : "ok";
     setRow(`row-${k}`, lv);
     $(`v-${k}`).textContent = Math.round(o.left);
-    $(`v-${k}-sub`).textContent = o.out ? "なくなった" : o.rate <= 0 ? (k === "water" || k === "toilet") && h < 2.5 ? "水道が使える" : "使う人がいない" : `残り約${Math.floor(o.hours)}時間分`;
+    $(`v-${k}-sub`).textContent = o.out ? (REQS.some((r) => r.key === k && r.h <= h) ? "なくなった・要請中（届かない）" : "なくなった") : o.rate <= 0 ? (k === "water" || k === "toilet") && h < 2.5 ? "水道が使える" : "使う人がいない" : `残り約${Math.floor(o.hours)}時間分`;
     drawSpark(k);
   }
   drawTimeline();
@@ -778,7 +765,14 @@ function showResult() {
   const sm = summary();
   const rows = sm.runouts.map((r) => [r.h, `<tr class="lv-bad"><th>${clockOf(r.h)}</th><td>${r.label}がなくなった</td></tr>`]);
   sm.shortages.forEach((s) => rows.push([s.from, `<tr class="lv-warn"><th>${clockOf(s.from)}</th><td>保育士が足りない（${s.care}名／必要${s.need}名、${clockOf(s.to).replace(/^.日目 /, "")}まで）</td></tr>`]));
-  rows.push([SUPPLY.h, `<tr class="lv-warn"><th>${clockOf(SUPPLY.h)}</th><td>支援物資が届いた。${SUPPLY.note}</td></tr>`]);
+  sm.requests.forEach((r) => rows.push([r.h, `<tr class="lv-req"><th>${clockOf(r.h)}</th><td>区へ${r.label}を要請した（72時間のあいだ届かなかった）</td></tr>`]));
+  // どれくらいあったらよかったか
+  $("rs-need").innerHTML = sm.needs.map((n) => {
+    const fmt = (v) => `${v.toLocaleString("ja-JP")}<small>${n.unit}</small>`;
+    const extra = n.key === "water" && n.short > 0 ? `<span class="rs-sub">2Lペットボトル あと${Math.ceil(n.short / 2)}本</span>` : "";
+    const lv = n.short > 0 ? "lv-bad" : "lv-ok";
+    return `<tr class="${lv}"><th>${n.label}</th><td class="num">${fmt(n.have)}</td><td class="num">${fmt(n.need)}</td><td class="num short">${n.short > 0 ? `あと${fmt(n.short)}${extra}` : "足りた"}</td></tr>`;
+  }).join("");
   rows.sort((a, b) => a[0] - b[0]);
   $("rs-rows").innerHTML = rows.map((r) => r[1]).join("");
   const ok = STOCK_KEYS.filter((k) => !sm.runouts.some((r) => r.key === k)).map((k) => STOCK[k].label);
@@ -950,7 +944,7 @@ function init() {
       const r = PLACES[id], c = cv.getBoundingClientRect(), d = view.dpr || 1;
       return r ? { left: c.left + X(r.x) / d, top: c.top + Y(r.y) / d, right: c.left + X(r.x + r.w) / d, bottom: c.top + Y(r.y + r.h) / d } : null;
     },
-    model: { stockAt, staffAt, kidsByAge, needStaff, clockOf, hourOf, summary, SIM },
+    model: { stockAt, staffAt, kidsByAge, needStaff, clockOf, hourOf, summary, SIM, NEEDS },
     agents() {
       const n = { kid: 0, staff: 0, parent: 0, moving: 0 };
       for (const a of AGENTS) if (!a.hidden) { n[a.kind]++; if (a.path && a.path.length) n.moving++; }

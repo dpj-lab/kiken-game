@@ -6,8 +6,8 @@
  * ========================================================= */
 import {
   PRESENT, RATIO, REMAIN_CURVE, RETURNERS, STAFF, STAFF_ON, TASKS, NIGHTS, STOCK, STOCK_KEYS, MILK_LIQUID,
-  RATE, WATER_CUT_H, SUPPLY, END_H, EVENTS, RUNOUT, POWDER_NOTE, SHORT, FLOOR2,
-} from "./data.js?v=20261212";
+  RATE, WATER_CUT_H, END_H, EVENTS, RUNOUT, POWDER_NOTE, SHORT, FLOOR2, REQUEST, REQUEST_TEXT,
+} from "./data.js?v=20261213";
 
 export const DT = 0.05;
 const N = Math.round(END_H / DT);
@@ -192,14 +192,12 @@ export const SIM = (() => {
   const rate = Object.fromEntries(STOCK_KEYS.map((k) => [k, new Float32Array(N + 1)]));
   const runouts = [];
   const empty = Object.fromEntries(STOCK_KEYS.map((k) => [k, false]));
-  let supplied = false, powderLost = false;
+  let powderLost = false;
+  const need = Object.fromEntries(STOCK_KEYS.map((k) => [k, 0]));
   for (let i = 0; i <= N; i++) {
     const h = i * DT;
-    if (!supplied && h >= SUPPLY.h) {
-      supplied = true;
-      STOCK_KEYS.forEach((k) => { if (k === "milk") liquid += SUPPLY.add.milk; else s[k] += SUPPLY.add[k]; });
-    }
     const r = ratesAt(h, s.water);
+    if (i < N) STOCK_KEYS.forEach((k) => { need[k] += r[k] * DT; });   // 足りていたら使った量（72時間で必要だった量）
     const milkUsable = liquid + (r.powderOk ? powder : 0);
     s.milk = milkUsable;
     STOCK_KEYS.forEach((k) => {
@@ -216,7 +214,7 @@ export const SIM = (() => {
     if (r.powderOk) { const a = Math.min(powder, m); powder -= a; m -= a; }
     liquid = Math.max(0, liquid - m);
   }
-  return { series, rate, runouts };
+  return { series, rate, runouts, need };
 })();
 
 const idx = (h) => Math.max(0, Math.min(N, Math.round(h / DT)));
@@ -257,6 +255,13 @@ export const ALL_EVENTS = (() => {
     if (r.key === "water" && kidsByAge(r.h)[0] > 0) body += POWDER_NOTE;
     ev.push({ h: r.h, kind: "bad", at: d.at, title: again ? d.title.replace("がなくなった", "が、またなくなった") : d.title, body: again ? `支援で届いた分も尽きた。${body}` : body, point: d.point, key: r.key });
   }
+  // なくなったら区へ要請する（でも72時間のあいだは届かない）
+  for (const r of SIM.runouts) {
+    const h = r.h + REQUEST.delay;
+    if (h >= END_H) continue;
+    const label = STOCK[r.key].label;
+    ev.push({ h, kind: "supply", at: REQUEST.at, title: `区へ${label}を要請。でも届かない`, body: REQUEST_TEXT.body(label), point: REQUEST_TEXT.point, request: r.key });
+  }
   for (const s of SHORTAGES) {
     ev.push({ h: s.from + 0.01, kind: "bad", at: SHORT.at, title: SHORT.title, body: `保育に当たれる保育士は${s.care}名。配置基準で必要なのは${s.need}名。`, point: SHORT.point, key: "staff" });
   }
@@ -264,11 +269,23 @@ export const ALL_EVENTS = (() => {
   return ev;
 })();
 
+/**
+ * どれくらいあったらよかったか：72時間で必要だった量（足りていたら使った量）と、園の備蓄との差
+ *  need は切り上げ（水は2Lペットボトルの本数も出す）
+ */
+export const NEEDS = STOCK_KEYS.map((k) => {
+  const unitRound = { water: 2, food: 1, milk: 1, diaper: 1, toilet: 1 }[k];
+  const need = Math.ceil(SIM.need[k] / unitRound) * unitRound;
+  const have = STOCK[k].amount;
+  return { key: k, label: STOCK[k].label, unit: STOCK[k].unit, have, need, short: Math.max(0, need - have), out: SIM.runouts.find((r) => r.key === k)?.h ?? null };
+});
+
 /** 最後のふりかえり：尽きたもの（時刻つき）と、保育士が足りなかった時間 */
 export function summary() {
   return {
     runouts: SIM.runouts.map((r) => ({ ...r, label: STOCK[r.key].label })),
     shortages: SHORTAGES,
-    supply: SUPPLY,
+    requests: SIM.runouts.filter((r) => r.h + REQUEST.delay < END_H).map((r) => ({ key: r.key, h: r.h + REQUEST.delay, label: STOCK[r.key].label })),
+    needs: NEEDS,
   };
 }
