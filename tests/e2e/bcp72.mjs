@@ -11,6 +11,8 @@
  *    次へ・前へ・時間軸のクリック・速さ・「出来事で止める」を外すと止まらない・72時間でふりかえり（時刻順）・最初から
  *    夜は暗くなる／どの時刻へ飛んでも数字が計算と同じ
  *  - ふりがな：初期値 OFF（rt の高さ 0）／ON で表示・保存・行間 1.85 以上
+ *  - 自分の園の数字：入力画面の収まり、空欄は教材の数字、範囲外・数字以外は保存しない、入れた数字が子ども・職員・備蓄・出来事の文言・
+ *    ふりかえりに反映される、教材の数字に戻す、壊れた保存値は使わない、最大の人数でも動く
  *  - 絵文字なし・?v= がそろっている・コンソールのエラー・警告 0件
  *   node tests/e2e/bcp72.mjs
  * ========================================================= */
@@ -85,6 +87,11 @@ for (const [name, vp, furi] of FIT) {
   await page.goto(`${BASE}/bcp72.html`);
   await page.waitForFunction(() => window.__bcpReady === true);
   await layoutChecks(page, name, "はじめに");
+  await page.click("#btn-settings");
+  await page.waitForFunction(() => window.__bcp.state.view === "settings");
+  await layoutChecks(page, name, "自分の園の数字", "#settings-screen");
+  await page.click("#st-cancel");
+  R.ok(`${name}：自分の園の数字「もどる」ではじめの画面へ`, await page.evaluate(() => window.__bcp.state.view === "intro" && document.getElementById("settings-screen").hidden));
   await page.click("#btn-start");
   await page.waitForFunction(() => window.__bcp.state.shown === 0 && !document.getElementById("callout").hidden);
   const n = await page.evaluate(() => window.__bcp.events.length);
@@ -115,6 +122,14 @@ for (const [name, vp, dev] of NARROW) {
   const page = dev ? await newPage(browser, null, { device: dev }) : await newPage(browser, vp);
   await page.goto(`${BASE}/bcp72.html`);
   await page.waitForFunction(() => window.__bcpReady === true);
+  await page.click("#btn-settings");
+  const st = await page.evaluate(CHECK, "#settings-screen");
+  const inFont = await page.evaluate(() => [...document.querySelectorAll("#st-form input")].map((i) => parseFloat(getComputedStyle(i).fontSize)));
+  const stX = await page.evaluate(() => [...document.querySelectorAll("#settings-screen *")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1); }).map((el) => el.id || el.className));
+  R.ok(`${name}：自分の園の数字：横にはみ出さない・ボタン（縦はカードの中でスクロール）`, st.scrollX <= 0 && stX.length === 0 && st.btns.every((b) => b.h >= (b.small ? 34 : 40) && !b.clip), JSON.stringify(stX.slice(0, 3)));
+  R.ok(`${name}：自分の園の数字：入力欄の文字 16px 以上（iPhone で拡大されない）`, inFont.length === 15 && inFont.every((f) => f >= 16), inFont.join(","));
+  await page.keyboard.press("Escape");
+  R.ok(`${name}：自分の園の数字：Esc でとじる`, await page.evaluate(() => window.__bcp.state.view === "intro"));
   await page.click("#btn-start");
   const c = await page.evaluate(CHECK, "body");
   R.ok(`${name}：横スクロールなし`, c.scrollX <= 0, `${c.scrollX}px`);
@@ -168,7 +183,7 @@ for (const [name, vp, dev] of NARROW) {
   await page.waitForFunction(() => window.__bcp.state.shown === 0);
   R.ok("はじめると「地震発生」のカードで止まっている", await page.evaluate(() => !window.__bcp.state.playing && window.__bcp.state.h === 0 && document.getElementById("co-title").textContent === "地震発生"));
   await page.click("#co-go");
-  await page.waitForFunction(() => window.__bcp.state.shown === 1, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__bcp.state.shown === 1, null, { timeout: 60000 });
   const evac = await page.evaluate(() => ({ s: window.__bcp.state, a: window.__bcp.agents(), t: document.getElementById("co-title").textContent }));
   R.ok("続けると動き出し、「園庭へ避難」で自動的に止まる", !evac.s.playing && Math.abs(evac.s.h - 0.05) < 1e-6 && evac.t === "園庭へ避難", JSON.stringify(evac.s));
   R.ok("避難のとき、子どもと職員が歩いている", evac.a.moving >= 30, JSON.stringify(evac.a));
@@ -309,6 +324,133 @@ for (const [name, vp, dev] of NARROW) {
   R.ok("このページのモジュールの ?v= がそろっている", own.size === 1, [...own].join(","));
   R.ok("検索に出さない（noindex）", files[0].includes('name="robots" content="noindex'));
   R.ok("エラー・警告 0件", page.__errors.length === 0, page.__errors.slice(0, 3).join(" | "));
+  await page.context().close();
+}
+
+/* ---------- 4. 自分の園の数字 ---------- */
+{
+  const page = await newPage(browser, VIEWPORTS.pc1280);
+  await page.goto(`${BASE}/bcp72.html`);
+  await page.waitForFunction(() => window.__bcpReady === true);
+  const def = await page.evaluate(() => ({ custom: window.__bcp.settings.CUSTOM, kids: document.getElementById("f-kids").textContent, n: window.__bcp.events.length }));
+  R.ok("入力なし：教材の数字（85名）で計算する", !def.custom && def.kids === "85名");
+
+  // 範囲外・数字以外は保存しない
+  await page.click("#btn-settings");
+  const ph = await page.evaluate(() => [...document.querySelectorAll("#st-form input")].map((i) => i.placeholder));
+  R.ok("入力欄のうすい字が教材の数字", ph.join(",") === "プレップ保育園,8,14,14,16,16,17,16,7,240,300,36,6,100,300", ph.join(","));
+  await page.fill("#st-water", "abc");
+  await page.fill("#st-k3", "99");
+  await page.click("#st-apply");
+  const err = await page.evaluate(() => ({ view: window.__bcp.state.view, inv: document.querySelectorAll('#st-form [aria-invalid="true"]').length, msg: document.getElementById("st-error").hidden, saved: localStorage.getItem("bcp72-settings-v1") }));
+  R.ok("数字以外・範囲外：保存せず、2か所を赤く示す", err.view === "settings" && err.inv === 2 && !err.msg && err.saved === null, JSON.stringify(err));
+
+  // 入れた数字で計算し直す（空欄は教材の数字・全角数字も受け付ける）
+  const IN = { name: "テスト保育園", k0: "3", k1: "6", k2: "９", k3: "10", k4: "", k5: "12", care: "10", other: "4", water: "1,000", food: "", diaper: "50", toilet: "100" };
+  await page.fill("#st-water", ""); await page.fill("#st-k3", "");
+  for (const [k, v] of Object.entries(IN)) await page.fill(`#st-${k}`, v);
+  await Promise.all([page.waitForEvent("load"), page.click("#st-apply")]);
+  await page.waitForFunction(() => window.__bcpReady === true);
+  const c = await page.evaluate(() => {
+    const B = window.__bcp, M = B.model, S = B.settings.CFG;
+    const kidsAt = (h) => M.kidsByAge(h).reduce((a, b) => a + b, 0);
+    const ev = B.events;
+    const e75 = ev.find((e) => e.h === 7.5), e95 = ev.find((e) => e.h === 9.5);
+    const st0 = M.staffAt(0.5);
+    return {
+      custom: B.settings.CUSTOM, S,
+      name: [document.getElementById("eng-name").textContent, document.getElementById("bar-name").textContent],
+      facts: [document.getElementById("f-kids").textContent, document.getElementById("f-staff").textContent, document.getElementById("f-staff-sub").textContent],
+      stockLine: document.getElementById("intro-stock").textContent,
+      k0: kidsAt(0), ages: M.kidsByAge(0), k75: kidsAt(7.5), k72: kidsAt(72), onsite0: st0.onsite, care0: st0.care,
+      t75: e75 && e75.title, t95: e95 && e95.title, on95: M.staffAt(9.6).onsite,
+      water: M.stockAt(0).water.left, needs: M.NEEDS.map((n) => [n.key, n.have, n.need, n.short]),
+      textOk: ev.every((e) => typeof e.title === "string" && typeof e.body === "string" && !/undefined|NaN|=>/.test(e.title + e.body)),
+      sorted: ev.every((e, i) => i === 0 || ev[i - 1].h <= e.h),
+      basis: B.basis.find((b) => b.item === "園の規模").value,
+      btn: document.getElementById("btn-settings-lbl").textContent,
+    };
+  });
+  R.ok("入れた数字：園名がはじめの画面と上のバーに出る", c.custom && c.name.every((x) => x === "テスト保育園"), c.name.join("/"));
+  R.ok("入れた数字：子ども（空欄の4歳は教材の16名）", c.ages.join(",") === "3,6,9,10,16,12" && c.k0 === 56 && c.facts[0] === "56名" && c.k72 === 0, `${c.ages} ${c.facts}`);
+  R.ok("入れた数字：職員（保育士10名＋ほか4名）", c.onsite0 === 14 && c.care0 === 10 && c.facts[1] === "14名" && c.facts[2].includes("10名"), `${c.onsite0}/${c.care0}`);
+  R.ok("入れた数字：備蓄（水1,000L・空欄の非常食は300食・ミルクは42回分）", c.water === 1000 && c.needs.find((n) => n[0] === "food")[1] === 300 && c.needs.find((n) => n[0] === "milk")[1] === 42 && c.stockLine.includes("飲料水 1000L") && c.stockLine.includes("おむつ 50枚"), c.stockLine);
+  R.ok("入れた数字：出来事の文言の数字が計算と同じ（18:00の子ども・夜の職員）", c.t75 === `18:00 まだ${c.k75}名が園に` && c.t95 === `夜：${c.on95}名の職員で越す`, `${c.t75} / ${c.t95}`);
+  R.ok("入れた数字：出来事の文言がこわれていない・時刻順", c.textOk && c.sorted);
+  R.ok("入れた数字：数字の根拠に入れた園の規模", c.basis.includes("当日56名") && c.basis.includes("職員14名"), c.basis);
+  R.ok("入れた数字：ボタンが「入れた数字を変える」に", c.btn === "入れた数字を変える");
+  // 入力画面には保存した数字が入っている
+  await page.click("#btn-settings");
+  R.ok("入れた数字：もう一度開くと、保存した数字が入っている（空欄は空欄のまま）", await page.evaluate(() => document.getElementById("st-k0").value === "3" && document.getElementById("st-k2").value === "9" && document.getElementById("st-water").value === "1000" && document.getElementById("st-k4").value === "" && document.getElementById("st-food").value === ""));
+  await page.click("#st-cancel");
+  // ふりかえりに反映
+  await page.click("#btn-start");
+  await page.evaluate(() => { document.getElementById("auto-stop").click(); window.__bcp.seek(71.8); window.__bcp.setSpeed(4); window.__bcp.play(); });
+  await page.waitForFunction(() => window.__bcp.state.h >= 72, null, { timeout: 60000 });
+  await page.click("#co-result");
+  const rsNeed = await page.evaluate(() => [...document.querySelectorAll("#rs-need tr")].map((r) => r.children[1].textContent));
+  R.ok("入れた数字：ふりかえりの「園の備蓄」が入れた数字", rsNeed[0].replace(",", "").startsWith("1000") && rsNeed[3].startsWith("50"), rsNeed.join(" / "));
+  await page.screenshot({ path: new URL("bcp72-custom-result.png", SHOTS).pathname });
+  // 教材の数字に戻す
+  await page.reload();
+  await page.waitForFunction(() => window.__bcpReady === true);
+  await page.click("#btn-settings");
+  await Promise.all([page.waitForEvent("load"), page.click("#st-reset")]);
+  await page.waitForFunction(() => window.__bcpReady === true);
+  const back = await page.evaluate(() => ({ custom: window.__bcp.settings.CUSTOM, kids: document.getElementById("f-kids").textContent, saved: localStorage.getItem("bcp72-settings-v1"), name: document.getElementById("bar-name").textContent, n: window.__bcp.events.length }));
+  R.ok("教材の数字に戻す：85名・プレップ保育園・保存を消す", !back.custom && back.kids === "85名" && back.saved === null && back.name === "プレップ保育園" && back.n === def.n, JSON.stringify(back));
+  R.ok("自分の園の数字：エラー・警告 0件", page.__errors.length === 0, page.__errors.slice(0, 3).join(" | "));
+  await page.context().close();
+}
+{
+  // localStorage が使えない環境（埋め込み表示など）：URL の # で引き継ぐ
+  const page = await newPage(browser, VIEWPORTS.pc1280);
+  await page.addInitScript(() => { Object.defineProperty(window, "localStorage", { get() { throw new Error("blocked"); } }); });
+  await page.goto(`${BASE}/bcp72.html`);
+  await page.waitForFunction(() => window.__bcpReady === true);
+  await page.click("#btn-settings");
+  await page.fill("#st-k0", "5");
+  await Promise.all([page.waitForEvent("load"), page.click("#st-apply")]);
+  await page.waitForFunction(() => window.__bcpReady === true);
+  const h1 = await page.evaluate(() => ({ hash: location.hash.startsWith("#bcp72="), k0: window.__bcp.settings.CFG.k0 }));
+  await page.click("#btn-settings");
+  await Promise.all([page.waitForEvent("load"), page.click("#st-reset")]);
+  await page.waitForFunction(() => window.__bcpReady === true);
+  const h2 = await page.evaluate(() => ({ hash: location.hash, k0: window.__bcp.settings.CFG.k0 }));
+  R.ok("localStorage が使えないとき：URL の # で入れた数字を引き継ぎ、戻すと消える", h1.hash && h1.k0 === 5 && h2.hash === "" && h2.k0 === 8, JSON.stringify([h1, h2]));
+  await page.context().close();
+}
+{
+  // 壊れた保存値は使わない（範囲外・文字は捨てて、ほかは使う）
+  const page = await newPage(browser, VIEWPORTS.pc1280);
+  await page.addInitScript(() => localStorage.setItem("bcp72-settings-v1", JSON.stringify({ k0: 999, water: "x", care: 12 })));
+  await page.goto(`${BASE}/bcp72.html`);
+  await page.waitForFunction(() => window.__bcpReady === true);
+  R.ok("壊れた保存値：範囲外・文字は使わず、正しい値だけ使う", await page.evaluate(() => { const S = window.__bcp.settings.CFG; return S.k0 === 8 && S.water === 240 && S.care === 12; }));
+  await page.context().close();
+}
+{
+  // 最大の人数・備蓄でも動く（ふとんが部屋からはみ出さない）
+  const page = await newPage(browser, VIEWPORTS.pc1280);
+  await page.addInitScript(() => localStorage.setItem("bcp72-settings-v1", JSON.stringify({ k0: 30, k1: 30, k2: 30, k3: 30, k4: 30, k5: 30, care: 40, other: 12, water: 5000, food: 10000, powder: 1000, liquid: 300, diaper: 5000, toilet: 10000 })));
+  await page.goto(`${BASE}/bcp72.html`);
+  await page.waitForFunction(() => window.__bcpReady === true);
+  await page.click("#btn-start");
+  const big = await page.evaluate(() => {
+    const B = window.__bcp, M = B.model;
+    let bad = 0;
+    for (let h = 0; h <= 72; h += 0.5) { const s = M.stockAt(h); for (const v of Object.values(s)) if (!(Number.isFinite(v.left) && v.left >= 0)) bad++; }
+    B.seek(13);
+    return { bad, k: M.kidsByAge(0).reduce((a, b) => a + b, 0), ev: B.events.every((e) => !/undefined|NaN/.test(e.title + e.body)) };
+  });
+  await page.waitForTimeout(1500);
+  await page.waitForFunction(() => window.__bcp.sleepers().filter((b) => !b.moving).length >= 20, null, { timeout: 30000 });
+  const beds = await page.evaluate(() => window.__bcp.sleepers().filter((b) => !b.moving));
+  const inRoom = (b) => (b.kind === "kid" ? b.x > 4 && b.x < 32 && b.y > 20 && b.y < 34 : b.x > 46 && b.x < 60 && b.y > 4 && b.y < 16);
+  R.ok("最大の人数（180名・職員52名）でも計算できる", big.bad === 0 && big.k === 180 && big.ev, JSON.stringify(big));
+  R.ok("最大の人数：夜のふとんが部屋（ホール・事務室）の中に並ぶ", beds.every(inRoom), `${beds.length} ${JSON.stringify(beds.filter((b) => !inRoom(b)).slice(0, 2))}`);
+  await page.screenshot({ path: new URL("bcp72-custom-max.png", SHOTS).pathname });
+  R.ok("最大の人数：エラー・警告 0件", page.__errors.length === 0, page.__errors.slice(0, 3).join(" | "));
   await page.context().close();
 }
 

@@ -170,6 +170,36 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
 .panel-foot { margin-top: auto; padding-top: 0.3rem; }
 .panel-foot .btn { width: 100%; min-height: 40px; }
 .bs-card { width: min(60rem, 100%); padding: 1.4rem 1.6rem; }
+.intro-btns { display: grid; gap: 0.55rem; }
+.intro-btns #btn-settings { width: 100%; }
+.intro-stock { margin-top: 0.25rem; }
+.intro-custom .intro-note { background: var(--green-soft); color: var(--green); }
+/* 自分の園の数字 */
+.st-card { width: min(62rem, 100%); padding: 1.3rem 1.6rem; margin: 0; }
+.st-card h2 { margin: 0.4rem 0 0.2rem; font-size: 1.45rem; color: var(--navy); }
+.st-card .bs-lead { margin: 0 0 0.4rem; font-size: 0.88rem; }
+.st-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 1.4rem; align-items: start; }
+.st-group { border: 0; margin: 0.45rem 0 0; padding: 0; min-width: 0; }
+.st-group legend { padding: 0; margin-bottom: 0.3rem; font-size: 0.92rem; font-weight: 700; color: var(--ink); }
+.st-grid { display: grid; gap: 0.4rem 0.5rem; align-items: end; }
+#stg-kids .st-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#stg-staff .st-grid, #stg-stock .st-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.st-field { display: grid; gap: 0.15rem; min-width: 0; }
+.st-field > span { font-size: 0.8rem; color: var(--ink-2); font-weight: 700; line-height: 1.35; }
+.st-field > span small { display: block; font-weight: 500; color: var(--ink-3); font-size: 0.92em; }
+.st-in { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.st-in input { flex: 1 1 auto; min-width: 0; width: 100%; height: 42px; padding: 0 0.6rem; border: 1.5px solid #CFC9BD; border-radius: var(--r-sm); background: #fff; font: inherit; font-size: 16px; font-weight: 700; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+.st-in input[type="text"].st-name { text-align: left; font-weight: 500; }
+.st-in input::placeholder { color: #B3AC9F; font-weight: 500; }
+.st-in input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(31, 92, 75, 0.18); }
+.st-in input[aria-invalid="true"] { border-color: var(--red); background: var(--red-soft); }
+.st-in em { font-style: normal; font-size: 0.8rem; color: var(--ink-3); flex: 0 0 2.4em; }
+.st-msg { font-size: 0.74rem; color: var(--red); font-weight: 700; min-height: 0; }
+.st-hint { margin: 0.7rem 0 0 !important; padding: 0.55rem 0.75rem; border-radius: var(--r-sm); background: var(--card-soft); font-size: 0.8rem; color: var(--ink-2); line-height: 1.65; }
+.st-error { margin: 0.6rem 0 0 !important; padding: 0.45rem 0.7rem; border-radius: var(--r-sm); background: var(--red-soft); color: var(--red); font-size: 0.85rem; font-weight: 700; }
+.st-card .rs-actions { margin-top: 0.9rem; }
+@media (max-width: 760px) { .st-cols { grid-template-columns: 1fr; } }
+@media (max-width: 420px) { #stg-kids .st-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-card { padding: 1.1rem 1rem; } }
 .bs-card h2 { margin: 0.4rem 0 0.3rem; font-size: 1.5rem; color: var(--navy); }
 .bs-lead { font-size: 0.92rem; color: var(--ink-2); line-height: 1.7; }
 .bs-h { margin: 1rem 0 0.4rem !important; font-size: 1rem; color: var(--ink); display: flex; align-items: center; gap: 0.5rem; }
@@ -201,7 +231,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
   @page { size: A4; margin: 12mm; }
   html { font-size: 10.5pt; }
   html, body { height: auto; overflow: visible; background: #fff; }
-  .app, .sim-intro, .rs-actions, .tip, .basis-screen { display: none !important; }
+  .app, .sim-intro, .rs-actions, .tip, .basis-screen, .settings-screen { display: none !important; }
   .result-screen { position: static; padding: 0; overflow: visible; background: #fff; display: block; }
   .rs-card { box-shadow: none; border: none; padding: 0; width: 100%; }
 }
@@ -222,13 +252,17 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
       <h1>保育所72時間シミュレーション<small><span id="eng-name"></span>　大地震からの72時間を、上から見る</small></h1>
       <p><span data-furi>平日の午前10時30分、{震度|しんど}6強の地震が起きました。電気と水道が止まり、お{迎|むか}えはすぐには来られません。見取り図の上で、子ども・職員・保護者が動きます。3日間、{支援|しえん}物資は届きません。なくなったら区へ{要請|ようせい}します。水・おむつ・職員が、いつ・どこで足りなくなるかを見てください。大事な出来事のところで自動的に止まります。</span></p>
       <ul class="intro-facts">
-        <li><b>85名</b><span>当日の子ども（定員90名・0〜5歳）</span></li>
-        <li><b>23名</b><span>職員（うち保育士 16名）</span></li>
+        <li><b id="f-kids">85名</b><span id="f-kids-sub">当日の子ども（定員90名・0〜5歳）</span></li>
+        <li><b id="f-staff">23名</b><span id="f-staff-sub">職員（うち保育士 16名）</span></li>
         <li><b>72時間</b><span>1日目 10:30 〜 4日目 10:30</span></li>
       </ul>
       <div class="intro-ages" id="intro-ages" aria-label="年齢別の子ども"></div>
-      <p class="intro-note"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-info"/></svg><span data-furi>園名・数字は講義用の{架空|かくう}の設定と{仮|かり}の値です。「よくある園」の{備蓄|びちく}と動き方で計算しています。</span></p>
-      <button type="button" class="btn btn-primary btn-block" id="btn-start" data-icon="play"><span>はじめる</span></button>
+      <div class="intro-ages intro-stock" id="intro-stock" aria-label="備蓄"></div>
+      <p class="intro-note" id="intro-note"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-info"/></svg><span data-furi id="intro-note-text">園名・数字は講義用の{架空|かくう}の設定と{仮|かり}の値です。「よくある園」の{備蓄|びちく}と動き方で計算しています。自分の園の数字を入れると、その数字で計算します。</span></p>
+      <div class="intro-btns">
+        <button type="button" class="btn btn-primary btn-block" id="btn-start" data-icon="play"><span>はじめる</span></button>
+        <button type="button" class="btn btn-outline" id="btn-settings" data-icon="clipboard"><span id="btn-settings-lbl">自分の園の数字を入れる</span></button>
+      </div>
       <a class="link-basis" id="intro-basis" href="#basis">このシミュレーションの根拠（基準・出典）を見る</a>
       <p class="intro-keys">キーボード：スペース 再生・一時停止 ／ → 次の出来事 ／ ← 前の出来事 ／ 1・2・4 速さ</p>
     </div>
@@ -237,7 +271,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
   <!-- シミュレーション -->
   <div class="app" id="app" hidden>
     <header class="bar">
-      <div class="bar-title"><span class="eyebrow">保育所72時間シミュレーション</span><strong>プレップ保育園</strong></div>
+      <div class="bar-title"><span class="eyebrow">保育所72時間シミュレーション</span><strong id="bar-name">プレップ保育園</strong></div>
       <span class="clock" data-icon="timer"><span id="clock">1日目 10:30</span></span>
       <span class="daynight" id="daynight">昼・停電</span>
       <span class="bar-spacer"></span>
@@ -314,7 +348,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
         <button type="button" class="btn btn-outline" id="rs-print" data-icon="clipboard"><span>印刷する</span></button>
         <button type="button" class="btn btn-primary" id="rs-again" data-icon="retry"><span>最初から</span></button>
       </div>
-      <p class="rs-note">数字は講義用の仮の値です。実際の園では、在園児数・職員数・備蓄量を入れ替えて考えてください。</p>
+      <p class="rs-note" id="rs-note">数字は講義用の仮の値です。はじめの画面の「自分の園の数字を入れる」で、在園児数・職員数・備蓄量を入れ替えて計算できます。</p>
     </div>
   </section>
 
@@ -338,7 +372,36 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
     </div>
   </section>
 
-  <script type="module" src="sim/bcp72/sim.js?v=20261213"></script>
+  <!-- 自分の園の数字 -->
+  <section class="result-screen settings-screen" id="settings-screen" hidden aria-label="自分の園の数字を入れる">
+    <form class="card st-card" id="st-form" novalidate autocomplete="off">
+      <div class="card-top">
+        <span class="pill">自分の園の数字</span>
+        <button type="button" class="co-close" id="st-x" aria-label="とじる"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <h2>自分の園の数字を入れる</h2>
+      <p class="bs-lead"><span data-furi>入れた数字で72時間を計算し直します。{空欄|くうらん}の項目は、うすい字の教材の数字で計算します。入れた数字は、この{端末|たんまつ}のブラウザの中だけに保存され、どこにも送られません。</span></p>
+      <div class="st-cols">
+        <div class="st-col">
+          <fieldset class="st-group" id="stg-name"><legend>園</legend></fieldset>
+          <fieldset class="st-group" id="stg-kids"><legend>当日の子ども</legend></fieldset>
+          <fieldset class="st-group" id="stg-staff"><legend>職員（発災時に園にいる人数）</legend></fieldset>
+        </div>
+        <div class="st-col">
+          <fieldset class="st-group" id="stg-stock"><legend>園の備蓄</legend></fieldset>
+          <p class="st-hint"><span data-furi>お{迎|むか}えの進み方や職員の帰宅・出勤は、教材の園（85名・保育士16名）と同じ{割合|わりあい}で、入れた人数に合わせて動かします。見取り図の部屋は変わりません。</span></p>
+        </div>
+      </div>
+      <p class="st-error" id="st-error" role="alert" hidden></p>
+      <div class="rs-actions">
+        <button type="button" class="btn btn-outline" id="st-cancel" data-icon="left"><span>もどる</span></button>
+        <button type="button" class="btn btn-outline" id="st-reset" data-icon="retry"><span>教材の数字に戻す</span></button>
+        <button type="submit" class="btn btn-primary" id="st-apply" data-icon="check"><span>この数字で計算する</span></button>
+      </div>
+    </form>
+  </section>
+
+  <script type="module" src="sim/bcp72/sim.js?v=20261214"></script>
   <script>
     /* オフライン対応（sw.js）。?sw=0 でこの端末の保存内容を消して解除。
        自動テスト（webdriver）と手元のサーバー（localhost）では、?sw=1 のときだけ登録する */
