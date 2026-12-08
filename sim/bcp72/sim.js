@@ -7,11 +7,11 @@
  *  - テスト用フック：window.__bcp
  * ========================================================= */
 import { svg, injectSprite } from "../../3d/icons.js?v=20261207";
-import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, SUPPLY, END_H, STAFF, FLOOR2, BASIS } from "./data.js?v=20261211";
+import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, SUPPLY, END_H, STAFF, FLOOR2, BASIS } from "./data.js?v=20261212";
 import {
   clockOf, hourOf, darkness, isNight, KIDS, PARENTS, kidPlace, parentPlace, staffAt, carrying, stockAt,
   SIM, DT, ALL_EVENTS, SHORTAGES, summary, kidsByAge, needStaff,
-} from "./model.js?v=20261211";
+} from "./model.js?v=20261212";
 
 const furi = (s) => String(s).replace(/\{([^|{}]+)\|([^{}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
 const $ = (id) => document.getElementById(id);
@@ -95,10 +95,13 @@ const AGENTS = [];
 KIDS.forEach((k) => AGENTS.push({ kind: "kid", k, age: k.age, u: k.u, v: k.v, ph: R() * 6.28 }));
 STAFF.forEach((s) => AGENTS.push({ kind: "staff", s, u: R(), v: R(), ph: R() * 6.28 }));
 PARENTS.forEach((p) => AGENTS.push({ kind: "parent", p, u: 0.05 + R() * 0.45, v: R(), ph: 0 }));
+/** 3日目に戻る子を送ってくる保護者（子どもを部屋まで連れてきて、帰っていく） */
+const ESCORT = {};
+KIDS.forEach((k) => { if (k.ret) { const a = { kind: "parent", p: { id: `d${k.id}`, kid: k.id, escort: true }, u: 0, v: 0, ph: 0 }; ESCORT[k.id] = a; AGENTS.push(a); } });
 
 function placeOf(a, h, st) {
   if (a.kind === "kid") return kidPlace(a.k, h);
-  if (a.kind === "parent") return parentPlace(a.p, h);
+  if (a.kind === "parent") return a.p.escort ? "none" : parentPlace(a.p, h);
   const b = st.byId[a.s.id];
   return b.place || "office";
 }
@@ -107,7 +110,7 @@ function placeOf(a, h, st) {
 function retarget(h, snap) {
   const st = staffAt(h);
   bedSt = st;
-  const leavingKid = {}, leavingParent = {};
+  const leavingKid = {}, leavingParent = {}, arrivingKid = {};
   for (const a of AGENTS) {
     const place = placeOf(a, h, st);
     a.state = a.kind === "staff" ? st.byId[a.s.id].state : "";
@@ -118,9 +121,10 @@ function retarget(h, snap) {
       a.bed = !!bedSlot(a, place, h);
       a.path = [];
       a.hidden = place === "gone" || place === "none";
-      a.follow = a.waitFor = null;
+      a.follow = a.waitFor = a.after = a.drop = null;
       continue;
     }
+    if (a.kind === "parent" && a.p.escort) continue;   // 送ってくる保護者は下でまとめて動かす
     const bed = !!bedSlot(a, place, h);
     if (place === a.place) {
       // 同じ部屋のまま、眠る／起きるに変わったときは、ふとんの位置へ（から）歩く
@@ -129,9 +133,10 @@ function retarget(h, snap) {
     }
     a.bed = bed;
     const from = a.place;
-    a.follow = a.waitFor = null;
+    a.follow = a.waitFor = a.after = a.drop = null;
     if (place === "gone" && a.kind === "kid" && from !== "gone") leavingKid[a.k.id] = { a, from };
-    if (place === "gone" && a.kind === "parent" && from === "entrance") leavingParent[a.p.kid] = a;
+    if (a.kind === "kid" && from === "gone" && place !== "gone") arrivingKid[a.k.id] = { a, place };
+    if (place === "gone" && a.kind === "parent" && from === "entrance") { leavingParent[a.p.kid] = a; a.prevPath = (a.path || []).slice(); }
     a.place = place;
     if (from === "none" || (a.hidden && from === "gone")) { [a.x, a.y] = NODES.rl; a.hidden = false; }
     if (place === "none") { a.hidden = true; a.path = []; continue; }
@@ -140,14 +145,33 @@ function retarget(h, snap) {
     a.path = [...route, dest];
     a.hidden = false;
   }
-  // お迎え：子どもは玄関で待つ保護者のところまで歩き、そこから手をつないで一緒に帰る
+  // お迎え：保護者が玄関から子どものいる部屋まで迎えに行き、そこから手をつないで一緒に帰る。
+  //  子どもは保護者が来るまで、その場で待つ（1人では歩かない）
   for (const id in leavingKid) {
     const { a: kid, from } = leavingKid[id], par = leavingParent[id];
-    if (!par || par.hidden || kid.hidden) continue;
-    const route = from === "entrance" ? [] : NEXT(DOOR[from], DOOR.entrance).map((n) => NODES[n].slice());
-    kid.path = [...route, [par.x - 1.7, par.y + 0.25]];
-    kid.follow = par;      // 着いたら保護者の横について歩く
-    par.waitFor = kid;     // 保護者は子どもが来るまで玄関で待つ
+    if (!par || kid.hidden) continue;
+    if (par.hidden) { kid.path = []; kid.hidden = true; continue; }   // 保護者が見えないとき（ふつうは起きない）は、その場で帰ったことにする
+    const meet = [kid.x + 1.7, kid.y - 0.25];
+    const toKid = from === "entrance" ? [] : NEXT(DOOR.entrance, DOOR[from]).map((n) => NODES[n].slice());
+    const out = NEXT(DOOR[from], DOOR.gone).map((n) => NODES[n].slice());
+    kid.path = [];                       // その場で待つ
+    kid.waitFor = par;                   // 保護者が着いたら手をつなぐ
+    par.path = [...(par.prevPath || []), ...toKid, meet];
+    par.after = [...out, NODES.rr.slice()];
+    par.drop = null;
+  }
+  // 3日目の登園：保護者が子どもを部屋まで連れてきて、保育士に引き渡してから帰る
+  for (const id in arrivingKid) {
+    const { a: kid, place } = arrivingKid[id], esc = ESCORT[id];
+    if (!esc) continue;
+    const dest = kid.path[kid.path.length - 1];
+    esc.hidden = false; esc.place = "none";
+    [esc.x, esc.y] = NODES.rl;
+    esc.path = [...NEXT(DOOR.none, DOOR[place]).map((n) => NODES[n].slice()), [dest[0] + 1.7, dest[1] - 0.25]];
+    esc.after = [...NEXT(DOOR[place], DOOR.none).map((n) => NODES[n].slice())];
+    esc.drop = kid;
+    kid.path = []; kid.follow = esc; kid.dest = dest;
+    kid.x = esc.x - 1.7; kid.y = esc.y + 0.25;
   }
   return st;
 }
@@ -155,14 +179,27 @@ function retarget(h, snap) {
 function moveAgents(dt, speed) {
   const step = 11 * speed * dt;
   for (const a of AGENTS) {
+    if (a.kind === "kid" && a.waitFor) {
+      // 迎えに来た保護者が着くまで、その場で待つ
+      const par = a.waitFor;
+      if (par.path.length || par.hidden) continue;
+      a.waitFor = null; a.follow = par;
+      par.path = par.after || []; par.after = null;
+    }
     if (a.follow && !a.path.length) {
       // 保護者と手をつないで歩く（保護者の左となり）
       a.x = a.follow.x - 1.7; a.y = a.follow.y + 0.25;
       a.hidden = a.follow.hidden;
       continue;
     }
-    if (a.waitFor && a.waitFor.path.length) continue;   // 子どもが来るまで待つ
-    if (!a.path || !a.path.length) continue;
+    if (!a.path || !a.path.length) {
+      if (a.drop && a.after) {
+        // 送ってきた子を部屋で引き渡し、保護者は帰る
+        const kid = a.drop; kid.follow = null; kid.path = [kid.dest]; a.drop = null;
+        a.path = a.after; a.after = null; a.leaving = true;
+      }
+      continue;
+    }
     let left = step;
     while (left > 0 && a.path.length) {
       const [tx, ty] = a.path[0];
@@ -170,7 +207,8 @@ function moveAgents(dt, speed) {
       if (d <= left) { a.x = tx; a.y = ty; a.path.shift(); left -= d; }
       else { a.x += (dx / d) * left; a.y += (dy / d) * left; left = 0; }
     }
-    if (!a.path.length && (a.place === "gone")) a.hidden = true;
+    if (!a.path.length && a.place === "gone" && !a.after) a.hidden = true;
+    if (!a.path.length && a.leaving) { a.hidden = true; a.leaving = false; }
   }
 }
 
@@ -923,10 +961,15 @@ function init() {
     floor2: FLOOR2,
     /** お迎えで一緒に歩いている親子（子どもと保護者の距離） */
     pairs() {
-      return AGENTS.filter((a) => a.kind === "kid" && a.follow).map((a) => ({
-        walking: !a.path.length, waiting: !!a.path.length, hidden: a.hidden,
-        dist: Math.hypot(a.x - a.follow.x, a.y - a.follow.y), parentWaits: a.follow.waitFor === a,
-      }));
+      // 園を出入りする途中の子ども：together＝保護者と手をつなぐ / waiting＝その場で保護者を待つ / alone＝1人で歩いている（あってはならない）
+      return AGENTS.filter((a) => a.kind === "kid" && !a.hidden && (a.place === "gone" || a.follow)).map((a) => {
+        const par = a.follow || a.waitFor;
+        return {
+          state: a.follow ? "together" : a.waitFor ? "waiting" : "alone",
+          moving: !!(a.path && a.path.length), hidden: a.hidden,
+          dist: par ? Math.hypot(a.x - par.x, a.y - par.y) : -1,
+        };
+      });
     },
     /** 眠っている職員・子ども（ふとんの位置と、動いているか） */
     sleepers() {
