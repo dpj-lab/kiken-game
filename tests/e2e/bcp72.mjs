@@ -208,6 +208,37 @@ for (const [name, vp, dev] of NARROW) {
 
   // 「出来事で止める」を外すと止まらない
   await page.click("#auto-stop");
+
+  // 数字が大きい（講義で遠くからも読める）
+  const big = await page.evaluate(() => ["v-kids", "v-care", "v-staff", "v-water", "v-diaper"].map((id) => parseFloat(getComputedStyle(document.getElementById(id)).fontSize)));
+  R.ok("いまの数字（子ども・保育士・職員・水・おむつ）が 32px 以上", big.every((v) => v >= 32), big.join(","));
+
+  // お迎え：子どもは保護者のところまで歩き、そこから離れずに一緒に帰る
+  await page.evaluate(() => { window.__bcp.seek(7.2); window.__bcp.setSpeed(2); window.__bcp.play(); });
+  const far = [];
+  let seen = 0;
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(400);
+    const ps = await page.evaluate(() => window.__bcp.pairs());
+    for (const q of ps) {
+      if (!q.parentWaits) far.push("保護者が待たない");
+      if (q.walking && !q.hidden) { seen++; if (q.dist > 2.2) far.push(q.dist.toFixed(2)); }
+    }
+  }
+  R.ok("お迎え：親子が手をつないで一緒に帰る（離れない）", seen > 0 && far.length === 0, `並んで歩く ${seen}・離れた ${far.slice(0, 3).join(",")}`);
+
+  // 夜：眠っている職員・子どもは動かず、ふとんが重ならない
+  await page.evaluate(() => { window.__bcp.pause(); window.__bcp.seek(13.4); window.__bcp.setSpeed(1); window.__bcp.play(); });
+  await page.waitForTimeout(800);
+  const s1 = await page.evaluate(() => window.__bcp.sleepers());
+  await page.waitForTimeout(1500);
+  const s2 = await page.evaluate(() => window.__bcp.sleepers());
+  await page.evaluate(() => window.__bcp.pause());
+  const still = s1.filter((a) => !a.moving).every((a) => s2.some((b) => b.kind === a.kind && Math.abs(b.x - a.x) < 1e-6 && Math.abs(b.y - a.y) < 1e-6));
+  const staffBeds = s2.filter((a) => a.kind === "staff");
+  const overlap = staffBeds.some((a, i) => staffBeds.some((b, j) => j > i && Math.abs(a.x - b.x) < 3 && Math.abs(a.y - b.y) < 1.5));
+  R.ok("夜：眠っている人は動かない・職員のふとんが重ならない", s1.length >= 10 && still && !overlap, `眠る ${s1.length}・職員 ${staffBeds.length}`);
+
   await page.evaluate(() => { window.__bcp.seek(60); window.__bcp.setSpeed(4); window.__bcp.play(); });
   await page.waitForFunction(() => window.__bcp.state.h >= 72, null, { timeout: 60000 });
   R.ok("出来事で止めないときは、72時間まで進む", await page.evaluate(() => window.__bcp.state.h === 72 && !window.__bcp.state.playing));

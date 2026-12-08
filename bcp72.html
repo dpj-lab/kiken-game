@@ -75,7 +75,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
 .auto { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; cursor: pointer; }
 .auto input { width: 1.15rem; height: 1.15rem; accent-color: var(--green); }
 
-.main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem); gap: 0.5rem; min-height: 0; }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(19rem, 25rem); gap: 0.5rem; min-height: 0; }
 .box { background: var(--card); border-radius: var(--r-md); box-shadow: var(--shadow); border: 1px solid rgba(0,0,0,0.04); min-height: 0; overflow: hidden; }
 
 /* ---------- 見取り図 ---------- */
@@ -103,21 +103,22 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
 .callout .btn { margin-top: 0.7rem; width: 100%; min-height: 46px; }
 
 /* ---------- 数字のパネル ---------- */
-.panel { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.6rem 0.7rem; overflow: auto; }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.5rem; row-gap: 0.15rem; padding: 0.35rem 0.55rem; border-radius: var(--r-sm); background: var(--card-soft); border-left: 4px solid transparent; }
-.row .k { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.82rem; color: var(--ink-2); font-weight: 700; min-width: 0; white-space: nowrap; }
+.panel { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.55rem 0.6rem; overflow: auto; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "k lv v" "sub sub v" "sp sp sp"; align-items: center; column-gap: 0.55rem; row-gap: 0.1rem; padding: 0.3rem 0.6rem; border-radius: var(--r-sm); background: var(--card-soft); border-left: 4px solid transparent; }
+.row .k { grid-area: k; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.92rem; color: var(--ink-2); font-weight: 700; min-width: 0; white-space: nowrap; }
 .row .k svg.ic { width: 1.05em; height: 1.05em; color: var(--green-2); }
-.row .v { display: inline-flex; align-items: baseline; gap: 0.25rem; font-size: 0.8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.row .v b { font-size: 1.3rem; color: var(--ink); }
-.row .sub { grid-column: 1 / 2; font-size: 0.74rem; color: var(--ink-3); white-space: nowrap; }
-.row .lv { grid-column: 2; justify-self: end; }
-.lv { white-space: nowrap; font-style: normal; font-size: 0.7rem; font-weight: 700; padding: 0.05rem 0.5rem; border-radius: 999px; }
+.row .v { grid-area: v; justify-self: end; display: inline-flex; align-items: baseline; gap: 0.2rem; font-size: 0.9rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row .v b { font-size: max(2.15rem, 32px); line-height: 1; letter-spacing: -0.01em; color: var(--ink); }
+.lv-bad .v b { color: var(--red); }
+.row .sub { grid-area: sub; font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; color: var(--ink-3); white-space: nowrap; }
+.row .lv { grid-area: lv; justify-self: end; align-self: center; }
+.lv { white-space: nowrap; font-style: normal; font-size: 0.78rem; font-weight: 700; padding: 0.05rem 0.5rem; border-radius: 999px; }
 .lv-ok { border-left-color: var(--green-2); } .lv-ok .lv { background: var(--green-soft); color: var(--green); }
 .lv-warn { border-left-color: var(--amber); } .lv-warn .lv { background: #FDF1D6; color: #8A5B00; }
 .lv-bad { border-left-color: var(--red); background: var(--red-soft); } .lv-bad .lv { background: var(--red); color: #fff; }
-.row canvas { grid-column: 1 / -1; width: 100%; height: 1.7rem; display: block; }
-.row-life { font-size: 0.8rem; color: var(--ink-2); font-weight: 700; background: transparent; padding: 0.15rem 0.55rem; }
-.panel-h { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; color: var(--green-2); margin: 0.2rem 0 0; }
+.row canvas { grid-area: sp; width: 100%; height: 1.4rem; display: block; margin-top: 0.1rem; }
+.row-life { font-size: 0.9rem; color: var(--ink-2); font-weight: 700; background: transparent; padding: 0.15rem 0.55rem; }
+.panel-h { font-size: 0.82rem; font-weight: 700; letter-spacing: 0.06em; color: var(--green-2); margin: 0.2rem 0 0; }
 
 /* ---------- 時間軸 ---------- */
 .tl-wrap { padding: 0.3rem 0.4rem; }
@@ -259,7 +260,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
     </div>
   </section>
 
-  <script type="module" src="sim/bcp72/sim.js?v=20261209"></script>
+  <script type="module" src="sim/bcp72/sim.js?v=20261210"></script>
   <script>
     /* オフライン対応（sw.js）。?sw=0 でこの端末の保存内容を消して解除。
        自動テスト（webdriver）と手元のサーバー（localhost）では、?sw=1 のときだけ登録する */

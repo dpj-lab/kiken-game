@@ -7,11 +7,11 @@
  *  - テスト用フック：window.__bcp
  * ========================================================= */
 import { svg, injectSprite } from "../../3d/icons.js?v=20261207";
-import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, SUPPLY, END_H, STAFF, SRC } from "./data.js?v=20261209";
+import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, SUPPLY, END_H, STAFF, SRC } from "./data.js?v=20261210";
 import {
   clockOf, hourOf, darkness, isNight, KIDS, PARENTS, kidPlace, parentPlace, staffAt, carrying, stockAt,
   SIM, DT, ALL_EVENTS, SHORTAGES, summary, kidsByAge, needStaff,
-} from "./model.js?v=20261209";
+} from "./model.js?v=20261210";
 
 const furi = (s) => String(s).replace(/\{([^|{}]+)\|([^{}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
 const $ = (id) => document.getElementById(id);
@@ -69,6 +69,26 @@ function slotOf(place, u, v, age = -1) {
 /* =========================================================
  * 動くもの（子ども・職員・保護者）
  * ========================================================= */
+/** 眠る場所：職員は事務室にふとんを並べ、子どもは夜のホールにふとんを並べる（重ならないように） */
+let bedSt = null;   // retarget 中の職員の状態（ふとんの並び順に使う）
+function bedSlot(a, place, h) {
+  if (a.kind === "staff" && a.state === "rest" && place === "office") {
+    const st = bedSt || staffAt(h);
+    const ids = STAFF.filter((s) => st.byId[s.id].state === "rest").map((s) => s.id);
+    const i = Math.max(0, ids.indexOf(a.s.id)) % 12;
+    return [49.0 + (i % 3) * 3.75, 8.4 + Math.floor(i / 3) * 1.9];
+  }
+  if (a.kind === "kid" && place === "hall" && isNight(h) && h > 1) {
+    const order = KIDS.filter((k) => kidPlace(k, h) === "hall");
+    const i = Math.max(0, order.indexOf(a.k)) % 40;
+    return [7.6 + (i % 8) * 3.0, 25.6 + Math.floor(i / 8) * 1.75];
+  }
+  return null;
+}
+function slotFor(a, place, h) {
+  return bedSlot(a, place, h) || slotOf(place, a.u, a.v, a.kind === "kid" && place === "yard" ? a.age : -1);
+}
+
 function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 const R = seeded(2026);
 const AGENTS = [];
@@ -86,26 +106,48 @@ function placeOf(a, h, st) {
 /** 時刻 h の居場所へ向かわせる（snap なら瞬時に置く） */
 function retarget(h, snap) {
   const st = staffAt(h);
+  bedSt = st;
+  const leavingKid = {}, leavingParent = {};
   for (const a of AGENTS) {
     const place = placeOf(a, h, st);
     a.state = a.kind === "staff" ? st.byId[a.s.id].state : "";
     a.label = a.kind === "staff" ? st.byId[a.s.id].label || "" : "";
     if (snap || a.place === undefined) {
       a.place = place;
-      [a.x, a.y] = slotOf(place, a.u, a.v, a.kind === "kid" && place === "yard" ? a.age : -1);
+      [a.x, a.y] = slotFor(a, place, h);
+      a.bed = !!bedSlot(a, place, h);
       a.path = [];
       a.hidden = place === "gone" || place === "none";
+      a.follow = a.waitFor = null;
       continue;
     }
-    if (place === a.place) continue;
+    const bed = !!bedSlot(a, place, h);
+    if (place === a.place) {
+      // 同じ部屋のまま、眠る／起きるに変わったときは、ふとんの位置へ（から）歩く
+      if (bed !== !!a.bed) { a.bed = bed; a.path = [slotFor(a, place, h)]; }
+      continue;
+    }
+    a.bed = bed;
     const from = a.place;
+    a.follow = a.waitFor = null;
+    if (place === "gone" && a.kind === "kid" && from !== "gone") leavingKid[a.k.id] = { a, from };
+    if (place === "gone" && a.kind === "parent" && from === "entrance") leavingParent[a.p.kid] = a;
     a.place = place;
     if (from === "none" || (a.hidden && from === "gone")) { [a.x, a.y] = NODES.rl; a.hidden = false; }
     if (place === "none") { a.hidden = true; a.path = []; continue; }
     const route = NEXT(DOOR[from], DOOR[place]).map((n) => NODES[n].slice());
-    const dest = slotOf(place, a.u, a.v, a.kind === "kid" && place === "yard" ? a.age : -1);
+    const dest = slotFor(a, place, h);
     a.path = [...route, dest];
     a.hidden = false;
+  }
+  // お迎え：子どもは玄関で待つ保護者のところまで歩き、そこから手をつないで一緒に帰る
+  for (const id in leavingKid) {
+    const { a: kid, from } = leavingKid[id], par = leavingParent[id];
+    if (!par || par.hidden || kid.hidden) continue;
+    const route = from === "entrance" ? [] : NEXT(DOOR[from], DOOR.entrance).map((n) => NODES[n].slice());
+    kid.path = [...route, [par.x - 1.7, par.y + 0.25]];
+    kid.follow = par;      // 着いたら保護者の横について歩く
+    par.waitFor = kid;     // 保護者は子どもが来るまで玄関で待つ
   }
   return st;
 }
@@ -113,6 +155,13 @@ function retarget(h, snap) {
 function moveAgents(dt, speed) {
   const step = 11 * speed * dt;
   for (const a of AGENTS) {
+    if (a.follow && !a.path.length) {
+      // 保護者と手をつないで歩く（保護者の左となり）
+      a.x = a.follow.x - 1.7; a.y = a.follow.y + 0.25;
+      a.hidden = a.follow.hidden;
+      continue;
+    }
+    if (a.waitFor && a.waitFor.path.length) continue;   // 子どもが来るまで待つ
     if (!a.path || !a.path.length) continue;
     let left = step;
     while (left > 0 && a.path.length) {
@@ -424,8 +473,13 @@ function drawMap(time) {
   const nightNow = isNight(h) && h > 1;
   const order = AGENTS.filter((a) => !a.hidden).sort((p, q) => p.y - q.y);
   for (const a of order) {
-    const moving = a.path && a.path.length;
+    const moving = (a.path && a.path.length) || a.follow;
     let x = a.x, y = a.y;
+    if (a.follow && !a.path.length) {
+      // 手をつなぐ線
+      c.beginPath(); c.moveTo(X(x + 0.75), Y(y + 0.25)); c.lineTo(X(a.follow.x - 0.95), Y(a.follow.y + 0.2));
+      c.lineWidth = L(0.18); c.strokeStyle = SKIN; c.stroke();
+    }
     if (!moving && a.kind === "kid" && !nightNow && S.view === "play") { x += Math.sin(time / 900 + a.ph) * 0.35; y += Math.cos(time / 1100 + a.ph) * 0.25; }
     if (a.kind === "kid") {
       const look = a.age <= 2 ? LOOK.infant : LOOK.child;
@@ -433,9 +487,9 @@ function drawMap(time) {
       else person(c, x, y, look);
     } else if (a.kind === "parent") {
       person(c, x, y, LOOK.parent);
-    } else if (a.state === "rest") {
-      sleeper(c, x, y, 1.35, "#9AA3A0");
-      label(c, "z", x + 1.5, y - 0.6, "#5E6866", 1.3, "center", 700);
+    } else if (a.state === "rest" && !moving) {
+      sleeper(c, x, y, 1.15, "#9AA3A0");
+      label(c, "z", x + 1.45, y - 0.35, "#5E6866", 1.0, "center", 700);
     } else {
       person(c, x, y, LOOK[a.s.role] || LOOK.office);
       if (a.s.id === "cook1" && carrying(h) === "hall" && moving && sk.water.left > 0) {
@@ -472,24 +526,24 @@ function label(c, text, x, y, color, size, align = "left", weight = 500) {
   c.textAlign = "left";
 }
 function legend(c) {
-  const x0 = 64, y0 = 38.5;
-  rr(c, X(x0), Y(y0), L(32), L(17.6), L(1)); c.fillStyle = "rgba(255,255,255,0.94)"; c.fill();
+  const x0 = 61, y0 = 36.6;
+  rr(c, X(x0), Y(y0), L(35), L(19.2), L(1)); c.fillStyle = "rgba(255,255,255,0.94)"; c.fill();
   c.strokeStyle = "#E4E0D6"; c.lineWidth = L(0.2); c.stroke();
-  label(c, "見かた", x0 + 1.2, y0 + 2.6, "#44514F", 1.4, "left", 700);
+  label(c, "見かた", x0 + 1.2, y0 + 2.7, "#44514F", 1.55, "left", 700);
   const rows = [
     [LOOK.infant, "子ども 0〜2歳（赤い帽子・黄色）"],
     [LOOK.child, "子ども 3〜5歳（赤い帽子・水色）"],
     [LOOK.care, "保育士（ピンクのエプロン）"],
     [LOOK.cook, "調理員（白い帽子）"],
-    [LOOK.office, "園長・主任・事務（紺）／看護師（緑）"],
+    [LOOK.office, "園長・主任・事務（紺）・看護師（緑）"],
     ["rest", "仮眠中の職員・眠る子ども"],
     [LOOK.parent, "保護者（お迎え）"],
   ];
   rows.forEach(([o, t], i) => {
-    const x = x0 + 2.4, y = y0 + 4.7 + i * 1.9;
+    const x = x0 + 2.4, y = y0 + 5.0 + i * 2.05;
     if (o === "rest") sleeper(c, x + 0.3, y + 0.1, 0.8, "#9AA3A0");
-    else person(c, x, y - 0.05, { ...o, s: o.s * 0.68 });
-    label(c, t, x + 2.0, y + 0.5, "#44514F", 1.2);
+    else person(c, x, y - 0.05, { ...o, s: o.s * 0.75 });
+    label(c, t, x + 2.1, y + 0.55, "#2E3A38", 1.42, "left", 500);
   });
 }
 
@@ -783,6 +837,17 @@ function init() {
       const n = { kid: 0, staff: 0, parent: 0, moving: 0 };
       for (const a of AGENTS) if (!a.hidden) { n[a.kind]++; if (a.path && a.path.length) n.moving++; }
       return n;
+    },
+    /** お迎えで一緒に歩いている親子（子どもと保護者の距離） */
+    pairs() {
+      return AGENTS.filter((a) => a.kind === "kid" && a.follow).map((a) => ({
+        walking: !a.path.length, waiting: !!a.path.length, hidden: a.hidden,
+        dist: Math.hypot(a.x - a.follow.x, a.y - a.follow.y), parentWaits: a.follow.waitFor === a,
+      }));
+    },
+    /** 眠っている職員・子ども（ふとんの位置と、動いているか） */
+    sleepers() {
+      return AGENTS.filter((a) => !a.hidden && a.bed).map((a) => ({ kind: a.kind, x: a.x, y: a.y, moving: !!(a.path && a.path.length) }));
     },
   };
   window.__bcpReady = true;
