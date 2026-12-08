@@ -7,7 +7,7 @@
 import {
   PRESENT, RATIO, REMAIN_CURVE, RETURNERS, STAFF, STAFF_ON, TASKS, NIGHTS, STOCK, STOCK_KEYS, MILK_LIQUID,
   RATE, WATER_CUT_H, END_H, EVENTS, RUNOUT, POWDER_NOTE, SHORT, FLOOR2, REQUEST, REQUEST_TEXT,
-} from "./data.js?v=20261213";
+} from "./data.js?v=20261214";
 
 export const DT = 0.05;
 const N = Math.round(END_H / DT);
@@ -245,8 +245,33 @@ export const SHORTAGES = (() => {
 })();
 
 /** すべての出来事（決まった出来事＋計算で決まった出来事）を時刻順に */
+/**
+ * 出来事の文言に入れる数字（人数を入力で変えても、文言の数字が計算と合うように）
+ *  data.js の EVENTS で、title・body が関数のときに使う
+ */
+const SHORT_LABEL = { water: "水", food: "非常食", milk: "ミルク", diaper: "おむつ", toilet: "簡易トイレ" };
+const onsiteAt = (h) => STAFF.filter((s) => staffOn(s, h)).length;
+export const EVENT_CTX = {
+  kids: (h) => kidsByAge(h).reduce((a, b) => a + b, 0),
+  onsite: onsiteAt,
+  leaving: (h) => STAFF.filter((s) => staffOn(s, h - DT) && !staffOn(s, h)).length,
+  arriving: (h) => STAFF.filter((s) => !staffOn(s, h - DT) && staffOn(s, h)).length,
+  tasks: TASKS.length,
+  hasHead: STAFF.some((x) => x.role === "head"),
+  returners: KIDS.filter((k) => k.ret).length,
+  requested: SIM.runouts.some((r) => r.h + REQUEST.delay < END_H),
+  /** その時刻にもう園にないもの（「水もおむつも、もう園にはない。」） */
+  outText(h) {
+    const keys = STOCK_KEYS.filter((k) => SIM.runouts.some((r) => r.key === k && r.h <= h));
+    if (!keys.length) return "";
+    const names = keys.map((k) => SHORT_LABEL[k]);
+    return names.length === 1 ? `${names[0]}は、もう園にはない。` : `${names.join("も")}も、もう園にはない。`;
+  },
+};
+const resolve = (v) => (typeof v === "function" ? v(EVENT_CTX) : v);
+
 export const ALL_EVENTS = (() => {
-  const ev = EVENTS.map((e) => ({ ...e }));
+  const ev = EVENTS.filter((e) => !(e.skip && e.skip(EVENT_CTX))).map(({ skip, ...e }) => ({ ...e, title: resolve(e.title), body: resolve(e.body) }));
   const seen = {};
   for (const r of SIM.runouts) {
     const d = RUNOUT[r.key];

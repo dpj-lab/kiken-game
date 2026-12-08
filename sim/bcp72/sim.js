@@ -7,11 +7,12 @@
  *  - テスト用フック：window.__bcp
  * ========================================================= */
 import { svg, injectSprite } from "../../3d/icons.js?v=20261207";
-import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, END_H, STAFF, FLOOR2, BASIS } from "./data.js?v=20261213";
+import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, END_H, STAFF, FLOOR2, BASIS, CFG, CUSTOM, KIDS_TOTAL } from "./data.js?v=20261214";
+import { FIELDS, DEFAULTS, validate, saveAndReload, clearAndReload, loadSaved } from "./settings.js?v=20261214";
 import {
   clockOf, hourOf, darkness, isNight, KIDS, PARENTS, kidPlace, parentPlace, staffAt, carrying, stockAt,
   SIM, DT, ALL_EVENTS, SHORTAGES, summary, kidsByAge, needStaff, NEEDS,
-} from "./model.js?v=20261213";
+} from "./model.js?v=20261214";
 
 const furi = (s) => String(s).replace(/\{([^|{}]+)\|([^{}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
 const $ = (id) => document.getElementById(id);
@@ -75,13 +76,15 @@ function bedSlot(a, place, h) {
   if (a.kind === "staff" && a.state === "rest" && place === "office") {
     const st = bedSt || staffAt(h);
     const ids = STAFF.filter((s) => st.byId[s.id].state === "rest").map((s) => s.id);
-    const i = Math.max(0, ids.indexOf(a.s.id)) % 12;
-    return [49.0 + (i % 3) * 3.75, 8.4 + Math.floor(i / 3) * 1.9];
+    const i = Math.max(0, ids.indexOf(a.s.id));
+    const rows = Math.max(4, Math.ceil(ids.length / 3));   // 多いときは間を詰めて、事務室の中に並べる
+    return [49.0 + (i % 3) * 3.75, 8.4 + Math.floor(i / 3) * (5.7 / (rows - 1))];
   }
   if (a.kind === "kid" && place === "hall" && isNight(h) && h > 1) {
     const order = KIDS.filter((k) => kidPlace(k, h) === "hall");
-    const i = Math.max(0, order.indexOf(a.k)) % 40;
-    return [7.6 + (i % 8) * 3.0, 25.6 + Math.floor(i / 8) * 1.75];
+    const i = Math.max(0, order.indexOf(a.k));
+    const rows = Math.max(5, Math.ceil(order.length / 8));  // 多いときは間を詰めて、ホールの中に並べる
+    return [7.6 + (i % 8) * 3.0, 25.6 + Math.floor(i / 8) * (7.0 / (rows - 1))];
   }
   return null;
 }
@@ -815,6 +818,68 @@ function hideBasis() {
 }
 
 /* =========================================================
+ * 自分の園の数字（はじめの画面から開く。保存して読み込み直すと、その数字で計算し直す）
+ * ========================================================= */
+function buildSettings() {
+  const saved = loadSaved();
+  const groups = { name: [], kids: [], staff: [], stock: [] };
+  for (const f of FIELDS) {
+    const lab = document.createElement("label");
+    lab.className = "st-field";
+    const id = `st-${f.key}`;
+    lab.htmlFor = id;
+    lab.innerHTML = `<span>${f.label}${f.sub ? `<small>${f.sub}</small>` : ""}</span>`
+      + `<span class="st-in"><input id="${id}" name="${f.key}" type="text" ${f.type === "text" ? `class="st-name" maxlength="${f.max}"` : `inputmode="numeric" pattern="[0-9]*" maxlength="5"`} placeholder="${f.def}" aria-describedby="${id}-msg">${f.unit ? `<em>${f.unit}</em>` : ""}</span>`
+      + `<span class="st-msg" id="${id}-msg"></span>`;
+    lab.querySelector("input").value = saved[f.key] ?? "";
+    groups[f.group].push(lab);
+  }
+  for (const [g, els] of Object.entries(groups)) {
+    const grid = document.createElement("div");
+    grid.className = "st-grid";
+    grid.append(...els);
+    $(`stg-${g}`).append(grid);
+  }
+  $("st-form").addEventListener("input", (e) => {
+    if (e.target.matches("input")) { e.target.removeAttribute("aria-invalid"); $(`${e.target.id}-msg`).textContent = ""; $("st-error").hidden = true; }
+  });
+}
+let settingsBack = "intro";
+function showSettings() {
+  settingsBack = S.view;
+  S.view = "settings";
+  $("settings-screen").hidden = false;
+  $("settings-screen").scrollTop = 0;
+  $("st-x").focus({ preventScroll: true });
+}
+function hideSettings() {
+  $("settings-screen").hidden = true;
+  S.view = settingsBack;
+  $("btn-settings").focus({ preventScroll: true });
+}
+function readForm() { return Object.fromEntries(FIELDS.map((f) => [f.key, $(`st-${f.key}`).value])); }
+function applySettings() {
+  const { values, errors } = validate(readForm());
+  for (const f of FIELDS) {
+    const el = $(`st-${f.key}`), msg = errors[f.key] || "";
+    if (msg) el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid");
+    $(`st-${f.key}-msg`).textContent = msg;
+  }
+  const bad = Object.keys(errors);
+  if (bad.length) {
+    $("st-error").textContent = `入力を確かめてください（${bad.length}か所）。空欄にすると、教材の数字で計算します。`;
+    $("st-error").hidden = false;
+    $(`st-${bad[0]}`).focus();
+    return;
+  }
+  saveAndReload(values);
+}
+function resetSettings() {
+  FIELDS.forEach((f) => { $(`st-${f.key}`).value = ""; });
+  clearAndReload();
+}
+
+/* =========================================================
  * 操作
  * ========================================================= */
 function updateControls() {
@@ -852,7 +917,7 @@ function setFuri(on) {
 /* ---------- ループ ---------- */
 let last = performance.now();
 function loop(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.min(0.25, (now - last) / 1000);   // 描画が遅い端末でも、時計が止まりすぎないように
   last = now;
   if (S.view === "play" || S.view === "result") {
     if (S.playing) {
@@ -879,7 +944,21 @@ function init() {
   document.querySelectorAll("[data-furi]").forEach((el) => { el.innerHTML = furi(el.innerHTML); });
   document.querySelectorAll("[data-icon]").forEach((el) => { el.insertAdjacentHTML("afterbegin", svg(el.dataset.icon, "", Number(el.dataset.size || 18))); });
   $("eng-name").textContent = ENG;
+  $("bar-name").textContent = ENG;
+  document.title = CUSTOM ? `${ENG}｜保育所72時間シミュレーション` : document.title;
   $("intro-ages").innerHTML = AGES.map((a, i) => `<span>${a} ${PRESENT[i]}</span>`).join("");
+  $("intro-stock").innerHTML = STOCK_KEYS.map((k) => `<span>${STOCK[k].label} ${STOCK[k].amount}${STOCK[k].unit}</span>`).join("");
+  if (CUSTOM) {
+    document.body.classList.add("intro-custom");
+    $("f-kids").textContent = `${KIDS_TOTAL}名`;
+    $("f-kids-sub").textContent = "当日の子ども（0〜5歳）";
+    $("f-staff").textContent = `${STAFF.length}名`;
+    $("f-staff-sub").textContent = `職員（うち保育士 ${CFG.care}名）`;
+    $("intro-note-text").innerHTML = `<span>${furi("入れた数字で計算しています（{空欄|くうらん}の項目は教材の数字）。お{迎|むか}えの進み方と職員の出入りは、教材の園と同じ{割合|わりあい}です。")}</span>`;
+    $("btn-settings-lbl").textContent = "入れた数字を変える";
+    $("rs-note").textContent = "入れた自分の園の数字で計算しました（空欄の項目は教材の数字）。お迎えの進み方と職員の出入りは、教材の園と同じ割合で動かしています。";
+  }
+  buildSettings();
   $("btn-start").addEventListener("click", start);
   $("btn-play").addEventListener("click", toggle);
   $("btn-next").addEventListener("click", next);
@@ -895,6 +974,10 @@ function init() {
   $("bs-assume").replaceChildren(...BASIS.filter((b) => b.type === "assume").map(basisItem));
   ["btn-basis", "rs-basis", "intro-basis"].forEach((id) => $(id).addEventListener("click", (e) => { e.preventDefault(); showBasis(); }));
   ["bs-close", "bs-x"].forEach((id) => $(id).addEventListener("click", hideBasis));
+  $("btn-settings").addEventListener("click", showSettings);
+  ["st-cancel", "st-x"].forEach((id) => $(id).addEventListener("click", hideSettings));
+  $("st-reset").addEventListener("click", resetSettings);
+  $("st-form").addEventListener("submit", (e) => { e.preventDefault(); applySettings(); });
   $("auto-stop").addEventListener("change", (e) => { S.autoStop = e.target.checked; });
   document.querySelectorAll(".spd").forEach((b) => b.addEventListener("click", () => setSpeed(Number(b.dataset.speed))));
   document.querySelectorAll(".furi-toggle").forEach((b) => b.addEventListener("click", () => setFuri(!document.documentElement.classList.contains("furi-on"))));
@@ -927,6 +1010,7 @@ function init() {
   addEventListener("keydown", (e) => {
     if (S.view === "intro") { if (e.key === "Enter") { e.preventDefault(); start(); } return; }
     if (S.view === "basis") { if (e.key === "Escape") hideBasis(); return; }
+    if (S.view === "settings") { if (e.key === "Escape") hideSettings(); return; }
     if (S.view === "result") { if (e.key === "Escape") hideResult(); return; }
     if (e.key === " " || e.key === "k") { e.preventDefault(); toggle(); }
     else if (e.key === "ArrowRight") { e.preventDefault(); next(); }
@@ -944,6 +1028,7 @@ function init() {
       const r = PLACES[id], c = cv.getBoundingClientRect(), d = view.dpr || 1;
       return r ? { left: c.left + X(r.x) / d, top: c.top + Y(r.y) / d, right: c.left + X(r.x + r.w) / d, bottom: c.top + Y(r.y + r.h) / d } : null;
     },
+    settings: { CFG, CUSTOM, DEFAULTS },
     model: { stockAt, staffAt, kidsByAge, needStaff, clockOf, hourOf, summary, SIM, NEEDS },
     agents() {
       const n = { kid: 0, staff: 0, parent: 0, moving: 0 };
