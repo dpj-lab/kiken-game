@@ -7,7 +7,7 @@
 import {
   PRESENT, RATIO, REMAIN_CURVE, RETURNERS, STAFF, STAFF_ON, TASKS, NIGHTS, STOCK, STOCK_KEYS, MILK_LIQUID,
   RATE, WATER_CUT_H, SUPPLY, END_H, EVENTS, RUNOUT, POWDER_NOTE, SHORT, FLOOR2,
-} from "./data.js?v=20261211";
+} from "./data.js?v=20261212";
 
 export const DT = 0.05;
 const N = Math.round(END_H / DT);

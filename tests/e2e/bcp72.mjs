@@ -213,19 +213,26 @@ for (const [name, vp, dev] of NARROW) {
   const big = await page.evaluate(() => ["v-kids", "v-care", "v-staff", "v-water", "v-diaper"].map((id) => parseFloat(getComputedStyle(document.getElementById(id)).fontSize)));
   R.ok("いまの数字（子ども・保育士・職員・水・おむつ）が 32px 以上", big.every((v) => v >= 32), big.join(","));
 
-  // お迎え：子どもは保護者のところまで歩き、そこから離れずに一緒に帰る
-  await page.evaluate(() => { window.__bcp.seek(7.2); window.__bcp.setSpeed(2); window.__bcp.play(); });
-  const far = [];
-  let seen = 0;
-  for (let i = 0; i < 12; i++) {
-    await page.waitForTimeout(400);
-    const ps = await page.evaluate(() => window.__bcp.pairs());
-    for (const q of ps) {
-      if (!q.parentWaits) far.push("保護者が待たない");
-      if (q.walking && !q.hidden) { seen++; if (q.dist > 2.2) far.push(q.dist.toFixed(2)); }
+  // お迎え：保護者が部屋まで迎えに来てから、手をつないで一緒に帰る（子どもは1人で歩かない）
+  const omukae = async (h0, n) => {
+    await page.evaluate((h0) => { window.__bcp.pause(); window.__bcp.seek(h0); window.__bcp.setSpeed(2); window.__bcp.play(); }, h0);
+    const bad = []; let together = 0, waiting = 0;
+    for (let i = 0; i < n; i++) {
+      await page.waitForTimeout(400);
+      for (const q of await page.evaluate(() => window.__bcp.pairs())) {
+        if (q.state === "alone") bad.push("1人で歩く");
+        if (q.state === "waiting" && q.moving) bad.push("待つ子が動く");
+        if (q.state === "together") { together++; if (q.dist > 2.2) bad.push(q.dist.toFixed(2)); }
+        if (q.state === "waiting") waiting++;
+      }
     }
-  }
-  R.ok("お迎え：親子が手をつないで一緒に帰る（離れない）", seen > 0 && far.length === 0, `並んで歩く ${seen}・離れた ${far.slice(0, 3).join(",")}`);
+    await page.evaluate(() => window.__bcp.pause());
+    return { bad, together, waiting };
+  };
+  const om1 = await omukae(7.2, 14);
+  R.ok("お迎え：子どもはその場で待ち、保護者が来てから手をつないで一緒に帰る", om1.together > 0 && om1.waiting > 0 && om1.bad.length === 0, `一緒 ${om1.together}・待つ ${om1.waiting}・NG ${om1.bad.slice(0, 3).join(",")}`);
+  const om2 = await omukae(46.5, 14);
+  R.ok("3日目の登園：保護者が部屋まで連れてくる（1人で来ない）", om2.together > 0 && om2.bad.length === 0, `一緒 ${om2.together}・NG ${om2.bad.slice(0, 3).join(",")}`);
 
   // 夜：眠っている職員・子どもは動かず、ふとんが重ならない
   await page.evaluate(() => { window.__bcp.pause(); window.__bcp.seek(13.4); window.__bcp.setSpeed(1); window.__bcp.play(); });
