@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { threePath, startServer, BASE } from "../../tests/e2e/helpers.mjs";
+import { makeBgm } from "./bgm.mjs";
 
 const require = createRequire(import.meta.url);
 let pw;
@@ -51,7 +52,7 @@ const PILOT = `(() => {
 })();`;
 
 const HIDE_CSS = `
-  #pad, #look-hint, #hint-move, #hint-look, #btn-turn, #partintro, #btn-sound3d { display: none !important; }
+  #pad, #look-hint, #hint-move, #hint-look, #btn-turn, #partintro, #btn-sound3d, #toast3d, #guide, #go-hint { display: none !important; }
 `;
 
 export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } = {}) {
@@ -92,6 +93,8 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
 
   // ---- 監督（エピソードの台本から呼ぶ） ----
   const cues = []; // ナレーション台本づくり用：テロップ・スタンプが出た時刻
+  const bgmSeg = []; // BGM を流す区間 [{ start, end }]
+  let teaserWin = null; // 冒頭の予告に使う区間 [start, end]
   const ov = { op: null, ed: null, cap: "", capT: 0, note: null, stamp: null, focus: null, speed: null };
   let t = 0;
   let frames = 0;
@@ -128,6 +131,14 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
     note(text) { ov.note = text ? { text, t } : null; },
     stamp(kind, big, sub = "") { ov.stamp = kind ? { kind, big, sub, t } : null; if (kind) cues.push({ t: +t.toFixed(2), type: "スタンプ", text: big }); },
     speed(label, slow = false) { ov.speed = label ? { label, slow } : null; },
+    /** BGM を流す／止める（区間ごとに曲の頭から、フェードつき） */
+    bgm(on) {
+      const last = bgmSeg[bgmSeg.length - 1];
+      if (on && !(last && last.end === null)) bgmSeg.push({ start: t, end: null });
+      if (!on && last && last.end === null) last.end = t;
+    },
+    /** 今の時刻のまわりを、冒頭の予告に使う */
+    teaser(before = 0.8, after = 0.4) { teaserWin = [Math.max(0, t - before), t + after]; },
     sfx: (name) => gf.evaluate((n) => window.__sfx[n](), name),
     /** 経路を歩かせて、着くか状態が変わるまで進める */
     async walk(pts, { rate = 1, max = 20, pitch, tol = 0.12, aim = 0.55, stopOn = ["dead", "action", "exit", "clear"] } = {}) {
@@ -143,7 +154,14 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
 
   await ep.script(D);
   const total = t;
-  fs.writeFileSync(out.replace(/\.mp4$/, ".cues.json"), JSON.stringify({ id: ep.id, total: +total.toFixed(2), cues }, null, 2));
+  // ナレーション用の時刻は、完成動画（冒頭に予告がつく）の時刻にそろえる
+  const lead = teaserWin && ep.hook ? teaserWin[1] - teaserWin[0] : 0;
+  const cueOut = [];
+  if (lead) cueOut.push({ t: 0, type: "予告", text: ep.hook.replace(/<br>/g, "").replace(/<\/?em>/g, "") });
+  for (const c of cues) cueOut.push({ ...c, t: +(c.t + lead).toFixed(2) });
+  for (const g of bgmSeg) cueOut.push({ t: +(g.start + lead).toFixed(2), type: "BGM", text: "スタート" });
+  cueOut.sort((a, b) => a.t - b.t);
+  fs.writeFileSync(out.replace(/\.mp4$/, ".cues.json"), JSON.stringify({ id: ep.id, total: +(total + lead).toFixed(2), cues: cueOut }, null, 2));
   ff.stdin.end();
   await ffDone;
   process.stdout.write("\n");
@@ -152,12 +170,55 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
   const wavB64 = await gf.evaluate(() => window.__renderAudio());
   const wav = out.replace(/\.mp4$/, ".wav");
   fs.writeFileSync(wav, Buffer.from(wavB64, "base64"));
+  const bgmWav = path.join(HERE, "out", "bgm.wav");
+  if (!fs.existsSync(bgmWav)) await makeBgm(bgmWav);
+  for (const g of bgmSeg) if (g.end === null) g.end = total;
+
+  // 予告（冒頭の約1秒）：下の欄を「このあと…」に差し替えた画像を重ねる
+  let panel = null;
+  if (teaserWin && ep.hook) {
+    await page.evaluate((h) => window.S.teaser(h), ep.hook);
+    panel = out.replace(/\.mp4$/, ".panel.png");
+    await page.screenshot({ path: panel, clip: { x: 0, y: 876, width: 720, height: 404 } });
+  }
+  const T = teaserWin && panel ? teaserWin : null;
+  const ins = ["-i", silent, "-i", wav, "-i", bgmWav];
+  if (T) ins.push("-i", panel);
+  const fc = [];
+  // BGM：区間ごとに曲の頭から。効果音より控えめに
+  const bl = [];
+  bgmSeg.forEach((g, i) => {
+    const len = Math.max(0.2, g.end - g.start);
+    const ms = Math.round(g.start * 1000);
+    fc.push(`[2:a]atrim=0:${len.toFixed(3)},asetpts=PTS-STARTPTS,afade=t=in:d=0.12,afade=t=out:st=${Math.max(0, len - 0.45).toFixed(3)}:d=0.45,volume=0.32,adelay=${ms}|${ms}[b${i}]`);
+    bl.push(`[b${i}]`);
+  });
+  if (T) {
+    fc.push(`[1:a]asplit=2[sa][sb]`);
+    fc.push(`[sb]atrim=${T[0].toFixed(3)}:${T[1].toFixed(3)},asetpts=PTS-STARTPTS[ta]`);
+  }
+  const src = T ? "[sa]" : "[1:a]";
+  fc.push(`${src}${bl.join("")}amix=inputs=${bl.length + 1}:normalize=0:duration=first[ma]`);
+  if (T) {
+    const y = Math.round(876 * scale);
+    fc.push(`[0:v]split=2[va][vb]`);
+    fc.push(`[vb]trim=${T[0].toFixed(3)}:${T[1].toFixed(3)},setpts=PTS-STARTPTS[tv0]`);
+    fc.push(`[3:v]scale=${Math.round(720 * scale)}:${Math.round(404 * scale)}[pn]`);
+    fc.push(`[tv0][pn]overlay=0:${y}[tv]`);
+    fc.push(`[va]fade=t=in:st=0:d=0.18:color=white[mv]`);
+    fc.push(`[tv][ta][mv][ma]concat=n=2:v=1:a=1[v][a0]`);
+  } else fc.push(`[0:v]null[v]`, `[ma]anull[a0]`);
+  fc.push(`[a0]loudnorm=I=-16:TP=-1.5:LRA=11[a]`);
+  const full = total + (T ? T[1] - T[0] : 0);
   await new Promise((res, rej) => {
-    const p = spawn("ffmpeg", ["-y", "-loglevel", "error", "-i", silent, "-i", wav, "-filter:a", "loudnorm=I=-16:TP=-1.5:LRA=11", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-t", total.toFixed(3), "-movflags", "+faststart", out], { stdio: "inherit" });
+    const p = spawn("ffmpeg", ["-y", "-loglevel", "error", ...ins, "-filter_complex", fc.join(";"), "-map", "[v]", "-map", "[a]",
+      "-c:v", "libx264", "-preset", draft ? "veryfast" : "medium", "-crf", draft ? "26" : "18", "-pix_fmt", "yuv420p", "-r", String(fps),
+      "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-t", full.toFixed(3), "-movflags", "+faststart", out], { stdio: "inherit" });
     p.on("close", (c) => (c === 0 ? res() : rej(new Error(`ffmpeg ${c}`))));
   });
   fs.unlinkSync(silent);
   fs.unlinkSync(wav);
+  if (panel) fs.unlinkSync(panel);
   await browser.close();
   return { frames, total, sec: (Date.now() - t0) / 1000, errors };
 }
