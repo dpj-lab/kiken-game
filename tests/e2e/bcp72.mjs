@@ -6,7 +6,7 @@
  *    ボタンの高さ 40〜64px（カードの「とじる」は 34px 以上）・角丸24px以下・SVG 48px 以下（width/height 属性つき）
  *    出来事のカードが、その出来事の場所（光らせる部屋）と重ならない
  *  - iPad 縦・iPhone 縦：横にはみ出さない
- *  - 計算：残る子どもの数（85→18:00に30）、備蓄が0以上、水・おむつ・簡易トイレが尽きる出来事、尽きたら区へ要請（72時間は届かない）、保育士不足、時刻順
+ *  - 計算：残る子どもの数（85→18:00に30）、備蓄が0以上、おむつ・簡易トイレが尽きる出来事（水は子ども1.5L・大人3Lでもつ）、尽きたら区へ要請（72時間は届かない）、保育士不足、時刻順
  *  - 再生：はじめると「地震発生」で止まる → 続けると動き、「園庭へ避難」で自動的に止まる（子どもが歩いている）
  *    次へ・前へ・時間軸のクリック・速さ・「出来事で止める」を外すと止まらない・72時間でふりかえり（時刻順）・最初から
  *    夜は暗くなる／どの時刻へ飛んでも数字が計算と同じ
@@ -160,7 +160,7 @@ for (const [name, vp, dev] of NARROW) {
       bad, k0: kidsAt(0), k75: kidsAt(7.5), k72: kidsAt(72),
       sorted: ev.every((e, i) => i === 0 || ev[i - 1].h <= e.h),
       keys: ev.filter((e) => e.key).map((e) => e.key),
-      supply: ev.filter((e) => e.kind === "supply").every((e) => e.request && ev.some((x) => x.key === e.request && x.h < e.h)) && ev.filter((e) => e.request).length >= 3, noArrive: !ev.some((e) => /届いた/.test(e.title)) && B.model.stockAt(72).water.left === 0, last: ev[ev.length - 1].h, first: ev[0].title,
+      supply: ev.filter((e) => e.kind === "supply").every((e) => e.request && ev.some((x) => x.key === e.request && x.h < e.h)) && ev.filter((e) => e.request).length >= 2, noArrive: !ev.some((e) => /届いた/.test(e.title)) && Object.values(B.model.SIM.series).every((a) => a.every((v, i) => i === 0 || v <= a[i - 1] + 1e-6)), last: ev[ev.length - 1].h, first: ev[0].title,
       shortage: B.shortages.length,
       clock: [M.clockOf(0), M.clockOf(28.5), M.clockOf(72)],
     };
@@ -168,7 +168,7 @@ for (const [name, vp, dev] of NARROW) {
   R.ok("72時間のどの時刻でも、備蓄と人数が正しい範囲", m.bad === 0, `${m.bad}`);
   R.ok("子ども：はじめ85名・18:00に30名・72時間後に0名", m.k0 === 85 && m.k75 === 30 && m.k72 === 0, `${m.k0}/${m.k75}/${m.k72}`);
   R.ok("出来事が時刻順", m.sorted);
-  R.ok("水・おむつ・簡易トイレが尽きる出来事がある", ["water", "diaper", "toilet"].every((k) => m.keys.includes(k)), m.keys.join(","));
+  R.ok("おむつ・簡易トイレが尽きる出来事がある。水（240L）は、子ども1.5L・大人3Lでは72時間もつ", ["diaper", "toilet"].every((k) => m.keys.includes(k)) && !m.keys.includes("water"), m.keys.join(","));
   R.ok("なくなったら区へ要請する出来事がある（なくなった後に）・保育士不足の出来事がある", m.supply && m.keys.includes("staff") && m.shortage >= 1);
   R.ok("72時間のあいだ支援物資は届かない（備蓄は増えない）", m.noArrive);
   R.ok("最初は地震発生、最後は72時間", m.first === "地震発生" && m.last === 72);
@@ -295,14 +295,14 @@ for (const [name, vp, dev] of NARROW) {
     const toH = (t) => { const m = t.match(/(\d)日目 (\d+):(\d+)/); return (m[1] - 1) * 24 + Number(m[2]) + m[3] / 60; };
     return { n: rows.length, sorted: rows.every((t, i) => i === 0 || toH(rows[i - 1]) <= toH(t)), bad: document.querySelectorAll("#rs-rows tr.lv-bad").length };
   });
-  R.ok("ふりかえり：足りなくなったものが時刻順に並ぶ", rs.n >= 5 && rs.sorted && rs.bad >= 3, JSON.stringify(rs));
+  R.ok("ふりかえり：足りなくなったものが時刻順に並ぶ", rs.n >= 5 && rs.sorted && rs.bad >= 2, JSON.stringify(rs));
   const need = await page.evaluate(() => {
     const rows = [...document.querySelectorAll("#rs-need tr")].map((r) => [...r.children].map((c) => c.textContent));
     const n = window.__bcp.model.NEEDS;
     return { rows, n, req: document.querySelectorAll("#rs-rows tr.lv-req").length };
   });
   const consistent = need.n.every((x) => x.short === Math.max(0, x.need - x.have) && (x.short > 0) === (x.out !== null));
-  R.ok("ふりかえり：どれくらいあったらよかったか（5品目の備蓄・必要量・足りなかった分）", need.rows.length === 5 && consistent && need.rows.some((r) => r[3].startsWith("あと")) && need.req >= 3, JSON.stringify(need.n.map((x) => `${x.label}${x.have}/${x.need}`)));
+  R.ok("ふりかえり：どれくらいあったらよかったか（5品目の備蓄・必要量・足りなかった分）", need.rows.length === 5 && consistent && need.rows.some((r) => r[3].startsWith("あと")) && need.req >= 2, JSON.stringify(need.n.map((x) => `${x.label}${x.have}/${x.need}`)));
   await page.screenshot({ path: new URL("bcp72-result.png", SHOTS).pathname });
   await page.click("#rs-again");
   R.ok("最初から", await page.evaluate(() => window.__bcp.state.h === 0 && window.__bcp.state.shown === 0 && window.__bcp.state.view === "play"));

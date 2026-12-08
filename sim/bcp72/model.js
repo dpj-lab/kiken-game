@@ -7,7 +7,7 @@
 import {
   PRESENT, RATIO, REMAIN_CURVE, RETURNERS, STAFF, STAFF_ON, TASKS, NIGHTS, STOCK, STOCK_KEYS, MILK_LIQUID,
   RATE, WATER_CUT_H, END_H, EVENTS, RUNOUT, POWDER_NOTE, SHORT, FLOOR2, REQUEST, REQUEST_TEXT,
-} from "./data.js?v=20261214";
+} from "./data.js?v=20261215";
 
 export const DT = 0.05;
 const N = Math.round(END_H / DT);
@@ -175,7 +175,7 @@ function ratesAt(h, water) {
   const staff = STAFF.filter((s) => staffOn(s, h)).length;
   const cut = h >= WATER_CUT_H;
   return {
-    water: cut ? ((all * RATE.waterChild + staff * RATE.waterAdult) * RATE.waterOther) / 24 : 0,
+    water: cut ? (all * RATE.waterChild + staff * RATE.waterAdult) / 24 : 0,   // 子ども1.5L・大人3L（1人1日）
     food: ((all - k[0] + staff) * RATE.meals) / 24,
     milk: (k[0] * RATE.milk) / 24,
     diaper: ((k[0] + k[1] + k[2]) * RATE.diaper) / 24,
@@ -257,7 +257,11 @@ export const EVENT_CTX = {
   leaving: (h) => STAFF.filter((s) => staffOn(s, h - DT) && !staffOn(s, h)).length,
   arriving: (h) => STAFF.filter((s) => !staffOn(s, h - DT) && staffOn(s, h)).length,
   tasks: TASKS.length,
-  hasHead: STAFF.some((x) => x.role === "head"),
+  /** 園長・主任（いなければ「職員」） */
+  leaders: ["head", "chief"].filter((r) => STAFF.some((x) => x.role === r)).map((r) => ({ head: "園長", chief: "主任" })[r]).join("と") || "職員",
+  ages: (h) => kidsByAge(h),
+  /** 2階で過ごす年齢（4・5歳）の子がいるか（点検の前は3〜5歳） */
+  upstairs: (h) => { const k = kidsByAge(h); return (h < FLOOR2.checkH ? k[3] : 0) + k[4] + k[5] > 0; },
   returners: KIDS.filter((k) => k.ret).length,
   requested: SIM.runouts.some((r) => r.h + REQUEST.delay < END_H),
   /** その時刻にもう園にないもの（「水もおむつも、もう園にはない。」） */
