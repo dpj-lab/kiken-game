@@ -159,6 +159,9 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
 .rs-need-table tr.lv-ok th, .rs-need-table tr.lv-ok td { background: var(--card-soft); }
 .rs-sub { display: block; font-size: 0.75rem; font-weight: 500; color: var(--ink-2); }
 @media (max-width: 600px) { .rs-need-table { font-size: 0.82rem; } .rs-need-table th, .rs-need-table td { padding: 0.35rem 0.4rem; } .rs-need-table tbody th { width: auto; } }
+.rs-life { margin-top: 0.5rem !important; padding: 0.5rem 0.75rem; border-radius: var(--r-sm); border: 1.5px dashed #9DB7C9; background: #F1F6FA; font-size: 0.84rem; line-height: 1.6; color: var(--ink-2); }
+.rs-life b { color: var(--navy); }
+.rs-life .big { font-size: 1.05rem; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
 .rs-ok { margin-top: 0.6rem !important; font-size: 0.92rem; color: var(--green); font-weight: 700; }
 .rs-q { margin-top: 0.8rem !important; padding: 0.7rem 0.9rem; border-radius: var(--r-sm); background: var(--green-soft); color: var(--green); font-weight: 700; line-height: 1.6; }
 .rs-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
@@ -339,6 +342,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
         <tbody id="rs-need"></tbody>
       </table>
       <p class="rs-ok" id="rs-ok"></p>
+      <p class="rs-life" id="rs-life"></p>
       </div>
       </div>
       <p class="rs-q"><span data-furi>あなたの園なら、どこで、何が足りなくなりますか。{備蓄|びちく}の量・職員の交代・{支援|しえん}の頼み方を、マニュアルで確かめましょう。</span></p>
@@ -401,7 +405,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
     </form>
   </section>
 
-  <script type="module" src="sim/bcp72/sim.js?v=20261215"></script>
+  <script type="module" src="sim/bcp72/sim.js?v=20261216"></script>
   <script>
     /* オフライン対応（sw.js）。?sw=0 でこの端末の保存内容を消して解除。
        自動テスト（webdriver）と手元のサーバー（localhost）では、?sw=1 のときだけ登録する */

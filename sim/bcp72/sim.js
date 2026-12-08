@@ -7,12 +7,12 @@
  *  - テスト用フック：window.__bcp
  * ========================================================= */
 import { svg, injectSprite } from "../../3d/icons.js?v=20261207";
-import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, END_H, STAFF, FLOOR2, BASIS, CFG, CUSTOM, KIDS_TOTAL } from "./data.js?v=20261215";
-import { FIELDS, DEFAULTS, validate, saveAndReload, clearAndReload, loadSaved } from "./settings.js?v=20261215";
+import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, END_H, STAFF, FLOOR2, BASIS, CFG, CUSTOM, KIDS_TOTAL } from "./data.js?v=20261216";
+import { FIELDS, DEFAULTS, validate, saveAndReload, clearAndReload, loadSaved } from "./settings.js?v=20261216";
 import {
   clockOf, hourOf, darkness, isNight, KIDS, PARENTS, kidPlace, parentPlace, staffAt, carrying, stockAt,
-  SIM, DT, ALL_EVENTS, SHORTAGES, summary, kidsByAge, needStaff, NEEDS,
-} from "./model.js?v=20261215";
+  SIM, DT, ALL_EVENTS, SHORTAGES, summary, kidsByAge, needStaff, NEEDS, LIFE,
+} from "./model.js?v=20261216";
 
 const furi = (s) => String(s).replace(/\{([^|{}]+)\|([^{}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
 const $ = (id) => document.getElementById(id);
@@ -780,6 +780,8 @@ function showResult() {
   $("rs-rows").innerHTML = rows.map((r) => r[1]).join("");
   const ok = STOCK_KEYS.filter((k) => !sm.runouts.some((r) => r.key === k)).map((k) => STOCK[k].label);
   $("rs-ok").textContent = ok.length ? `72時間もったもの：${ok.join("・")}` : "";
+  const L = sm.life;
+  $("rs-life").innerHTML = `<span><b>別枠：生活用水（手洗い・洗面・片づけ）</b>　72時間で約<span class="big">${L.need.toLocaleString()}</span>L（1人1日${L.perDay}L）。20Lのポリタンク${L.tanks}個分で、上の飲料水には入れていません。${furi("{受水槽|じゅすいそう}・プールの水・{汲|く}み{置|お}き・アルコールなど、手段ごとに考えましょう。")}</span>`;
   $("result-screen").hidden = false;
   $("result-screen").scrollTop = 0;
   S.view = "result";
@@ -1029,7 +1031,7 @@ function init() {
       return r ? { left: c.left + X(r.x) / d, top: c.top + Y(r.y) / d, right: c.left + X(r.x + r.w) / d, bottom: c.top + Y(r.y + r.h) / d } : null;
     },
     settings: { CFG, CUSTOM, DEFAULTS },
-    model: { stockAt, staffAt, kidsByAge, needStaff, clockOf, hourOf, summary, SIM, NEEDS },
+    model: { stockAt, staffAt, kidsByAge, needStaff, clockOf, hourOf, summary, SIM, NEEDS, LIFE },
     agents() {
       const n = { kid: 0, staff: 0, parent: 0, moving: 0 };
       for (const a of AGENTS) if (!a.hidden) { n[a.kind]++; if (a.path && a.path.length) n.moving++; }

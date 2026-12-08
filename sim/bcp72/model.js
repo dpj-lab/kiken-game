@@ -7,7 +7,7 @@
 import {
   PRESENT, RATIO, REMAIN_CURVE, RETURNERS, STAFF, STAFF_ON, TASKS, NIGHTS, STOCK, STOCK_KEYS, MILK_LIQUID,
   RATE, WATER_CUT_H, END_H, EVENTS, RUNOUT, POWDER_NOTE, SHORT, FLOOR2, REQUEST, REQUEST_TEXT,
-} from "./data.js?v=20261215";
+} from "./data.js?v=20261216";
 
 export const DT = 0.05;
 const N = Math.round(END_H / DT);
@@ -181,6 +181,7 @@ function ratesAt(h, water) {
     diaper: ((k[0] + k[1] + k[2]) * RATE.diaper) / 24,
     toilet: cut ? ((k[3] + k[4] + k[5] + staff) * RATE.toilet) / 24 : 0,
     powderOk: !cut || water > 0,
+    people: all + staff,
   };
 }
 
@@ -194,10 +195,12 @@ export const SIM = (() => {
   const empty = Object.fromEntries(STOCK_KEYS.map((k) => [k, false]));
   let powderLost = false;
   const need = Object.fromEntries(STOCK_KEYS.map((k) => [k, 0]));
+  let life = 0;   // 生活用水（別枠）：断水のあと、園にいる人数 × 1人1日17L
   for (let i = 0; i <= N; i++) {
     const h = i * DT;
     const r = ratesAt(h, s.water);
-    if (i < N) STOCK_KEYS.forEach((k) => { need[k] += r[k] * DT; });   // 足りていたら使った量（72時間で必要だった量）
+    if (i < N) STOCK_KEYS.forEach((k) => { need[k] += r[k] * DT; });
+    if (i < N && h >= WATER_CUT_H) life += ((r.people * RATE.lifeWater) / 24) * DT;   // 足りていたら使った量（72時間で必要だった量）
     const milkUsable = liquid + (r.powderOk ? powder : 0);
     s.milk = milkUsable;
     STOCK_KEYS.forEach((k) => {
@@ -214,7 +217,7 @@ export const SIM = (() => {
     if (r.powderOk) { const a = Math.min(powder, m); powder -= a; m -= a; }
     liquid = Math.max(0, liquid - m);
   }
-  return { series, rate, runouts, need };
+  return { series, rate, runouts, need, life };
 })();
 
 const idx = (h) => Math.max(0, Math.min(N, Math.round(h / DT)));
@@ -309,6 +312,15 @@ export const NEEDS = STOCK_KEYS.map((k) => {
   return { key: k, label: STOCK[k].label, unit: STOCK[k].unit, have, need, short: Math.max(0, need - have), out: SIM.runouts.find((r) => r.key === k)?.h ?? null };
 });
 
+/**
+ * 生活用水（手洗い・洗面・片づけ）：備蓄の飲料水とは別枠。72時間で要った量（10L単位に切り上げ）
+ *  perDay：1人1日の量 / bottles：2Lペットボトルにすると何本か / tanks：20Lのポリタンクで何個か
+ */
+export const LIFE = (() => {
+  const need = Math.ceil(SIM.life / 10) * 10;
+  return { perDay: RATE.lifeWater, need, bottles: Math.ceil(need / 2), tanks: Math.ceil(need / 20) };
+})();
+
 /** 最後のふりかえり：尽きたもの（時刻つき）と、保育士が足りなかった時間 */
 export function summary() {
   return {
@@ -316,5 +328,6 @@ export function summary() {
     shortages: SHORTAGES,
     requests: SIM.runouts.filter((r) => r.h + REQUEST.delay < END_H).map((r) => ({ key: r.key, h: r.h + REQUEST.delay, label: STOCK[r.key].label })),
     needs: NEEDS,
+    life: LIFE,
   };
 }

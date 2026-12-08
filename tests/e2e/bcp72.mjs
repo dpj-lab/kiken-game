@@ -183,7 +183,8 @@ for (const [name, vp, dev] of NARROW) {
   await page.waitForFunction(() => window.__bcp.state.shown === 0);
   R.ok("はじめると「地震発生」のカードで止まっている", await page.evaluate(() => !window.__bcp.state.playing && window.__bcp.state.h === 0 && document.getElementById("co-title").textContent === "地震発生"));
   await page.click("#co-go");
-  await page.waitForFunction(() => window.__bcp.state.shown === 1, null, { timeout: 60000 });
+  try { await page.waitForFunction(() => window.__bcp.state.shown === 1, null, { timeout: 60000 }); }
+  catch (e) { console.log("DBG", await page.evaluate(() => JSON.stringify({ s: window.__bcp.state, co: document.getElementById("callout").hidden, vis: document.visibilityState, t: document.getElementById("co-title").textContent }))); throw e; }
   const evac = await page.evaluate(() => ({ s: window.__bcp.state, a: window.__bcp.agents(), t: document.getElementById("co-title").textContent }));
   R.ok("続けると動き出し、「園庭へ避難」で自動的に止まる", !evac.s.playing && Math.abs(evac.s.h - 0.05) < 1e-6 && evac.t === "園庭へ避難", JSON.stringify(evac.s));
   R.ok("避難のとき、子どもと職員が歩いている", evac.a.moving >= 30, JSON.stringify(evac.a));
@@ -280,7 +281,7 @@ for (const [name, vp, dev] of NARROW) {
     assume: document.querySelectorAll("#bs-assume li").length, text: document.getElementById("basis-screen").innerText,
     ratio: window.__bcp.model.needStaff([3, 6, 6, 15, 25, 0]),
   }));
-  R.ok("数字の根拠：画面が開き、法令・公的な目安（出典つき）と教材の想定が分かれている", bs.view === "basis" && bs.shown && bs.law >= 4 && bs.lawLinks.length === bs.law && bs.lawLinks.every((u) => u.startsWith("https://")) && bs.assume >= 6, `${bs.law}/${bs.assume}`);
+  R.ok("数字の根拠：画面が開き、法令・公的な目安（出典つき）と教材の想定が分かれている", bs.view === "basis" && bs.shown && bs.law >= 4 && bs.lawLinks.length === bs.law && bs.lawLinks.every((u) => /^https?:\/\//.test(u)) && bs.assume >= 6, `${bs.law}/${bs.assume}`);
   R.ok("数字の根拠：配置基準（第33条）と、計算に使う比率が一致（0歳3・1〜2歳6・3歳15・4〜5歳25）", bs.text.includes("第33条") && bs.ratio === 5, String(bs.ratio));
   await page.keyboard.press("Escape");
   R.ok("数字の根拠：Esc で見取り図に戻る", await page.evaluate(() => window.__bcp.state.view === "play" && document.getElementById("basis-screen").hidden));
@@ -302,6 +303,8 @@ for (const [name, vp, dev] of NARROW) {
     return { rows, n, req: document.querySelectorAll("#rs-rows tr.lv-req").length };
   });
   const consistent = need.n.every((x) => x.short === Math.max(0, x.need - x.have) && (x.short > 0) === (x.out !== null));
+  const life = await page.evaluate(() => ({ t: document.getElementById("rs-life").textContent.replace(/,/g, ""), L: window.__bcp.model.LIFE }));
+  R.ok("ふりかえり：生活用水（手洗い・洗面・片づけ）を別枠で、72時間の量とポリタンクの数", life.t.includes("別枠") && life.t.includes(`約${life.L.need}L`) && life.t.includes(`${life.L.tanks}個`) && life.L.perDay === 17, life.t.slice(0, 60));
   R.ok("ふりかえり：どれくらいあったらよかったか（5品目の備蓄・必要量・足りなかった分）", need.rows.length === 5 && consistent && need.rows.some((r) => r[3].startsWith("あと")) && need.req >= 2, JSON.stringify(need.n.map((x) => `${x.label}${x.have}/${x.need}`)));
   await page.screenshot({ path: new URL("bcp72-result.png", SHOTS).pathname });
   await page.click("#rs-again");

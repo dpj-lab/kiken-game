@@ -4,6 +4,7 @@
  *  画面から数字を入れて計算し直し、次を確かめる
  *   - 子ども・職員・備蓄のはじめの数が、入れた数字と同じ（年齢別・保育士の数も）
  *   - 水の減り方：断水のあと「子ども1人1日1.5L＋大人1人1日3L」（園にいる人数で）。72時間で必要だった量も同じ式で
+ *   - 生活用水（別枠）：園にいる人数 × 1人1日17L の72時間分が、ふりかえりに出る
  *   - 非常食・ミルク・おむつ・簡易トイレの減り方も、園にいる人数で計算されている
  *   - どの時刻でも、右の数字（子ども・保育士・職員・備蓄5品目）が計算と同じ。見取り図の子ども・職員の数も同じ
  *   - 出来事：尽きた品目だけ「なくなった」「要請」が出る。文言の人数が計算と同じ。こわれた文字がない
@@ -59,6 +60,9 @@ const AUDIT = (want) => {
   // 72時間で必要だった量（水：子ども1.5L・大人3L）
   let water = 0;
   for (let i = 0; i < 72 / 0.05; i++) { const h = i * 0.05; if (h >= 2.5) water += ((kids(h) * 1.5 + M.staffAt(h).onsite * 3) / 24) * 0.05; }
+  let life = 0;
+  for (let i = 0; i < 72 / 0.05; i++) { const h = i * 0.05; if (h >= 2.5) life += (((kids(h) + M.staffAt(h).onsite) * 17) / 24) * 0.05; }
+  out.life = { calc: life, need: M.LIFE.need, ok: M.LIFE.need >= life - 1e-6 && M.LIFE.need - life < 10.01 };
   const nw = M.NEEDS.find((n) => n.key === "water");
   out.waterNeed = { calc: water, need: nw.need, ok: nw.need >= water - 1e-6 && nw.need - water < 2.01 };
   out.needsHave = M.NEEDS.map((n) => n.have).join(",") === [want.water, want.food, want.powder + want.liquid, want.diaper, want.toilet].join(",");
@@ -128,6 +132,7 @@ for (const [label, input] of CASES) {
   R.ok(`${label}：備蓄の減り方が、園にいる人数どおり（水は子ども1.5L・大人3L）`, a.rateBad.length === 0, a.rateBad.join(" / "));
   R.ok(`${label}：72時間で必要だった水が、子ども1.5L・大人3Lの合計`, a.waterNeed.ok, `${a.waterNeed.calc.toFixed(1)} → ${a.waterNeed.need}`);
   R.ok(`${label}：ふりかえりの「園の備蓄」が入れた数字`, a.needsHave);
+  R.ok(`${label}：生活用水（別枠）が、園にいる人数 × 1人1日17L の72時間分`, a.life.ok, `${a.life.calc.toFixed(1)} → ${a.life.need}`);
   R.ok(`${label}：足りない品目だけ「なくなった」と「要請」が出る`, a.runout.length === 0, a.runout.join(","));
   R.ok(`${label}：出来事の文言がこわれていない・人数が計算と同じ`, a.text.length === 0 && a.evNums.every(Boolean), `${a.text.join(",")} ${a.evNums}`);
   R.ok(`${label}：はじめの画面に入れた数字`, a.intro);
@@ -152,9 +157,10 @@ for (const [label, input] of CASES) {
     const need = [...document.querySelectorAll("#rs-need tr")].map((r) => [...r.children].map((c) => c.textContent.replace(/,/g, "")));
     const n = M.NEEDS;
     const rows = [...document.querySelectorAll("#rs-rows tr th")].length;
-    return { ok: need.length === 5 && need.every((r, i) => r[1].startsWith(String(n[i].have)) && r[2].startsWith(String(n[i].need)) && (n[i].short ? r[3].includes(String(n[i].short)) : r[3].includes("足りた"))), rows, outs: window.__bcp.model.summary().runouts.length + window.__bcp.model.summary().requests.length + window.__bcp.shortages.length };
+    const lifeOk = document.getElementById("rs-life").textContent.replace(/,/g, "").includes(`約${M.LIFE.need}L`);
+    return { lifeOk, ok: need.length === 5 && need.every((r, i) => r[1].startsWith(String(n[i].have)) && r[2].startsWith(String(n[i].need)) && (n[i].short ? r[3].includes(String(n[i].short)) : r[3].includes("足りた"))), rows, outs: window.__bcp.model.summary().runouts.length + window.__bcp.model.summary().requests.length + window.__bcp.shortages.length };
   });
-  R.ok(`${label}：ふりかえりの表（備蓄・必要だった量・足りなかった分・時刻の一覧）が計算と同じ`, rs.ok && rs.rows === rs.outs, JSON.stringify(rs));
+  R.ok(`${label}：ふりかえりの表（備蓄・必要だった量・足りなかった分・時刻の一覧）が計算と同じ`, rs.ok && rs.lifeOk && rs.rows === rs.outs, JSON.stringify(rs));
   await page.evaluate(() => { document.getElementById("result-screen").hidden = true; });
   await page.reload();
   await page.waitForFunction(() => window.__bcpReady === true);
