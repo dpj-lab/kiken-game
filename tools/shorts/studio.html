@@ -56,7 +56,7 @@ img { display: block; }
 .stamp.ready .big { color: #fff; }
 .stamp.go .big { color: var(--sage-xl); font-size: 128px; }
 .stamp.miss .big { color: #F0614F; }
-.stamp.miss { top: 15%; }
+.stamp.miss { top: 13%; }
 .stamp.clear .big { color: var(--ok); }
 
 /* 注目枠 */
@@ -72,6 +72,9 @@ img { display: block; }
 .talk::after { content: ""; position: absolute; left: 18px; top: 0; bottom: 0; width: 5px; background: var(--sage); }
 .who { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; color: var(--sage-d); letter-spacing: 0.14em; }
 .who i { width: 22px; height: 2px; background: var(--sage); display: block; }
+.talk.teaser .who { color: var(--red); }
+.talk.teaser .who i { background: var(--red); }
+.talk.teaser .cap { font-family: var(--serif); font-size: 46px; line-height: 1.4; }
 .cap { margin-top: 12px; min-height: 150px; font-size: 41px; font-weight: 900; line-height: 1.45; letter-spacing: 0.01em; color: var(--ink); }
 .cap em { font-style: normal; color: var(--navy); background: linear-gradient(transparent 62%, rgba(111,137,124,0.38) 62%); padding: 0 2px; }
 .cap .red { color: var(--red); }
@@ -143,8 +146,8 @@ img { display: block; }
   <div class="stamp" id="stamp"><span class="big" id="stamp-big"></span><span class="sub" id="stamp-sub"></span></div>
 </div>
 
-<div class="talk">
-  <div class="who"><i></i>解説</div>
+<div class="talk" id="talk">
+  <div class="who"><i></i><span id="who-t">解説</span></div>
   <div class="cap" id="cap"></div>
   <div class="note" id="note"><svg width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bulb"/></svg><span id="note-t"></span></div>
   <div class="bar"><i id="bar"></i></div>
@@ -190,6 +193,15 @@ window.S = {
     $("ed-lesson").innerHTML = md(ep.lesson);
     $("ed-tip").innerHTML = md(ep.tip);
     $("ed-next").innerHTML = ep.next ? `次回 <b>${md(ep.next)}</b>` : "";
+  },
+  /** 冒頭の予告（1秒ほど）に重ねる下の欄：「このあと…」＋問いかけ */
+  teaser(hook) {
+    $("talk").classList.add("teaser");
+    $("op").style.opacity = 0; $("ed").style.opacity = 0;
+    $("who-t").textContent = "このあと…";
+    const cap = $("cap");
+    cap.innerHTML = md(hook); cap.dataset.src = ""; cap.style.transform = "none"; cap.style.opacity = 1;
+    $("note").style.opacity = 0; $("bar").style.width = "0%";
   },
   /** 1コマ分の状態を反映する。f = { t, dur, op, ed, cap, capT, note, stamp, focus, speed } */
   frame(f) {

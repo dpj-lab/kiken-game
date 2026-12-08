@@ -22,11 +22,9 @@ const TO_DOOR = [[0.05, -5.8]];
 
 /** 共通：オープニング → 地震 → よーい、スタート */
 async function opening(D, ep) {
-  D.ov.op = { end: 2.3 };
-  await D.hold(0.6);
-  await D.call(() => window.__g3d.startPart(1)); // 緊急地震速報の音がカードの下で鳴り始める
-  await D.hold(1.7);
-  D.ov.op = null;
+  // 冒頭は予告（ミスの瞬間）→ すぐに地震。会社名は上の欄とエンディングに出す
+  await D.call(() => window.__g3d.startPart(1)); // 緊急地震速報
+  await D.hold(0.3);
   D.cap(ep.quakeCap || "大きな地震が発生！\n**停電**して、窓ガラスも割れた…");
   D.speed("早送り");
   await D.until(isState("partintro"), { rate: 3.4, max: 8 });
@@ -37,6 +35,7 @@ async function opening(D, ep) {
   await D.hold(0.9);
   D.stamp("go", "スタート！");
   D.sfx("go");
+  D.bgm(true);
   await D.call(() => window.__g3d.startPlay());
   await D.hold(0.7);
   D.stamp(null);
@@ -45,9 +44,11 @@ async function opening(D, ep) {
 /** 共通：ケガ → スロー → ミス！ */
 async function miss(D, { cap, after, hold = 1.6 }) {
   D.cap(cap);
+  D.bgm(false);
   D.speed("スロー", true);
   await D.until(isOver, { rate: 0.6, max: 6 });
   D.speed(null);
+  D.teaser(0.6, 0.55);
   D.stamp("miss", "ミス！");
   D.sfx("buzzer");
   await D.hold(0.9);
@@ -60,6 +61,7 @@ async function miss(D, { cap, after, hold = 1.6 }) {
 async function retry(D, cap) {
   D.cap(cap);
   D.sfx("whoosh");
+  D.bgm(true);
   await D.click("#btn-retry");
   await D.until(isState("play"), { rate: 1.8, max: 6 });
 }
@@ -119,12 +121,10 @@ async function clearAndEnd(D, ep, { rate = 1.6 } = {}) {
 
 /** 共通：オープニング → 地震の前の部屋（170cm目線） */
 async function adultOpening(D, ep) {
-  D.ov.op = { end: 2.3 };
-  await D.hold(0.6);
   await D.call(() => window.__g3d.startPart(2));
+  D.bgm(true);
   await D.until(isState("partintro"), { max: 3 });
-  await D.hold(1.4);
-  D.ov.op = null;
+  await D.hold(0.2);
   D.cap(ep.beforeCap || "ここは地震の**前**の部屋。\nおとなの目線 170cm で見回そう");
   D.stamp("ready", "地震の前に");
   D.sfx("ready");
@@ -157,6 +157,7 @@ async function prepare(D, ep, { pts, look, pitch = -0.06, rate = 1.3 }) {
 async function testStart(D) {
   D.cap("では、**同じ地震**が\n来たら…？");
   D.sfx("whoosh");
+  D.bgm(false);
   await D.call(() => window.__g3d.startPart(3));
   D.speed("早送り");
   await D.until(isState("partintro"), { rate: 3.6, max: 8 });
@@ -166,6 +167,7 @@ async function testStart(D) {
   await D.hold(0.8);
   D.stamp("go", "スタート！");
   D.sfx("go");
+  D.bgm(true);
   await D.call(() => window.__g3d.startPlay());
   await D.hold(0.6);
   D.stamp(null);
@@ -173,6 +175,7 @@ async function testStart(D) {
 
 /** 共通：対策した場所を通って「セーフ！」 */
 async function safe(D, cap, after) {
+  D.teaser(0.5, 0.7);
   D.stamp("clear", "セーフ！");
   D.sfx("clear");
   D.cap(cap);
@@ -537,6 +540,7 @@ export const EPISODES = {
       await D.call(() => { window.__pilot.pitch = -0.3; });
       D.cap("ドアの前は…");
       await D.until(G(() => window.__g3d.action && window.__g3d.action.type === "door"), { max: 3 });
+      await D.hold(0.8);
       await safe(D, "**すっきり！**\n++すぐ開けられる++");
       await D.call(() => window.__g3d.doAction());
       await resultAndEnd(D, this, { rate: 1.6 });
