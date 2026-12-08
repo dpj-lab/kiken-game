@@ -139,7 +139,26 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
 .rs-q { margin-top: 0.8rem !important; padding: 0.7rem 0.9rem; border-radius: var(--r-sm); background: var(--green-soft); color: var(--green); font-weight: 700; line-height: 1.6; }
 .rs-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
 .rs-actions .btn { flex: 1 1 11rem; }
+.link-basis { display: table; margin: 0.5rem auto 0; padding: 0.3rem 0.5rem; color: var(--green); text-decoration: underline; font-size: 0.85rem; }
 .rs-note { margin-top: 0.7rem !important; font-size: 0.78rem; color: var(--ink-3); line-height: 1.6; }
+
+/* ---------- 数字の根拠 ---------- */
+.panel-foot { margin-top: auto; padding-top: 0.3rem; }
+.panel-foot .btn { width: 100%; min-height: 40px; }
+.bs-card { width: min(60rem, 100%); padding: 1.4rem 1.6rem; }
+.bs-card h2 { margin: 0.4rem 0 0.3rem; font-size: 1.5rem; color: var(--navy); }
+.bs-lead { font-size: 0.92rem; color: var(--ink-2); line-height: 1.7; }
+.bs-h { margin: 1rem 0 0.4rem !important; font-size: 1rem; color: var(--ink); display: flex; align-items: center; gap: 0.5rem; }
+.bs-list { list-style: none !important; padding-left: 0; margin: 0; display: grid; gap: 0.35rem; }
+.bs-list li { display: grid; grid-template-columns: 9.5em minmax(0, 1fr); gap: 0.2rem 0.9rem; padding: 0.55rem 0.8rem; border-radius: var(--r-sm); background: var(--card-soft); border-left: 4px solid var(--green-2); }
+.bs-list li.t-assume { border-left-color: #B8B2A6; }
+.bs-item { font-weight: 700; color: var(--ink); font-size: 0.92rem; }
+.bs-value { font-size: 0.92rem; color: var(--ink); line-height: 1.6; }
+.bs-src { grid-column: 2; font-size: 0.8rem; color: var(--ink-3); line-height: 1.6; }
+.bs-src a { color: var(--green); text-decoration: underline; overflow-wrap: anywhere; }
+.bs-badge { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--green-soft); color: var(--green); }
+.bs-badge.assume { background: #EEEBE4; color: #5E5A50; }
+@media (max-width: 600px) { .bs-list li { grid-template-columns: 1fr; } .bs-src { grid-column: 1; } }
 
 /* ---------- 小さい画面（スマホ縦など）：縦に並べてスクロールを許す ---------- */
 @media (max-width: 760px), (max-aspect-ratio: 4/5) {
@@ -158,7 +177,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
   @page { size: A4; margin: 12mm; }
   html { font-size: 10.5pt; }
   html, body { height: auto; overflow: visible; background: #fff; }
-  .app, .sim-intro, .rs-actions, .tip { display: none !important; }
+  .app, .sim-intro, .rs-actions, .tip, .basis-screen { display: none !important; }
   .result-screen { position: static; padding: 0; overflow: visible; background: #fff; display: block; }
   .rs-card { box-shadow: none; border: none; padding: 0; width: 100%; }
 }
@@ -186,6 +205,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
       <div class="intro-ages" id="intro-ages" aria-label="年齢別の子ども"></div>
       <p class="intro-note"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-info"/></svg><span data-furi>園名・数字は講義用の{架空|かくう}の設定と{仮|かり}の値です。「よくある園」の{備蓄|びちく}と動き方で計算しています。</span></p>
       <button type="button" class="btn btn-primary btn-block" id="btn-start" data-icon="play"><span>はじめる</span></button>
+      <a class="link-basis" id="intro-basis" href="#basis">このシミュレーションの根拠（基準・出典）を見る</a>
       <p class="intro-keys">キーボード：スペース 再生・一時停止 ／ → 次の出来事 ／ ← 前の出来事 ／ 1・2・4 速さ</p>
     </div>
   </section>
@@ -231,6 +251,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
         <div class="row lv-ok" id="row-milk"><span class="k">ミルク（使える分）</span><span class="v"><b id="v-milk"></b>回分</span><span class="sub" id="v-milk-sub"></span><i class="lv">十分</i><canvas id="sp-milk" aria-hidden="true"></canvas></div>
         <div class="row lv-ok" id="row-diaper"><span class="k">おむつ</span><span class="v"><b id="v-diaper"></b>枚</span><span class="sub" id="v-diaper-sub"></span><i class="lv">十分</i><canvas id="sp-diaper" aria-hidden="true"></canvas></div>
         <div class="row lv-ok" id="row-toilet"><span class="k">簡易トイレ</span><span class="v"><b id="v-toilet"></b>回分</span><span class="sub" id="v-toilet-sub"></span><i class="lv">十分</i><canvas id="sp-toilet" aria-hidden="true"></canvas></div>
+        <div class="panel-foot"><button type="button" class="btn btn-outline" id="btn-basis" data-icon="info"><span>数字の根拠</span></button></div>
       </aside>
     </main>
 
@@ -253,6 +274,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
       <p class="rs-q"><span data-furi>あなたの園なら、どこで、何が足りなくなりますか。{備蓄|びちく}の量・職員の交代・{支援|しえん}の頼み方を、マニュアルで確かめましょう。</span></p>
       <div class="rs-actions">
         <button type="button" class="btn btn-outline" id="rs-close" data-icon="left"><span>見取り図に戻る</span></button>
+        <button type="button" class="btn btn-outline" id="rs-basis" data-icon="info"><span>数字の根拠</span></button>
         <button type="button" class="btn btn-outline" id="rs-print" data-icon="clipboard"><span>印刷する</span></button>
         <button type="button" class="btn btn-primary" id="rs-again" data-icon="retry"><span>最初から</span></button>
       </div>
@@ -260,7 +282,27 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
     </div>
   </section>
 
-  <script type="module" src="sim/bcp72/sim.js?v=20261210"></script>
+  <!-- 数字の根拠 -->
+  <section class="result-screen basis-screen" id="basis-screen" hidden aria-label="このシミュレーションの根拠">
+    <div class="card bs-card">
+      <div class="card-top">
+        <span class="pill">数字の根拠</span>
+        <button type="button" class="co-close" id="bs-x" aria-label="とじる"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <h2>このシミュレーションの根拠</h2>
+      <p class="bs-lead">法令や公的機関の目安にもとづく数字と、講義のために置いた想定（仮の値）を分けて示します。想定の数字は、自分の園の数字に置きかえて考えてください。</p>
+      <p class="bs-h"><span class="bs-badge">法令・公的な目安</span>出典がある数字</p>
+      <ul class="bs-list" id="bs-law"></ul>
+      <p class="bs-h"><span class="bs-badge assume">教材の想定</span>講義のために置いた設定・仮の値</p>
+      <ul class="bs-list" id="bs-assume"></ul>
+      <p class="rs-note">出典は2026年12月に確認しました。基準は改正されることがあります。実際の運用は、最新の法令と、園のある自治体の条例・通知で確かめてください。</p>
+      <div class="rs-actions">
+        <button type="button" class="btn btn-primary" id="bs-close" data-icon="left"><span>もどる</span></button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="sim/bcp72/sim.js?v=20261211"></script>
   <script>
     /* オフライン対応（sw.js）。?sw=0 でこの端末の保存内容を消して解除。
        自動テスト（webdriver）と手元のサーバー（localhost）では、?sw=1 のときだけ登録する */

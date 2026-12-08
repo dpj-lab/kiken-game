@@ -6,8 +6,8 @@
  * ========================================================= */
 import {
   PRESENT, RATIO, REMAIN_CURVE, RETURNERS, STAFF, STAFF_ON, TASKS, NIGHTS, STOCK, STOCK_KEYS, MILK_LIQUID,
-  RATE, WATER_CUT_H, SUPPLY, END_H, EVENTS, RUNOUT, POWDER_NOTE, SHORT,
-} from "./data.js?v=20261210";
+  RATE, WATER_CUT_H, SUPPLY, END_H, EVENTS, RUNOUT, POWDER_NOTE, SHORT, FLOOR2,
+} from "./data.js?v=20261211";
 
 export const DT = 0.05;
 const N = Math.round(END_H / DT);
@@ -69,6 +69,7 @@ export function kidPlace(k, h) {
   if (night) return "hall";
   if (k.age === 0) return "r0";
   if (k.age <= 2) return "r1";
+  if (h >= FLOOR2.checkH) { const room = Object.keys(FLOOR2.use).find((r) => FLOOR2.use[r] === k.age); if (room) return room; }
   return "hall";
 }
 /** 夜（子どもはホールで眠る）：19:30〜6:30 */

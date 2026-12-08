@@ -239,6 +239,29 @@ for (const [name, vp, dev] of NARROW) {
   const overlap = staffBeds.some((a, i) => staffBeds.some((b, j) => j > i && Math.abs(a.x - b.x) < 3 && Math.abs(a.y - b.y) < 1.5));
   R.ok("夜：眠っている人は動かない・職員のふとんが重ならない", s1.length >= 10 && still && !overlap, `眠る ${s1.length}・職員 ${staffBeds.length}`);
 
+  // 2階：点検のあと2部屋（4歳・5歳）を使い、窓ガラスが割れた3歳の部屋と遊戯室は使わない。夜は全員ホール
+  const f2 = await page.evaluate(() => {
+    const B = window.__bcp;
+    return { before: B.kidsIn(1.2), day: B.kidsIn(5), night: B.kidsIn(13), day2: B.kidsIn(25), closed: B.floor2.closed };
+  });
+  R.ok("2階：点検の前は使わない", !f2.before.r3 && !f2.before.r4 && !f2.before.r5 && !f2.before.play2, JSON.stringify(f2.before));
+  R.ok("2階：点検のあと4歳・5歳の部屋を使い、3歳の部屋（窓ガラス）と遊戯室は空", f2.day.r4 > 0 && f2.day.r5 > 0 && !f2.day.r3 && !f2.day.play2 && f2.closed.r3 === "窓ガラスが割れた", JSON.stringify(f2.day));
+  R.ok("2階：夜は全員1階のホール、2日目の昼はまた2階へ", !f2.night.r4 && !f2.night.r5 && f2.night.hall > 0 && (f2.day2.r4 || 0) + (f2.day2.r5 || 0) > 0, `${JSON.stringify(f2.night)} ${JSON.stringify(f2.day2)}`);
+  R.ok("出来事：2階の点検（窓ガラス）がある", await page.evaluate(() => window.__bcp.events.some((e) => e.title.startsWith("2階を点検") && e.body.includes("窓ガラスが割れ"))));
+
+  // 数字の根拠：法令・公的な目安（出典つき）と、教材の想定を分けて出す
+  await page.click("#btn-basis");
+  const bs = await page.evaluate(() => ({
+    view: window.__bcp.state.view, shown: !document.getElementById("basis-screen").hidden,
+    law: document.querySelectorAll("#bs-law li").length, lawLinks: [...document.querySelectorAll("#bs-law a")].map((a) => a.href),
+    assume: document.querySelectorAll("#bs-assume li").length, text: document.getElementById("basis-screen").innerText,
+    ratio: window.__bcp.model.needStaff([3, 6, 6, 15, 25, 0]),
+  }));
+  R.ok("数字の根拠：画面が開き、法令・公的な目安（出典つき）と教材の想定が分かれている", bs.view === "basis" && bs.shown && bs.law >= 4 && bs.lawLinks.length === bs.law && bs.lawLinks.every((u) => u.startsWith("https://")) && bs.assume >= 6, `${bs.law}/${bs.assume}`);
+  R.ok("数字の根拠：配置基準（第33条）と、計算に使う比率が一致（0歳3・1〜2歳6・3歳15・4〜5歳25）", bs.text.includes("第33条") && bs.ratio === 5, String(bs.ratio));
+  await page.keyboard.press("Escape");
+  R.ok("数字の根拠：Esc で見取り図に戻る", await page.evaluate(() => window.__bcp.state.view === "play" && document.getElementById("basis-screen").hidden));
+
   await page.evaluate(() => { window.__bcp.seek(60); window.__bcp.setSpeed(4); window.__bcp.play(); });
   await page.waitForFunction(() => window.__bcp.state.h >= 72, null, { timeout: 60000 });
   R.ok("出来事で止めないときは、72時間まで進む", await page.evaluate(() => window.__bcp.state.h === 72 && !window.__bcp.state.playing));
