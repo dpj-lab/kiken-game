@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1F3A36">
+  <!-- 試作版：検索に出さない・一覧（講師用ガイド・404）にも載せない -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="保育所72時間シミュレーション（試作版）。90名の認可保育所で大地震が起きた72時間を、7つの場面の判断で進める講義用教材。">
+  <title>保育所72時間シミュレーション（試作版）｜DISASTER PREP JAPAN</title>
+  <link rel="canonical" href="https://dpj-lab.github.io/kiken-game/bcp72.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:site_name" content="DISASTER PREP JAPAN｜実践防災・あんしんラボ">
+  <meta property="og:title" content="保育所72時間シミュレーション（試作版）">
+  <meta property="og:description" content="90名の認可保育所で大地震が起きた72時間を、7つの場面の判断で進める講義用教材。">
+  <meta property="og:url" content="https://dpj-lab.github.io/kiken-game/bcp72.html">
+  <meta property="og:image" content="https://dpj-lab.github.io/kiken-game/assets/og/series.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="保育所72時間シミュレーション（試作版）">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icons/icon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="assets/pwa/bcp72.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="72時間シミュ">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="3d/core/ui.css?v=20261207">
+  <style>
+/* ===== 72時間シミュレーションだけの指定（共通は 3d/core/ui.css） =====
+ * 講師がスクリーンに映す前提。文字は画面の大きさに合わせて伸び縮みし、
+ * 1280×720・1920×1080・iPad 横でスクロールなしの1画面に収める */
+html, body { background: var(--bg); }
+html { font-size: clamp(13px, min(1.12vw, 2.05vh), 26px); }
+body { overflow: hidden; }
+svg.ic { flex-shrink: 0; max-width: 48px; max-height: 48px; }
+
+/* ---------- はじめに ---------- */
+.sim-intro { position: fixed; inset: 0; display: grid; place-items: center; padding: calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl)); overflow: auto; }
+.sim-card { width: min(46rem, 100%); padding: 1.8rem 2rem 1.5rem; }
+.sim-card h1 { margin: 0.2rem 0 0.6rem; font-size: 1.9rem; line-height: 1.35; color: var(--navy); }
+.sim-card h1 small { display: block; font-size: 0.55em; color: var(--ink-3); font-weight: 500; margin-top: 0.2rem; }
+.sim-card p { line-height: 1.75; color: var(--ink-2); }
+.intro-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin: 1rem 0; padding: 0; list-style: none !important; }
+.intro-facts li { background: var(--card-soft); border-radius: var(--r-sm); padding: 0.6rem 0.8rem; }
+.intro-facts b { display: block; font-size: 1.35rem; color: var(--green); }
+.intro-facts span { font-size: 0.85rem; color: var(--ink-3); }
+.intro-ages { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; margin-top: 0.2rem; font-size: 0.85rem; color: var(--ink-2); }
+.intro-note { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.8rem 0 1.1rem; padding: 0.6rem 0.8rem; border-radius: var(--r-sm); background: var(--orange-soft); color: var(--orange-2); font-size: 0.88rem; }
+.intro-note > span { line-height: 1.6; }
+.intro-keys { margin-top: 0.8rem; font-size: 0.8rem; color: var(--ink-3); text-align: center; }
+
+/* ---------- 画面の骨組み ---------- */
+.app { position: fixed; inset: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 0.6rem;
+  padding: calc(0.6rem + var(--st)) calc(0.8rem + var(--sr)) calc(0.6rem + var(--sb)) calc(0.8rem + var(--sl)); }
+.bar { display: flex; align-items: center; gap: 0.8rem; min-height: 44px; }
+.bar-title { display: flex; flex-direction: column; min-width: 0; }
+.bar-title .eyebrow { font-size: 0.72rem; }
+.bar-title strong { font-size: 1.05rem; color: var(--navy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clock { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.9rem; border-radius: 999px; background: var(--navy); color: #fff; font-weight: 700; font-size: 1.05rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scene-no { font-size: 0.85rem; color: var(--ink-3); font-weight: 700; white-space: nowrap; }
+.bar-spacer { flex: 1; }
+.bar .btn { min-height: 44px; padding: 0 1em; font-size: 0.95rem; }
+
+.main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0.6rem; min-height: 0; }
+.box { background: var(--card); border-radius: var(--r-md); box-shadow: var(--shadow); border: 1px solid rgba(0,0,0,0.04); min-height: 0; overflow: hidden; }
+.box-h { display: flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; color: var(--green-2); margin-bottom: 0.4rem; }
+
+/* ---------- 見取り図（CSS グリッド） ---------- */
+.map-wrap { display: flex; flex-direction: column; padding: 0.6rem 0.7rem; }
+.map { flex: 1; min-height: 0; display: grid; gap: 0.35rem; grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 0.8fr);
+  grid-template-areas: "l1 l1 l1 l1" "r0 r1 r2 office" "hall hall kitchen entrance" "l2 l2 l2 l2" "r3 r4 r5 storage" "yard yard yard yard"; }
+.map::before { content: "1階"; grid-area: l1; }
+.map::after { content: "2階"; grid-area: l2; }
+.map::before, .map::after { font-size: 0.72rem; font-weight: 700; color: var(--ink-3); letter-spacing: 0.1em; }
+.room { position: relative; display: flex; flex-flow: row wrap; align-content: flex-start; align-items: center; gap: 0.1rem 0.7rem; padding: 0.35rem 0.5rem; border-radius: var(--r-sm); background: var(--card-soft); border: 1.5px solid var(--line); min-width: 0; min-height: 0; overflow: hidden; transition: background 0.3s, border-color 0.3s; }
+.room-name { flex: 0 0 100%; font-size: 0.82rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.who { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.8rem; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.who svg.ic { width: 1em; height: 1em; color: var(--green-2); }
+.room-tag { padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.7rem; font-weight: 700; background: #fff; color: var(--ink-3); border: 1px solid var(--line); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room-r0 { grid-area: r0; } .room-r1 { grid-area: r1; } .room-r2 { grid-area: r2; } .room-office { grid-area: office; }
+.room-hall { grid-area: hall; } .room-kitchen { grid-area: kitchen; } .room-entrance { grid-area: entrance; }
+.room-r3 { grid-area: r3; } .room-r4 { grid-area: r4; } .room-r5 { grid-area: r5; } .room-storage { grid-area: storage; }
+.room-yard { grid-area: yard; background: #EAF1E4; border-style: dashed; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.9rem; }
+.room-yard .room-tag { margin-top: 0; }
+.room:has(.who) { background: var(--green-soft); border-color: #B9D3CC; }
+.room.is-here { background: #DCEBD3; border-color: var(--green-2); border-style: solid; }
+.room.is-alert { border-color: var(--red); }
+.room.is-alert .room-tag { background: var(--red); color: #fff; border-color: var(--red); }
+.room.is-closed { background: repeating-linear-gradient(-45deg, #EFEDE7 0 8px, #E6E3DB 8px 16px); }
+.room.is-closed .room-tag { background: var(--ink-3); color: #fff; border-color: var(--ink-3); }
+.room.is-supply { border-color: var(--indigo); }
+.room.is-supply .room-tag { background: var(--indigo); color: #fff; border-color: var(--indigo); }
+.map-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin-top: 0.4rem; font-size: 0.72rem; color: var(--ink-3); }
+.map-legend > span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.map-legend i { width: 0.8rem; height: 0.8rem; border-radius: 3px; display: inline-block; border: 1.5px solid var(--line); }
+.map-legend .lg-alert { border-color: var(--red); }
+.map-legend .lg-closed { background: repeating-linear-gradient(-45deg, #EFEDE7 0 3px, #D7D3CA 3px 6px); }
+.map-legend .lg-supply { border-color: var(--indigo); }
+
+/* ---------- 数字のパネル ---------- */
+.panel { display: flex; flex-direction: column; padding: 0.6rem 0.8rem; }
+.panel-rows { display: flex; flex-direction: column; gap: 0.25rem; min-height: 0; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 0.6rem; padding: 0.28rem 0.5rem; border-radius: var(--r-sm); background: var(--card-soft); border-left: 4px solid transparent; }
+.row .k { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; color: var(--ink-2); font-weight: 500; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .k svg.ic { width: 1.05em; height: 1.05em; color: var(--green-2); }
+.row .v { display: inline-flex; align-items: baseline; gap: 0.3rem; font-size: 0.85rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row .v b { font-size: 1.2rem; color: var(--ink); }
+.row .v small { font-size: 0.74rem; color: var(--ink-3); }
+.lv { white-space: nowrap; font-style: normal; font-size: 0.7rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 999px; align-self: center; }
+.lv-ok { border-left-color: var(--green-2); } .lv-ok .lv { background: var(--green-soft); color: var(--green); }
+.lv-warn { border-left-color: var(--amber); } .lv-warn .lv { background: #FDF1D6; color: #8A5B00; }
+.lv-bad { border-left-color: var(--red); background: var(--red-soft); } .lv-bad .lv { background: var(--red); color: #fff; }
+.row .meter { grid-column: 1 / -1; display: block; height: 4px; min-height: 0; border-radius: 4px; background: #E2DED4; overflow: hidden; margin-top: 0.15rem; }
+.row .meter > span { display: block; height: 100%; background: var(--green-2); transition: width 0.4s; }
+.row.lv-warn .meter > span { background: var(--amber); }
+.row.lv-bad .meter > span { background: var(--red); }
+.row-life .v { font-size: 0.8rem; }
+
+/* ---------- 出来事と判断 ---------- */
+.deck { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 0.8rem; padding: 0.7rem 0.9rem; }
+.deck-q { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.deck-q .scene-title { font-size: 1.15rem; font-weight: 700; color: var(--navy); }
+.event { font-size: 0.98rem; line-height: 1.6; color: var(--ink); }
+.question { font-size: 1.02rem; font-weight: 700; color: var(--orange-2); line-height: 1.5; }
+html.furi-on .event, html.furi-on .question, html.furi-on .result-line, html.furi-on .ex-body p, html.furi-on .sim-card p { line-height: var(--lh); }
+.deck-a { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
+.options { display: flex; flex-direction: column; gap: 0.35rem; }
+.opt { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; min-height: 44px; padding: 0.35rem 0.7rem; text-align: left;
+  border-radius: var(--r-sm); border: 1.5px solid #BFD2CC; background: #fff; font-size: 0.95rem; font-weight: 700; color: var(--ink); transition: background 0.15s, border-color 0.15s, opacity 0.2s; }
+.opt:hover { background: var(--green-soft); }
+.opt:focus-visible { outline: 3px solid #7FB3FF; outline-offset: 2px; }
+.opt-key { display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--green); color: #fff; font-size: 0.9rem; }
+.opt-label { line-height: 1.4; }
+.opt-num { font-size: 0.7rem; color: var(--ink-3); font-weight: 500; }
+.opt.is-chosen { background: var(--green); border-color: var(--green); color: #fff; }
+.opt.is-chosen .opt-key { background: #fff; color: var(--green); }
+.opt.is-chosen .opt-num { color: rgba(255,255,255,0.7); }
+.opt.is-dim { opacity: 0.55; }
+.opt rt { display: none !important; }
+.result-line { display: flex; align-items: flex-start; gap: 0.4rem; padding: 0.45rem 0.7rem; border-radius: var(--r-sm); background: var(--green-soft); color: var(--green); font-size: 0.92rem; font-weight: 500; line-height: 1.55; }
+.result-line svg.ic { margin-top: 0.2em; }
+
+/* ---------- 解説 ---------- */
+.sim-overlay { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 1rem; background: rgba(20, 28, 32, 0.55); }
+.ex-card { width: min(52rem, 100%); max-height: calc(100% - 1rem); overflow: auto; padding: 1.4rem 1.6rem; }
+.ex-card h2 { margin: 0 0 0.7rem; font-size: 1.3rem; color: var(--navy); }
+.ex-body p { font-size: 1.05rem; line-height: 1.85; color: var(--ink); }
+.ex-src-h { margin-top: 0.9rem !important; font-size: 0.8rem !important; font-weight: 700; color: var(--ink-3); }
+.ex-src { margin: 0.2rem 0 0; padding: 0; list-style: none !important; font-size: 0.85rem; line-height: 1.7; }
+.ex-src a { color: var(--green-2); text-decoration: underline; }
+.ex-card .btn { margin-top: 1rem; }
+
+/* ---------- 結果 ---------- */
+.result-screen { position: fixed; inset: 0; z-index: 25; overflow: auto; background: var(--bg); padding: calc(1rem + var(--st)) calc(1rem + var(--sr)) calc(1rem + var(--sb)) calc(1rem + var(--sl)); }
+.rs-card { width: min(64rem, 100%); margin: 0 auto; padding: 1.4rem 1.6rem; }
+.rs-card h2 { margin: 0.2rem 0 0.8rem; font-size: 1.5rem; color: var(--navy); }
+.rs-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1rem; }
+.rs-card h3 { margin: 0 0 0.4rem; font-size: 0.85rem; letter-spacing: 0.06em; color: var(--green-2); }
+.rs-table { width: 100%; border-collapse: separate; border-spacing: 0 0.25rem; font-size: 0.92rem; }
+.rs-table th, .rs-table td { padding: 0.35rem 0.6rem; background: var(--card-soft); text-align: left; vertical-align: middle; }
+.rs-table th { font-weight: 700; color: var(--ink-2); border-radius: var(--r-sm) 0 0 var(--r-sm); white-space: nowrap; }
+.rs-table td:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.rs-table tr.lv-bad th, .rs-table tr.lv-bad td { background: var(--red-soft); }
+.rs-reopen { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 0.7rem; border-radius: var(--r-sm); background: var(--card-soft); font-size: 0.92rem; }
+.rs-misc { margin: 0.5rem 0 0; padding: 0; list-style: none !important; font-size: 0.9rem; line-height: 1.8; color: var(--ink-2); }
+.rs-pts-h { margin-top: 1rem; }
+.rs-pts td:last-child { line-height: 1.55; }
+.rs-pts td:last-child > div { display: flex; align-items: flex-start; gap: 0.4rem; }
+.rs-pts td:last-child svg.ic { margin-top: 0.2em; }
+.pt-good td:last-child svg.ic { color: var(--green-2); }
+.pt-fix td:last-child svg.ic { color: var(--orange); }
+.rs-pts th { white-space: normal; width: 9em; }
+.rs-pts td:nth-child(2) { width: 17em; font-weight: 500; }
+.rs-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.2rem; }
+.rs-actions .btn { flex: 1 1 12rem; }
+.rs-note { margin-top: 0.8rem; font-size: 0.78rem; color: var(--ink-3); line-height: 1.6; }
+.rs-out { display: flex; align-items: flex-start; gap: 0.4rem; color: var(--red); font-weight: 500; line-height: 1.6; margin-top: 0.3rem; }
+.rs-out svg.ic { margin-top: 0.25em; }
+
+/* ---------- 小さい画面（スマホ縦など）：縦に並べてスクロールを許す ---------- */
+@media (max-width: 760px), (max-aspect-ratio: 4/5) {
+  html { font-size: 14px; }
+  body { overflow: auto; }
+  .app { position: static; min-height: 100%; }
+  .main, .deck, .rs-grid { grid-template-columns: 1fr; }
+  .map-wrap { height: 26rem; }
+  .bar { flex-wrap: wrap; }
+  .intro-facts { grid-template-columns: 1fr 1fr; }
+}
+
+/* ---------- 印刷（結果だけを A4 に） ---------- */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html { font-size: 10.5pt; }
+  html, body { height: auto; overflow: visible; background: #fff; }
+  .app, .sim-intro, .sim-overlay, .rs-actions { display: none !important; }
+  .result-screen { position: static; padding: 0; overflow: visible; }
+  .rs-card { box-shadow: none; border: none; padding: 0; width: 100%; }
+}
+  </style>
+  <script>
+    try { if (localStorage.getItem("kiken3d-furi") === "1") document.documentElement.classList.add("furi-on"); } catch (e) {}
+  </script>
+</head>
+<body>
+  <!-- はじめに -->
+  <section class="sim-intro" id="intro">
+    <div class="card sim-card">
+      <div class="card-top">
+        <span class="pill pill-orange">試作版</span>
+        <button type="button" class="furi-toggle" role="switch" aria-checked="false"><span class="ft-label">ふりがな</span><span class="ft-track"><span class="ft-knob"></span></span><span class="ft-state">OFF</span></button>
+      </div>
+      <span class="eyebrow">DISASTER PREP JAPAN｜実践防災・あんしんラボ</span>
+      <h1>保育所72時間シミュレーション<small><span id="eng-name"></span>　大地震の72時間を、7つの判断で進める</small></h1>
+      <p><span data-furi>平日の午前10時30分、{震度|しんど}6強の地震が起きました。電気・水道が止まり、お{迎|むか}えはすぐには来られません。7つの場面で「あなたの園ならどうするか」を全員で考え、判断を選んでください。判断の結果は、その後の子どもの人数・職員・{備蓄|びちく}の数字に引き継がれます。</span></p>
+      <ul class="intro-facts">
+        <li><b>90名</b><span>定員（0〜5歳）・当日 85名</span></li>
+        <li><b>23名</b><span>職員（うち保育士 16名）</span></li>
+        <li><b>72時間</b><span>1日目 10:30 〜 4日目 10:30</span></li>
+      </ul>
+      <div class="intro-ages" id="intro-ages" aria-label="年齢別の在園児"></div>
+      <p class="intro-note"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-info"/></svg><span data-furi>園名・数字は講義用の{架空|かくう}の設定と{仮|かり}の値です。消費量などの目安は、各場面の「解説」に出典を示しています。</span></p>
+      <button type="button" class="btn btn-primary btn-block" id="btn-start" data-icon="play"><span>はじめる</span></button>
+      <p class="intro-keys">キーボード：1・2・3 で判断を選ぶ ／ → 次へ ／ ← 戻る ／ E 解説</p>
+    </div>
+  </section>
+
+  <!-- シミュレーション -->
+  <div class="app" id="app" hidden>
+    <header class="bar">
+      <div class="bar-title"><span class="eyebrow">保育所72時間シミュレーション</span><strong id="scene-title">発災</strong></div>
+      <span class="clock" id="scene-clock-wrap" data-icon="timer"><span id="scene-clock">1日目 10:30</span></span>
+      <span class="scene-no" id="scene-no">場面 1 / 7</span>
+      <span class="bar-spacer"></span>
+      <button type="button" class="furi-toggle" role="switch" aria-checked="false"><span class="ft-label">ふりがな</span><span class="ft-track"><span class="ft-knob"></span></span><span class="ft-state">OFF</span></button>
+      <button type="button" class="btn btn-outline" id="btn-explain" data-icon="info"><span>解説</span></button>
+    </header>
+
+    <main class="main">
+      <section class="box map-wrap" aria-label="園の見取り図">
+        <div class="box-h" data-icon="map"><span>園の見取り図（だれがどこにいるか）</span></div>
+        <div class="map" id="map"></div>
+        <div class="map-legend" aria-hidden="true"><span><i class="lg-alert"></i>危険・要対応</span><span><i class="lg-closed"></i>使用中止</span><span><i class="lg-supply"></i>支援物資</span></div>
+      </section>
+      <section class="box panel" aria-label="園の状況">
+        <div class="box-h" data-icon="clipboard"><span>いまの状況（この時刻の数字）</span></div>
+        <div class="panel-rows" id="panel-rows"></div>
+      </section>
+    </main>
+
+    <section class="box deck" aria-label="出来事と判断">
+      <div class="deck-q">
+        <p class="event" id="event"></p>
+        <p class="question" id="question"></p>
+      </div>
+      <div class="deck-a">
+        <div class="options" id="options"></div>
+        <p class="result-line" id="result" hidden></p>
+        <div class="btn-row">
+          <button type="button" class="btn btn-outline" id="btn-back" data-icon="left"><span>戻る</span></button>
+          <button type="button" class="btn btn-primary" id="btn-next"><span class="lbl">次へ</span><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#i-right"/></svg></button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 解説 -->
+  <div class="sim-overlay" id="explain" hidden role="dialog" aria-modal="true" aria-labelledby="ex-title">
+    <div class="card ex-card">
+      <h2 id="ex-title">解説</h2>
+      <div class="ex-body" id="ex-body"></div>
+      <button type="button" class="btn btn-primary btn-block" id="ex-close"><span>とじる</span></button>
+    </div>
+  </div>
+
+  <!-- 結果 -->
+  <section class="result-screen" id="result-screen" hidden aria-label="72時間の結果">
+    <div class="card rs-card">
+      <div class="card-top">
+        <span class="pill">72時間の結果</span>
+        <button type="button" class="furi-toggle" role="switch" aria-checked="false"><span class="ft-label">ふりがな</span><span class="ft-track"><span class="ft-knob"></span></span><span class="ft-state">OFF</span></button>
+      </div>
+      <h2>4日目 10:30 の時点で、園はどうなっていたか</h2>
+      <div class="rs-grid">
+        <div>
+          <h3>備蓄（72時間の終わりまで足りたか）</h3>
+          <table class="rs-table"><tbody id="rs-stock"></tbody></table>
+        </div>
+        <div>
+          <h3>3日目の再開</h3>
+          <div class="rs-reopen" id="rs-reopen"></div>
+          <ul class="rs-misc" id="rs-misc"></ul>
+        </div>
+      </div>
+      <h3 class="rs-pts-h">判断のふりかえり（マニュアルに書き足すとよいこと）</h3>
+      <table class="rs-table rs-pts"><tbody id="rs-points"></tbody></table>
+      <div class="rs-actions">
+        <button type="button" class="btn btn-outline" id="rs-back" data-icon="left"><span>場面7に戻る</span></button>
+        <button type="button" class="btn btn-outline" id="rs-print" data-icon="clipboard"><span>結果を印刷</span></button>
+        <button type="button" class="btn btn-primary" id="rs-again" data-icon="retry"><span>最初からやり直す</span></button>
+      </div>
+      <p class="rs-note">数字は講義用の仮の値です。実際の園では、在園児数・職員数・備蓄量を入れ替えて考えてください。</p>
+    </div>
+  </section>
+
+  <script type="module" src="sim/bcp72/sim.js?v=20261207"></script>
+  <script>
+    /* オフライン対応（sw.js）。?sw=0 でこの端末の保存内容を消して解除。
+       自動テスト（webdriver）と手元のサーバー（localhost）では、?sw=1 のときだけ登録する */
+    (function () {
+      if (!("serviceWorker" in navigator)) return;
+      var q = location.search, local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+      if (/[?&]sw=0/.test(q)) {
+        navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
+        if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { if (k.indexOf("kiken-") === 0) caches.delete(k); }); });
+        return;
+      }
+      if (/[?&]sw=1/.test(q) || (!navigator.webdriver && !local)) {
+        addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+      }
+    })();
+  </script>
+</body>
+</html>
