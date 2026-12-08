@@ -7,11 +7,11 @@
  *  - テスト用フック：window.__bcp
  * ========================================================= */
 import { svg, injectSprite } from "../../3d/icons.js?v=20261207";
-import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, SUPPLY, END_H, STAFF, SRC } from "./data.js?v=20261210";
+import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, SUPPLY, END_H, STAFF, FLOOR2, BASIS } from "./data.js?v=20261211";
 import {
   clockOf, hourOf, darkness, isNight, KIDS, PARENTS, kidPlace, parentPlace, staffAt, carrying, stockAt,
   SIM, DT, ALL_EVENTS, SHORTAGES, summary, kidsByAge, needStaff,
-} from "./model.js?v=20261210";
+} from "./model.js?v=20261211";
 
 const furi = (s) => String(s).replace(/\{([^|{}]+)\|([^{}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
 const $ = (id) => document.getElementById(id);
@@ -312,11 +312,49 @@ function rr(c, x, y, w, h, r) {
   if (c.roundRect) c.roundRect(x, y, w, h, r);
   else { c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
 }
-function hatch(c, x, y, w, h) {
+function hatch(c, x, y, w, h, color = "rgba(117,128,125,0.22)") {
   c.save(); rr(c, x, y, w, h, L(0.8)); c.clip();
-  c.strokeStyle = "rgba(117,128,125,0.22)"; c.lineWidth = L(0.35);
+  c.strokeStyle = color; c.lineWidth = L(0.35);
   for (let i = -h; i < w; i += L(1.6)) { c.beginPath(); c.moveTo(x + i, y + h); c.lineTo(x + i + h, y); c.stroke(); }
   c.restore();
+}
+/** 2階の部屋が使えないか（発災直後〜点検までは、避難のため2階は空） */
+function closed2(id, h) {
+  if (h < 1) return false;
+  if (h < FLOOR2.checkH) return true;
+  return !!FLOOR2.closed[id];
+}
+/** 割れた窓（部屋の外側の壁）と、床に散ったガラス */
+function brokenWindow(c, r) {
+  const wx = r.x + 3, wy = r.y, ww = r.w - 6;
+  c.fillStyle = "#CFE6F2"; c.fillRect(X(wx), Y(wy - 0.45), L(ww), L(0.9));
+  c.strokeStyle = "#5B8FB0"; c.lineWidth = L(0.18); c.strokeRect(X(wx), Y(wy - 0.45), L(ww), L(0.9));
+  // ひび
+  c.strokeStyle = "#2F5E7D"; c.lineWidth = L(0.14); c.beginPath();
+  const cx = wx + ww * 0.55;
+  [[-2.2, -0.4], [-1.2, 0.45], [1.4, -0.45], [2.4, 0.4], [0.3, 0.45]].forEach(([dx, dy]) => { c.moveTo(X(cx), Y(wy)); c.lineTo(X(cx + dx), Y(wy + dy)); });
+  c.stroke();
+  // 床に散ったガラス
+  const R = seeded(7);
+  c.fillStyle = "#8FC3E0"; c.strokeStyle = "#fff"; c.lineWidth = L(0.08);
+  for (let i = 0; i < 16; i++) {
+    const x = cx - 4 + R() * 8, y = wy + 3.4 + R() * 3.4, s = 0.35 + R() * 0.45, a = R() * 6.28;
+    c.beginPath();
+    c.moveTo(X(x + Math.cos(a) * s), Y(y + Math.sin(a) * s));
+    c.lineTo(X(x + Math.cos(a + 2.2) * s * 0.7), Y(y + Math.sin(a + 2.2) * s * 0.7));
+    c.lineTo(X(x + Math.cos(a + 4.1) * s * 0.8), Y(y + Math.sin(a + 4.1) * s * 0.8));
+    c.closePath(); c.fill(); c.stroke();
+  }
+}
+/** 落ちた照明（天井から外れて床にある） */
+function fallenLight(c, r) {
+  const x = r.x + r.w * 0.5, y = r.y + r.h * 0.55;
+  c.save(); c.translate(X(x), Y(y)); c.rotate(-0.35);
+  rr(c, -L(3), -L(0.55), L(6), L(1.1), L(0.4)); c.fillStyle = "#EDEBE4"; c.fill();
+  c.strokeStyle = "#8D8778"; c.lineWidth = L(0.18); c.stroke();
+  c.restore();
+  c.strokeStyle = "#8D8778"; c.lineWidth = L(0.12); c.beginPath();
+  c.moveTo(X(x - 1.2), Y(y - 3.2)); c.lineTo(X(x - 0.6), Y(y - 0.7)); c.moveTo(X(x + 1.4), Y(y - 3.0)); c.lineTo(X(x + 1.0), Y(y - 0.9)); c.stroke();
 }
 function tag(c, text, x, y, bg, fg = "#fff", right = false) {
   c.font = `700 ${L(1.45)}px "Noto Sans JP", sans-serif`;
@@ -420,18 +458,24 @@ function drawMap(time) {
   // 廊下
   c.fillStyle = "#F4F2EC"; c.fillRect(X(4), Y(16), L(56), L(4)); c.fillRect(X(66), Y(16), L(30), L(4));
   // 部屋
-  const after1 = h >= 1;
+  const checked = h >= FLOOR2.checkH;
   for (const [id, r] of Object.entries(PLACES)) {
     const yard = id === "yard";
     rr(c, X(r.x), Y(r.y), L(r.w), L(r.h), L(0.8));
     c.fillStyle = yard ? "#E4EEDC" : id === "storage" ? "#F1E9DA" : "#F8F7F3"; c.fill();
     c.strokeStyle = yard ? "#B9CDAA" : "#D8D3C8"; c.lineWidth = L(0.25); c.stroke();
-    if (SECOND.includes(id) && after1) hatch(c, X(r.x), Y(r.y), L(r.w), L(r.h));
+    if (SECOND.includes(id) && closed2(id, h)) hatch(c, X(r.x), Y(r.y), L(r.w), L(r.h), FLOOR2.closed[id] && checked ? "rgba(200,64,46,0.22)" : undefined);
     label(c, r.label, r.x + 1, r.y + 1.9, "#44514F", 1.55, "left", 700);
   }
   // 部屋の状態
   const tr = (id, text, bg) => tag(c, text, PLACES[id].x + PLACES[id].w - 0.6, PLACES[id].y + 0.5, bg, "#fff", true);
-  if (after1) SECOND.forEach((id) => tr(id, "使用中止", "#75807D"));
+  // 2階：点検の前はすべて使わない。点検のあとは2部屋を使い、2部屋は理由つきで使用中止
+  SECOND.forEach((id) => {
+    if (!closed2(id, h)) return;
+    if (checked && FLOOR2.closed[id]) { const r = PLACES[id]; tag(c, FLOOR2.closed[id], r.x + 0.8, r.y + r.h - 3.0, "#C8402E"); tr(id, "使用中止", "#75807D"); }
+    else tr(id, "点検まで使わない", "#75807D");
+  });
+  if (checked) { brokenWindow(c, PLACES.r3); fallenLight(c, PLACES.play2); }
   if (h >= 0.01) tr("kitchen", "給食停止", "#75807D");
   if (isNight(h) && h > 1) tr("hall", "子どもが眠る", "#4A57A6");
   // 支援物資：玄関に積まれて通路がふさがる
@@ -707,6 +751,37 @@ function showResult() {
 }
 function hideResult() { $("result-screen").hidden = true; S.view = "play"; }
 
+/* ---------- 数字の根拠 ---------- */
+const BASIS_KIND = { law: "法令", guide: "公的な目安", assume: "教材の想定" };
+let basisBack = "play";
+function basisItem(b) {
+  const li = document.createElement("li");
+  li.className = `t-${b.type}`;
+  const item = document.createElement("span"); item.className = "bs-item"; item.textContent = b.item;
+  const value = document.createElement("span"); value.className = "bs-value"; value.textContent = b.value;
+  const src = document.createElement("span"); src.className = "bs-src";
+  src.append(b.type === "assume" ? b.src : `${BASIS_KIND[b.type]}：${b.src}`);
+  if (b.url) {
+    const a = document.createElement("a"); a.href = b.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "資料を開く";
+    src.append("　", a);
+  }
+  li.append(item, value, src);
+  return li;
+}
+function showBasis() {
+  if (S.view === "basis") return;
+  basisBack = S.view;
+  pause();
+  S.view = "basis";
+  $("basis-screen").hidden = false;
+  $("basis-screen").scrollTop = 0;
+  $("bs-close").focus({ preventScroll: true });
+}
+function hideBasis() {
+  $("basis-screen").hidden = true;
+  S.view = basisBack;
+}
+
 /* =========================================================
  * 操作
  * ========================================================= */
@@ -784,6 +859,10 @@ function init() {
   $("rs-close").addEventListener("click", hideResult);
   $("rs-print").addEventListener("click", () => window.print());
   $("rs-again").addEventListener("click", restart);
+  $("bs-law").replaceChildren(...BASIS.filter((b) => b.type !== "assume").map(basisItem));
+  $("bs-assume").replaceChildren(...BASIS.filter((b) => b.type === "assume").map(basisItem));
+  ["btn-basis", "rs-basis", "intro-basis"].forEach((id) => $(id).addEventListener("click", (e) => { e.preventDefault(); showBasis(); }));
+  ["bs-close", "bs-x"].forEach((id) => $(id).addEventListener("click", hideBasis));
   $("auto-stop").addEventListener("change", (e) => { S.autoStop = e.target.checked; });
   document.querySelectorAll(".spd").forEach((b) => b.addEventListener("click", () => setSpeed(Number(b.dataset.speed))));
   document.querySelectorAll(".furi-toggle").forEach((b) => b.addEventListener("click", () => setFuri(!document.documentElement.classList.contains("furi-on"))));
@@ -815,6 +894,7 @@ function init() {
   addEventListener("resize", resize);
   addEventListener("keydown", (e) => {
     if (S.view === "intro") { if (e.key === "Enter") { e.preventDefault(); start(); } return; }
+    if (S.view === "basis") { if (e.key === "Escape") hideBasis(); return; }
     if (S.view === "result") { if (e.key === "Escape") hideResult(); return; }
     if (e.key === " " || e.key === "k") { e.preventDefault(); toggle(); }
     else if (e.key === "ArrowRight") { e.preventDefault(); next(); }
@@ -825,7 +905,7 @@ function init() {
   });
   window.__bcp = {
     get state() { return { view: S.view, h: S.h, playing: S.playing, speed: S.speed, shown: S.shown, autoStop: S.autoStop }; },
-    start, play, pause, next, prev, seek, setSpeed, restart, showResult,
+    start, play, pause, next, prev, seek, setSpeed, restart, showResult, showBasis, hideBasis, basis: BASIS,
     events: ALL_EVENTS, shortages: SHORTAGES,
     /** 見取り図の場所の画面上の位置（CSS ピクセル） */
     placeRect(id) {
@@ -838,6 +918,9 @@ function init() {
       for (const a of AGENTS) if (!a.hidden) { n[a.kind]++; if (a.path && a.path.length) n.moving++; }
       return n;
     },
+    /** その時刻に、どの部屋に何名の子どもがいるか */
+    kidsIn(h) { const n = {}; for (const k of KIDS) { const p = kidPlace(k, h); n[p] = (n[p] || 0) + 1; } return n; },
+    floor2: FLOOR2,
     /** お迎えで一緒に歩いている親子（子どもと保護者の距離） */
     pairs() {
       return AGENTS.filter((a) => a.kind === "kid" && a.follow).map((a) => ({
@@ -854,4 +937,4 @@ function init() {
   requestAnimationFrame(loop);
 }
 init();
-void SRC;
+
