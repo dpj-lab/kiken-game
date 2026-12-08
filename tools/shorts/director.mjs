@@ -68,7 +68,7 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
 
   const dur = ep.duration || 30;
   await page.goto(`${BASE}/tools/shorts/studio.html`);
-  await page.evaluate((ep) => window.S.setup(ep), { no: ep.no, title: ep.title, hook: ep.hook, hookTag: ep.hookTag, lesson: ep.lesson, tip: ep.tip, next: ep.next });
+  await page.evaluate((ep) => window.S.setup(ep), { no: ep.no, series: ep.series, title: ep.title, hook: ep.hook, hookTag: ep.hookTag, lesson: ep.lesson, tip: ep.tip, next: ep.next });
   await page.evaluate((src) => { document.getElementById("game").src = src; }, `${BASE}/3d.html?alen=${Math.ceil(dur + 20)}`);
   const frameEl = await page.waitForSelector("#game");
   let gf = null;

@@ -115,6 +115,86 @@ async function clearAndEnd(D, ep, { rate = 1.6 } = {}) {
   await D.hold(3.0);
 }
 
+/* ==================== おとな編（第2部で対策 → 第3部の検証ラン） ==================== */
+
+/** 共通：オープニング → 地震の前の部屋（170cm目線） */
+async function adultOpening(D, ep) {
+  D.ov.op = { end: 2.3 };
+  await D.hold(0.6);
+  await D.call(() => window.__g3d.startPart(2));
+  await D.until(isState("partintro"), { max: 3 });
+  await D.hold(1.4);
+  D.ov.op = null;
+  D.cap(ep.beforeCap || "ここは地震の**前**の部屋。\nおとなの目線 170cm で見回そう");
+  D.stamp("ready", "地震の前に");
+  D.sfx("ready");
+  await D.call(() => window.__g3d.startPlay());
+  await D.hold(1.1);
+  D.stamp(null);
+}
+
+/** 共通：対策ポイントまで歩き、対策の内容と費用を見せてから実行する */
+async function prepare(D, ep, { pts, look, pitch = -0.06, rate = 1.3 }) {
+  if (ep.findCap) D.cap(ep.findCap);
+  if (rate > 1.5) D.speed("早送り");
+  await D.walk(pts, { rate, max: 12 });
+  D.speed(null);
+  await D.look(look[0], look[1], pitch);
+  await D.until(`window.__g3d.action && window.__g3d.action.id === ${JSON.stringify(ep.measure)}`, { max: 3 });
+  D.cap(ep.costCap);
+  await D.hold(1.9);
+  await D.call(() => window.__g3d.doAction());
+  await D.until(`window.__g3d.world.measures.has(${JSON.stringify(ep.measure)}) && window.__g3d.state === "play"`, { max: 6 });
+  D.stamp("clear", "対策完了！");
+  D.sfx("clear");
+  D.cap(ep.doneCap);
+  await D.hold(1.3);
+  D.stamp(null);
+  await D.call(() => { window.__pilot.look = null; });
+}
+
+/** 共通：同じ地震で検証ラン（地震は早送り）→ よーい、スタート */
+async function testStart(D) {
+  D.cap("では、**同じ地震**が\n来たら…？");
+  D.sfx("whoosh");
+  await D.call(() => window.__g3d.startPart(3));
+  D.speed("早送り");
+  await D.until(isState("partintro"), { rate: 3.6, max: 8 });
+  D.speed(null);
+  D.stamp("ready", "よーい");
+  D.sfx("ready");
+  await D.hold(0.8);
+  D.stamp("go", "スタート！");
+  D.sfx("go");
+  await D.call(() => window.__g3d.startPlay());
+  await D.hold(0.6);
+  D.stamp(null);
+}
+
+/** 共通：対策した場所を通って「セーフ！」 */
+async function safe(D, cap, after) {
+  D.stamp("clear", "セーフ！");
+  D.sfx("clear");
+  D.cap(cap);
+  await D.hold(1.2);
+  D.stamp(null);
+  if (after) D.cap(after);
+}
+
+/** 共通：脱出 → 結果画面（対策の費用） → エンディング */
+async function resultAndEnd(D, ep, { rate = 2.4 } = {}) {
+  await D.until(G(() => !document.getElementById("result").hidden), { rate, max: 8 });
+  D.speed(null);
+  D.sfx("clear");
+  D.cap(ep.clearCap);
+  await D.hold(1.6);
+  D.ov.ed = { start: D.t };
+  D.cap("");
+  await D.hold(3.0);
+}
+
+const ADULT = "地震からにげろ！ おうち防災RPG ｜ おとな編";
+
 export const EPISODES = {
   /* ---------------- #1 本棚 ---------------- */
   shelf: {
@@ -295,5 +375,172 @@ export const EPISODES = {
       await clearAndEnd(D, this);
     },
     clearCap: "片づけてから\n++無事に脱出！++",
+  },
+  /* ---------------- #6 本棚を固定 ---------------- */
+  "adult-shelf": {
+    id: "adult-shelf",
+    no: "#6",
+    series: ADULT,
+    measure: "shelf",
+    title: "<em>1,500円</em>で本棚が…",
+    hook: "子どもが下じきに<br>なった本棚。<br><em>地震の前</em>にできることは？",
+    hookTag: "おとな目線 170cm で対策",
+    findCap: "#1 で倒れてきた**本棚**。\n地震の前に何ができる？",
+    costCap: "**L字金具**で壁に固定\n費用の目安 **1,500円**",
+    doneCap: "本棚の上を**壁に固定**。\nこれで倒れにくくなる",
+    lesson: "家具は<br><em>壁に固定</em>しておく",
+    tip: "**L字金具**やつっぱり棒で固定。目安 1,500円",
+    next: "ガラスが飛び散らない窓",
+    async script(D) {
+      await adultOpening(D, this);
+      await prepare(D, this, { pts: [[-0.9, 3.9], [-1.0, 2.9]], look: [-2.4, 2.6], pitch: 0.22 });
+      await testStart(D);
+      D.cap("あえて**本棚のすぐ横**を\n通ってみると…");
+      await D.walk([[-1.3, 3.6], [-1.3, 2.4]], { max: 6, pitch: 0.05 });
+      await safe(D, "本棚は**倒れない！**\n++固定の効果++");
+      D.speed("早送り");
+      await D.walk([[-0.75, 1.0], [0.0, 0.3]], { rate: 2.4, max: 8 });
+      await hallToExit(D, { rate: 3 });
+      await resultAndEnd(D, this);
+    },
+    clearCap: "**1,500円**の対策で\n++安全な場所が増えた！++",
+  },
+
+  /* ---------------- #7 窓とスリッパ ---------------- */
+  "adult-window": {
+    id: "adult-window",
+    no: "#7",
+    series: ADULT,
+    measure: "window",
+    title: "ガラスが<em>飛び散らない</em>窓",
+    hook: "割れた窓ガラス。<br><em>飛び散らなければ</em><br>歩ける？",
+    hookTag: "おとな目線 170cm で対策",
+    findCap: "#2 でふんでしまった\n**窓ガラス**の破片…",
+    costCap: "**飛散防止フィルム**＋\nスリッパの定位置 **1,500円**",
+    doneCap: "フィルムを貼って、\nスリッパは**ソファの横**へ",
+    lesson: "ガラスは<em>飛び散らせない</em>、<br>はき物は<em>すぐ手の届く所</em>に",
+    tip: "窓に**飛散防止フィルム**、スリッパは**定位置**に。目安 1,500円",
+    next: "まっくらな廊下を明るく",
+    async script(D) {
+      await adultOpening(D, this);
+      await prepare(D, this, { pts: [[0.6, 3.4], [1.2, 2.2]], look: [2.4, 1.5], pitch: 0.05 });
+      await testStart(D);
+      D.cap("今度は部屋の**真ん中**を\nまっすぐ進むと…");
+      await D.walk([[0.0, 3.3], [0.0, 1.4]], { max: 6, pitch: -0.3 });
+      await safe(D, "ガラスが**飛び散っていない！**\n++くつ下でも通れる++");
+      D.speed("早送り");
+      await D.walk([[0.1, 0.3]], { rate: 2.4, max: 6 });
+      await hallToExit(D, { rate: 3 });
+      await resultAndEnd(D, this);
+    },
+    clearCap: "**1,500円**の対策で\n++ケガをしない部屋に！++",
+  },
+
+  /* ---------------- #8 廊下を片づけてライト ---------------- */
+  "adult-hall": {
+    id: "adult-hall",
+    no: "#8",
+    series: ADULT,
+    measure: "hall",
+    title: "まっくらな廊下を<em>明るく</em>",
+    hook: "停電の夜の廊下。<br><em>明かり</em>と<em>片づけ</em>で<br>どう変わる？",
+    hookTag: "おとな目線 170cm で対策",
+    findCap: "#3 でつまずいた\n**廊下の荷物**…",
+    costCap: "荷物を片づけて\n**足元センサーライト** **1,000円**",
+    doneCap: "通り道に物を置かない。\n停電でもライトが**点く**",
+    lesson: "通り道は<em>片づけて</em>、<br>足元を<em>照らす</em>",
+    tip: "荷物を置かない＋**停電でも点くセンサーライト**。目安 1,000円",
+    next: "上から落ちてこない玄関",
+    async script(D) {
+      await adultOpening(D, this);
+      await prepare(D, this, { pts: [[-0.6, 3.6], [-0.4, 1.2], [0.0, 0.2], [0.0, -0.9]], look: [0.0, -2.8], pitch: -0.25, rate: 2.2 });
+      await testStart(D);
+      D.speed("早送り");
+      D.cap("リビングは\nすき間をぬけて…");
+      await D.walk(LANE, { rate: 2.6, max: 8, pitch: -0.1 });
+      D.speed(null);
+      D.cap("停電した廊下に入ると…");
+      await D.walk([[0.0, -1.2]], { max: 4, pitch: -0.15 });
+      await safe(D, "ライトが**点いた！**\n++荷物もない++");
+      await D.walk([[0.0, -3.0]], { max: 4, pitch: -0.15 });
+      D.speed("早送り");
+      await D.walk([[0.1, -4.4]], { rate: 3, max: 4 });
+      await high(D, { rate: 3 });
+      await door(D, { rate: 3 });
+      await resultAndEnd(D, this);
+    },
+    clearCap: "**1,000円**の対策で\n++暗くても安全に！++",
+  },
+
+  /* ---------------- #9 高い所の小物 ---------------- */
+  "adult-high": {
+    id: "adult-high",
+    no: "#9",
+    series: ADULT,
+    measure: "high",
+    title: "<em>0円</em>でできる玄関の対策",
+    hook: "頭の上の花びん。<br><em>お金をかけずに</em><br>防げる？",
+    hookTag: "おとな目線 170cm で対策",
+    findCap: "#4 で落ちてきた\n玄関の**花びん**…",
+    costCap: "高い所の物を\n**低い所へ** 費用 **0円**",
+    doneCap: "花びんも小物も\n**低い所**へ移した",
+    lesson: "高い所に<br><em>重い物・割れ物</em>を置かない",
+    tip: "靴箱の上や棚の花びん・箱は**低い所へ**。**0円**で今日からできる",
+    next: "すぐ開けられるドア",
+    async script(D) {
+      await adultOpening(D, this);
+      await prepare(D, this, { pts: [[-0.6, 3.6], [-0.4, 1.2], [0.0, 0.2], ...HALL, [0.0, -4.65]], look: [-0.3, -5.4], pitch: 0.3, rate: 2.6 });
+      await testStart(D);
+      D.speed("早送り");
+      D.cap("リビングと廊下を\nぬけて…");
+      await D.walk(LANE, { rate: 3, max: 8, pitch: -0.1 });
+      await hall(D, { rate: 3 });
+      D.speed(null);
+      D.cap("玄関の段差。\n上を見ながら進むと…");
+      await D.call(() => { window.__pilot.pitch = 0.2; });
+      await D.until(G(() => window.__g3d.headPhase < 0.3), { rate: 1.6, max: 5 });
+      await D.walk([[0.05, -5.4]], { max: 4, pitch: 0.15 });
+      await safe(D, "何も**落ちてこない！**\n++待たずに通れる++");
+      await D.walk([[0.05, -5.8]], { max: 3, pitch: -0.1 });
+      D.speed("早送り");
+      await door(D, { rate: 3 });
+      await resultAndEnd(D, this);
+    },
+    clearCap: "**0円**の対策で\n++頭を守れた！++",
+  },
+
+  /* ---------------- #10 ドアの前 ---------------- */
+  "adult-door": {
+    id: "adult-door",
+    no: "#10",
+    series: ADULT,
+    measure: "door",
+    title: "<em>0円</em>で出口を守る",
+    hook: "逃げ道の最後、<br><em>ドアの前</em>は<br>すっきりしてる？",
+    hookTag: "おとな目線 170cm で対策",
+    findCap: "#5 で足を取られた\n**ドアの前**の荷物…",
+    costCap: "邪魔にならない場所へ\n**移動・整理** 費用 **0円**",
+    doneCap: "傘立ては靴箱の横、\nケースは**別の部屋**へ",
+    lesson: "出口の前には<br><em>物を置かない</em>",
+    tip: "傘立て・収納ケースは**ドアの邪魔にならない場所へ**。**0円**",
+    next: "まとめ：5つの対策で何秒変わる？",
+    async script(D) {
+      await adultOpening(D, this);
+      await prepare(D, this, { pts: [[-0.6, 3.6], [-0.4, 1.2], [0.0, 0.2], ...HALL, [0.0, -5.95]], look: [-0.2, -6.25], pitch: -0.35, rate: 2.6 });
+      await testStart(D);
+      D.speed("早送り");
+      D.cap("ここまでは\n子ども編と同じ…");
+      await D.walk(LANE, { rate: 3, max: 8, pitch: -0.1 });
+      await hall(D, { rate: 3 });
+      await high(D, { rate: 3 });
+      D.speed(null);
+      await D.call(() => { window.__pilot.pitch = -0.3; });
+      D.cap("ドアの前は…");
+      await D.until(G(() => window.__g3d.action && window.__g3d.action.type === "door"), { max: 3 });
+      await safe(D, "**すっきり！**\n++すぐ開けられる++");
+      await D.call(() => window.__g3d.doAction());
+      await resultAndEnd(D, this, { rate: 1.6 });
+    },
+    clearCap: "**0円**の対策で\n++すぐに外へ！++",
   },
 };
