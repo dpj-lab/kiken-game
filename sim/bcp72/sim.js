@@ -278,7 +278,69 @@ function tag(c, text, x, y, bg, fg = "#fff", right = false) {
   return w / view.s;
 }
 
-const COL = { infant: "#14967F", child: "#E07A2E", staff: "#1E2E48", parent: "#4A57A6", rest: "#9AA3A0" };
+/* 人の見た目（s：大きさ、body：服、apron：エプロン、hat：帽子、cap：白い帽子、hair：髪） */
+const SKIN = "#F5D2B3";
+const LOOK = {
+  infant: { s: 1.0, body: "#F4C542", hat: "#D9332B" },
+  child:  { s: 1.2,  body: "#5FA8DC", hat: "#D9332B" },
+  care:   { s: 1.5, body: "#FFFFFF", apron: "#EE7FA8", hair: "#3B2A22" },
+  cook:   { s: 1.5, body: "#FFFFFF", apron: "#FFFFFF", cap: true, hair: "#3B2A22" },
+  nurse:  { s: 1.5, body: "#2FA184", hair: "#3B2A22" },
+  head:   { s: 1.5, body: "#1E2E48", hair: "#5B5B5B" },
+  chief:  { s: 1.5, body: "#1E2E48", hair: "#3B2A22" },
+  clerk:  { s: 1.5, body: "#1E2E48", hair: "#3B2A22" },
+  office: { s: 1.5, body: "#1E2E48", hair: "#3B2A22" },
+  parent: { s: 1.5, body: "#7A6FB0", hair: "#3B2A22", bag: true },
+};
+/* 正面から見た小さな人。(x, y) は体の中心 */
+function person(c, x, y, o) {
+  const s = o.s, line = L(0.16);
+  c.lineJoin = "round";
+  // 体（台形）
+  const top = y - 0.15 * s, bot = y + 1.05 * s, wt = 0.62 * s, wb = 0.85 * s;
+  c.beginPath();
+  c.moveTo(X(x - wt), Y(top)); c.lineTo(X(x + wt), Y(top));
+  c.lineTo(X(x + wb), Y(bot)); c.lineTo(X(x - wb), Y(bot)); c.closePath();
+  c.fillStyle = o.body; c.fill();
+  c.lineWidth = line; c.strokeStyle = o.body === "#FFFFFF" ? "#9AA3A0" : "#fff"; c.stroke();
+  // エプロン（胸当て＋前掛け）
+  if (o.apron) {
+    c.beginPath();
+    c.moveTo(X(x - 0.32 * s), Y(top + 0.05 * s)); c.lineTo(X(x + 0.32 * s), Y(top + 0.05 * s));
+    c.lineTo(X(x + 0.36 * s), Y(top + 0.42 * s)); c.lineTo(X(x + 0.66 * s), Y(top + 0.48 * s));
+    c.lineTo(X(x + 0.72 * s), Y(bot - 0.02 * s)); c.lineTo(X(x - 0.72 * s), Y(bot - 0.02 * s));
+    c.lineTo(X(x - 0.66 * s), Y(top + 0.48 * s)); c.lineTo(X(x - 0.36 * s), Y(top + 0.42 * s)); c.closePath();
+    c.fillStyle = o.apron; c.fill();
+    c.lineWidth = L(0.1); c.strokeStyle = o.apron === "#FFFFFF" ? "#B8BFBD" : "#C95A84"; c.stroke();
+  }
+  if (o.bag) { rr(c, X(x + 0.55 * s), Y(y + 0.25 * s), L(0.5 * s), L(0.55 * s), L(0.1)); c.fillStyle = "#8A5A3C"; c.fill(); }
+  // 頭
+  const hy = y - 0.62 * s, hr = 0.5 * s;
+  c.beginPath(); c.arc(X(x), Y(hy), L(hr), 0, Math.PI * 2);
+  c.fillStyle = SKIN; c.fill(); c.lineWidth = line; c.strokeStyle = "#fff"; c.stroke();
+  if (o.hair) {
+    c.beginPath(); c.arc(X(x), Y(hy), L(hr), Math.PI * 1.02, Math.PI * 1.98); c.closePath();
+    c.fillStyle = o.hair; c.fill();
+  }
+  if (o.hat) {
+    // 赤い帽子（丸い山＋つば）
+    c.beginPath(); c.arc(X(x), Y(hy - 0.08 * s), L(hr * 1.02), Math.PI, 0); c.closePath();
+    c.fillStyle = o.hat; c.fill();
+    c.beginPath(); c.ellipse(X(x), Y(hy - 0.06 * s), L(hr * 1.38), L(hr * 0.3), 0, 0, Math.PI * 2);
+    c.fill(); c.lineWidth = L(0.1); c.strokeStyle = "#fff"; c.stroke();
+  }
+  if (o.cap) {
+    rr(c, X(x - 0.42 * s), Y(hy - 0.95 * s), L(0.84 * s), L(0.6 * s), L(0.2 * s));
+    c.fillStyle = "#FFFFFF"; c.fill(); c.lineWidth = L(0.1); c.strokeStyle = "#9AA3A0"; c.stroke();
+  }
+}
+/* 横になって眠る人（頭＋ふとん） */
+function sleeper(c, x, y, s, blanket) {
+  rr(c, X(x - 0.55 * s), Y(y - 0.45 * s), L(1.75 * s), L(0.9 * s), L(0.35 * s));
+  c.fillStyle = blanket; c.fill(); c.lineWidth = L(0.14); c.strokeStyle = "#fff"; c.stroke();
+  c.beginPath(); c.arc(X(x - 0.75 * s), Y(y), L(0.42 * s), 0, Math.PI * 2);
+  c.fillStyle = SKIN; c.fill(); c.stroke();
+}
 
 function drawMap(time) {
   const c = ctx, h = S.h;
@@ -358,27 +420,27 @@ function drawMap(time) {
     rr(c, X(x + 8.2), Y(58.4), L(2.4), L(3.8), L(0.5)); c.fillStyle = "#2F3A7A"; c.fill();
     label(c, "支援物資", x + 4, 60.6, "#fff", 1.4, "center", 700);
   }
-  // 動くもの
+  // 動くもの（人の形：子どもは赤い帽子、保育士はピンクのエプロン）
   const nightNow = isNight(h) && h > 1;
-  for (const a of AGENTS) {
-    if (a.hidden) continue;
+  const order = AGENTS.filter((a) => !a.hidden).sort((p, q) => p.y - q.y);
+  for (const a of order) {
     const moving = a.path && a.path.length;
     let x = a.x, y = a.y;
     if (!moving && a.kind === "kid" && !nightNow && S.view === "play") { x += Math.sin(time / 900 + a.ph) * 0.35; y += Math.cos(time / 1100 + a.ph) * 0.25; }
     if (a.kind === "kid") {
-      c.beginPath(); c.arc(X(x), Y(y), L(0.82), 0, Math.PI * 2);
-      c.fillStyle = a.age <= 2 ? COL.infant : COL.child; c.globalAlpha = nightNow && !moving ? 0.75 : 1; c.fill();
-      c.lineWidth = L(0.22); c.strokeStyle = "#fff"; c.stroke(); c.globalAlpha = 1;
+      const look = a.age <= 2 ? LOOK.infant : LOOK.child;
+      if (nightNow && !moving) sleeper(c, x, y, look.s, look.body);
+      else person(c, x, y, look);
     } else if (a.kind === "parent") {
-      c.beginPath(); c.arc(X(x), Y(y), L(0.85), 0, Math.PI * 2);
-      c.fillStyle = "#fff"; c.fill(); c.lineWidth = L(0.42); c.strokeStyle = COL.parent; c.stroke();
+      person(c, x, y, LOOK.parent);
+    } else if (a.state === "rest") {
+      sleeper(c, x, y, 1.35, "#9AA3A0");
+      label(c, "z", x + 1.5, y - 0.6, "#5E6866", 1.3, "center", 700);
     } else {
-      const rest = a.state === "rest";
-      rr(c, X(x - 1.05), Y(y - 1.05), L(2.1), L(2.1), L(0.45));
-      c.fillStyle = rest ? COL.rest : COL.staff; c.fill(); c.lineWidth = L(0.25); c.strokeStyle = "#fff"; c.stroke();
-      if (rest) label(c, "z", x + 1.6, y - 0.8, "#75807D", 1.3, "center", 700);
+      person(c, x, y, LOOK[a.s.role] || LOOK.office);
       if (a.s.id === "cook1" && carrying(h) === "hall" && moving && sk.water.left > 0) {
-        c.fillStyle = "#3B7DD8"; c.fillRect(X(x + 1.1), Y(y - 0.2), L(1.2), L(1.2));
+        rr(c, X(x + 0.9), Y(y - 0.1), L(1.3), L(1.2), L(0.2)); c.fillStyle = "#3B7DD8"; c.fill();
+        c.lineWidth = L(0.15); c.strokeStyle = "#fff"; c.stroke();
       }
     }
   }
@@ -410,21 +472,24 @@ function label(c, text, x, y, color, size, align = "left", weight = 500) {
   c.textAlign = "left";
 }
 function legend(c) {
-  const x0 = 66, y0 = 39.5;
-  rr(c, X(x0), Y(y0), L(30), L(15.5), L(1)); c.fillStyle = "rgba(255,255,255,0.92)"; c.fill();
+  const x0 = 64, y0 = 38.5;
+  rr(c, X(x0), Y(y0), L(32), L(17.6), L(1)); c.fillStyle = "rgba(255,255,255,0.94)"; c.fill();
   c.strokeStyle = "#E4E0D6"; c.lineWidth = L(0.2); c.stroke();
   label(c, "見かた", x0 + 1.2, y0 + 2.6, "#44514F", 1.4, "left", 700);
   const rows = [
-    ["infant", "子ども（0〜2歳）"], ["child", "子ども（3〜5歳）"], ["staff", "職員（保育士など）"], ["rest", "職員（仮眠中）"], ["parent", "保護者（お迎え）"],
+    [LOOK.infant, "子ども 0〜2歳（赤い帽子・黄色）"],
+    [LOOK.child, "子ども 3〜5歳（赤い帽子・水色）"],
+    [LOOK.care, "保育士（ピンクのエプロン）"],
+    [LOOK.cook, "調理員（白い帽子）"],
+    [LOOK.office, "園長・主任・事務（紺）／看護師（緑）"],
+    ["rest", "仮眠中の職員・眠る子ども"],
+    [LOOK.parent, "保護者（お迎え）"],
   ];
-  rows.forEach(([k, t], i) => {
-    const x = x0 + 2.2, y = y0 + 5 + i * 2.3;
-    c.beginPath();
-    if (k === "staff" || k === "rest") rr(c, X(x - 0.9), Y(y - 0.9), L(1.8), L(1.8), L(0.4));
-    else c.arc(X(x), Y(y), L(0.8), 0, Math.PI * 2);
-    if (k === "parent") { c.fillStyle = "#fff"; c.fill(); c.lineWidth = L(0.4); c.strokeStyle = COL.parent; c.stroke(); }
-    else { c.fillStyle = COL[k]; c.fill(); }
-    label(c, t, x + 1.8, y + 0.6, "#44514F", 1.35);
+  rows.forEach(([o, t], i) => {
+    const x = x0 + 2.4, y = y0 + 4.7 + i * 1.9;
+    if (o === "rest") sleeper(c, x + 0.3, y + 0.1, 0.8, "#9AA3A0");
+    else person(c, x, y - 0.05, { ...o, s: o.s * 0.68 });
+    label(c, t, x + 2.0, y + 0.5, "#44514F", 1.2);
   });
 }
 
