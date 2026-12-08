@@ -1,17 +1,18 @@
 /* =========================================================
  * 保育所72時間シミュレーション：画面（見取り図のアニメーション・数字・時間軸・出来事）
  *  受講者は判断を選ばない。72時間を早送りで「見る」。
- *  出来事（水がなくなった・支援物資が届いた など）の時刻で自動的に止まり、講師が説明してから「続ける」。
- *  - 見取り図は Canvas に描く（子ども・職員・保護者・支援のトラックが動く）
+ *  出来事（水がなくなった・区へ要請した など）の時刻で自動的に止まり、講師が説明してから「続ける」。
+ *  - 見取り図は Canvas に描く（子ども・職員・保護者が動く。72時間、支援物資は届かない）
  *  - 数字は model.js の計算結果を、その時刻で読むだけ（どこへ飛んでも同じ）
  *  - テスト用フック：window.__bcp
  * ========================================================= */
 import { svg, injectSprite } from "../../3d/icons.js?v=20261207";
-import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, SUPPLY, END_H, STAFF, FLOOR2, BASIS } from "./data.js?v=20261212";
+import { ENG, AGES, PRESENT, STOCK, STOCK_KEYS, END_H, STAFF, FLOOR2, BASIS, CFG, CUSTOM, KIDS_TOTAL } from "./data.js?v=20261217";
+import { FIELDS, DEFAULTS, validate, saveAndReload, clearAndReload, loadSaved } from "./settings.js?v=20261217";
 import {
   clockOf, hourOf, darkness, isNight, KIDS, PARENTS, kidPlace, parentPlace, staffAt, carrying, stockAt,
-  SIM, DT, ALL_EVENTS, SHORTAGES, summary, kidsByAge, needStaff,
-} from "./model.js?v=20261212";
+  SIM, DT, ALL_EVENTS, SHORTAGES, summary, kidsByAge, needStaff, NEEDS, LIFE,
+} from "./model.js?v=20261217";
 
 const furi = (s) => String(s).replace(/\{([^|{}]+)\|([^{}]+)\}/g, "<ruby>$1<rt>$2</rt></ruby>");
 const $ = (id) => document.getElementById(id);
@@ -75,13 +76,15 @@ function bedSlot(a, place, h) {
   if (a.kind === "staff" && a.state === "rest" && place === "office") {
     const st = bedSt || staffAt(h);
     const ids = STAFF.filter((s) => st.byId[s.id].state === "rest").map((s) => s.id);
-    const i = Math.max(0, ids.indexOf(a.s.id)) % 12;
-    return [49.0 + (i % 3) * 3.75, 8.4 + Math.floor(i / 3) * 1.9];
+    const i = Math.max(0, ids.indexOf(a.s.id));
+    const rows = Math.max(4, Math.ceil(ids.length / 3));   // 多いときは間を詰めて、事務室の中に並べる
+    return [49.0 + (i % 3) * 3.75, 8.4 + Math.floor(i / 3) * (5.7 / (rows - 1))];
   }
   if (a.kind === "kid" && place === "hall" && isNight(h) && h > 1) {
     const order = KIDS.filter((k) => kidPlace(k, h) === "hall");
-    const i = Math.max(0, order.indexOf(a.k)) % 40;
-    return [7.6 + (i % 8) * 3.0, 25.6 + Math.floor(i / 8) * 1.75];
+    const i = Math.max(0, order.indexOf(a.k));
+    const rows = Math.max(5, Math.ceil(order.length / 8));  // 多いときは間を詰めて、ホールの中に並べる
+    return [7.6 + (i % 8) * 3.0, 25.6 + Math.floor(i / 8) * (7.0 / (rows - 1))];
   }
   return null;
 }
@@ -272,7 +275,9 @@ function setSpeed(n) {
 }
 
 /* ---------- 出来事のカード ---------- */
-const KIND = { info: "ようす", warn: "注意", bad: "足りない", good: "よい知らせ", supply: "支援" };
+/** 区への要請（なくなったあとに要請する。72時間のあいだは届かない） */
+const REQS = summary().requests;
+const KIND = { info: "ようす", warn: "注意", bad: "足りない", good: "よい知らせ", supply: "要請" };
 function showEvent(i) {
   S.shown = i;
   const e = ALL_EVENTS[i];
@@ -516,18 +521,10 @@ function drawMap(time) {
   if (checked) { brokenWindow(c, PLACES.r3); fallenLight(c, PLACES.play2); }
   if (h >= 0.01) tr("kitchen", "給食停止", "#75807D");
   if (isNight(h) && h > 1) tr("hall", "子どもが眠る", "#4A57A6");
-  // 支援物資：玄関に積まれて通路がふさがる
-  const boxes = h >= SUPPLY.h ? Math.floor(clamp((h - SUPPLY.h) / 0.8, 0, 1) * 12) : 0;
-  if (boxes > 0) {
-    const e = PLACES.entrance;
-    for (let i = 0; i < boxes; i++) {
-      const bx = e.x + 6.8 + (i % 4) * 1.7, by = e.y + 3.6 + Math.floor(i / 4) * 1.7;
-      c.fillStyle = "#C9A46A"; c.fillRect(X(bx), Y(by), L(1.45), L(1.45));
-      c.strokeStyle = "#9C7A43"; c.lineWidth = L(0.15); c.strokeRect(X(bx), Y(by), L(1.45), L(1.45));
-    }
-    rr(c, X(e.x), Y(e.y), L(e.w), L(e.h), L(0.8)); c.strokeStyle = "#C8402E"; c.lineWidth = L(0.45); c.stroke();
-    tag(c, "物資で通路がふさがる", e.x + e.w - 0.6, e.y + e.h - 3.1, "#C8402E", "#fff", true);
-  }
+  // 要請中：なくなって区へ要請したもの（72時間のあいだ届かない）
+  const req = REQS.filter((r) => r.h <= h).map((r) => r.label);
+  if (req.length) tag(c, `要請中：${req.join("・")}`, PLACES.office.x + 0.8, PLACES.office.y + PLACES.office.h - 3.0, "#4A57A6");
+
   // 備蓄倉庫：尽きた物の札
   const sk = stockAt(h);
   let ty = PLACES.storage.y + 3.4;
@@ -543,14 +540,7 @@ function drawMap(time) {
       c.strokeStyle = `rgba(228,111,46,${0.45 + 0.45 * p})`; c.lineWidth = L(0.7); c.stroke();
     }
   }
-  // トラック（支援物資）
-  if (h >= SUPPLY.h - 0.4 && h <= SUPPLY.h + 1.4) {
-    const t = h - (SUPPLY.h - 0.4);
-    const x = t < 0.4 ? -14 + (t / 0.4) * 65 : t < 1.0 ? 51 : 51 + ((t - 1.0) / 0.4) * 70;
-    rr(c, X(x), Y(58), L(11), L(4.6), L(0.7)); c.fillStyle = "#4A57A6"; c.fill();
-    rr(c, X(x + 8.2), Y(58.4), L(2.4), L(3.8), L(0.5)); c.fillStyle = "#2F3A7A"; c.fill();
-    label(c, "支援物資", x + 4, 60.6, "#fff", 1.4, "center", 700);
-  }
+
   // 動くもの（人の形：子どもは赤い帽子、保育士はピンクのエプロン）
   const nightNow = isNight(h) && h > 1;
   const order = AGENTS.filter((a) => !a.hidden).sort((p, q) => p.y - q.y);
@@ -657,7 +647,7 @@ function updatePanel(force) {
     const lv = o.out ? "bad" : o.rate <= 0 ? "ok" : o.hours < 6 ? "bad" : o.hours < 24 ? "warn" : "ok";
     setRow(`row-${k}`, lv);
     $(`v-${k}`).textContent = Math.round(o.left);
-    $(`v-${k}-sub`).textContent = o.out ? "なくなった" : o.rate <= 0 ? (k === "water" || k === "toilet") && h < 2.5 ? "水道が使える" : "使う人がいない" : `残り約${Math.floor(o.hours)}時間分`;
+    $(`v-${k}-sub`).textContent = o.out ? (REQS.some((r) => r.key === k && r.h <= h) ? "なくなった・要請中（届かない）" : "なくなった") : o.rate <= 0 ? (k === "water" || k === "toilet") && h < 2.5 ? "水道が使える" : "使う人がいない" : `残り約${Math.floor(o.hours)}時間分`;
     drawSpark(k);
   }
   drawTimeline();
@@ -778,11 +768,20 @@ function showResult() {
   const sm = summary();
   const rows = sm.runouts.map((r) => [r.h, `<tr class="lv-bad"><th>${clockOf(r.h)}</th><td>${r.label}がなくなった</td></tr>`]);
   sm.shortages.forEach((s) => rows.push([s.from, `<tr class="lv-warn"><th>${clockOf(s.from)}</th><td>保育士が足りない（${s.care}名／必要${s.need}名、${clockOf(s.to).replace(/^.日目 /, "")}まで）</td></tr>`]));
-  rows.push([SUPPLY.h, `<tr class="lv-warn"><th>${clockOf(SUPPLY.h)}</th><td>支援物資が届いた。${SUPPLY.note}</td></tr>`]);
+  sm.requests.forEach((r) => rows.push([r.h, `<tr class="lv-req"><th>${clockOf(r.h)}</th><td>区へ${r.label}を要請した（72時間のあいだ届かなかった）</td></tr>`]));
+  // どれくらいあったらよかったか
+  $("rs-need").innerHTML = sm.needs.map((n) => {
+    const fmt = (v) => `${v.toLocaleString("ja-JP")}<small>${n.unit}</small>`;
+    const extra = n.key === "water" && n.short > 0 ? `<span class="rs-sub">2Lペットボトル あと${Math.ceil(n.short / 2)}本</span>` : "";
+    const lv = n.short > 0 ? "lv-bad" : "lv-ok";
+    return `<tr class="${lv}"><th>${n.label}</th><td class="num">${fmt(n.have)}</td><td class="num">${fmt(n.need)}</td><td class="num short">${n.short > 0 ? `あと${fmt(n.short)}${extra}` : "足りた"}</td></tr>`;
+  }).join("");
   rows.sort((a, b) => a[0] - b[0]);
   $("rs-rows").innerHTML = rows.map((r) => r[1]).join("");
   const ok = STOCK_KEYS.filter((k) => !sm.runouts.some((r) => r.key === k)).map((k) => STOCK[k].label);
   $("rs-ok").textContent = ok.length ? `72時間もったもの：${ok.join("・")}` : "";
+  const L = sm.life;
+  $("rs-life").innerHTML = `<span><b>別枠：生活用水（手洗い・洗面・片づけ）</b>　72時間で約<span class="big">${L.need.toLocaleString()}</span>L（1人1日${L.perDay}L）。20Lのポリタンク${L.tanks}個分で、上の飲料水には入れていません。${furi("{受水槽|じゅすいそう}・プールの水・{汲|く}み{置|お}き・アルコールなど、手段ごとに考えましょう。")}</span>`;
   $("result-screen").hidden = false;
   $("result-screen").scrollTop = 0;
   S.view = "result";
@@ -818,6 +817,68 @@ function showBasis() {
 function hideBasis() {
   $("basis-screen").hidden = true;
   S.view = basisBack;
+}
+
+/* =========================================================
+ * 自分の園の数字（はじめの画面から開く。保存して読み込み直すと、その数字で計算し直す）
+ * ========================================================= */
+function buildSettings() {
+  const saved = loadSaved();
+  const groups = { name: [], kids: [], staff: [], stock: [] };
+  for (const f of FIELDS) {
+    const lab = document.createElement("label");
+    lab.className = "st-field";
+    const id = `st-${f.key}`;
+    lab.htmlFor = id;
+    lab.innerHTML = `<span>${f.label}${f.sub ? `<small>${f.sub}</small>` : ""}</span>`
+      + `<span class="st-in"><input id="${id}" name="${f.key}" type="text" ${f.type === "text" ? `class="st-name" maxlength="${f.max}"` : `inputmode="numeric" pattern="[0-9]*" maxlength="5"`} placeholder="${f.def}" aria-describedby="${id}-msg">${f.unit ? `<em>${f.unit}</em>` : ""}</span>`
+      + `<span class="st-msg" id="${id}-msg"></span>`;
+    lab.querySelector("input").value = saved[f.key] ?? "";
+    groups[f.group].push(lab);
+  }
+  for (const [g, els] of Object.entries(groups)) {
+    const grid = document.createElement("div");
+    grid.className = "st-grid";
+    grid.append(...els);
+    $(`stg-${g}`).append(grid);
+  }
+  $("st-form").addEventListener("input", (e) => {
+    if (e.target.matches("input")) { e.target.removeAttribute("aria-invalid"); $(`${e.target.id}-msg`).textContent = ""; $("st-error").hidden = true; }
+  });
+}
+let settingsBack = "intro";
+function showSettings() {
+  settingsBack = S.view;
+  S.view = "settings";
+  $("settings-screen").hidden = false;
+  $("settings-screen").scrollTop = 0;
+  $("st-x").focus({ preventScroll: true });
+}
+function hideSettings() {
+  $("settings-screen").hidden = true;
+  S.view = settingsBack;
+  $("btn-settings").focus({ preventScroll: true });
+}
+function readForm() { return Object.fromEntries(FIELDS.map((f) => [f.key, $(`st-${f.key}`).value])); }
+function applySettings() {
+  const { values, errors } = validate(readForm());
+  for (const f of FIELDS) {
+    const el = $(`st-${f.key}`), msg = errors[f.key] || "";
+    if (msg) el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid");
+    $(`st-${f.key}-msg`).textContent = msg;
+  }
+  const bad = Object.keys(errors);
+  if (bad.length) {
+    $("st-error").textContent = `入力を確かめてください（${bad.length}か所）。空欄にすると、教材の数字で計算します。`;
+    $("st-error").hidden = false;
+    $(`st-${bad[0]}`).focus();
+    return;
+  }
+  saveAndReload(values);
+}
+function resetSettings() {
+  FIELDS.forEach((f) => { $(`st-${f.key}`).value = ""; });
+  clearAndReload();
 }
 
 /* =========================================================
@@ -858,7 +919,7 @@ function setFuri(on) {
 /* ---------- ループ ---------- */
 let last = performance.now();
 function loop(now) {
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.min(0.25, (now - last) / 1000);   // 描画が遅い端末でも、時計が止まりすぎないように
   last = now;
   if (S.view === "play" || S.view === "result") {
     if (S.playing) {
@@ -885,7 +946,21 @@ function init() {
   document.querySelectorAll("[data-furi]").forEach((el) => { el.innerHTML = furi(el.innerHTML); });
   document.querySelectorAll("[data-icon]").forEach((el) => { el.insertAdjacentHTML("afterbegin", svg(el.dataset.icon, "", Number(el.dataset.size || 18))); });
   $("eng-name").textContent = ENG;
+  $("bar-name").textContent = ENG;
+  document.title = CUSTOM ? `${ENG}｜保育所72時間シミュレーション` : document.title;
   $("intro-ages").innerHTML = AGES.map((a, i) => `<span>${a} ${PRESENT[i]}</span>`).join("");
+  $("intro-stock").innerHTML = STOCK_KEYS.map((k) => `<span>${STOCK[k].label} ${STOCK[k].amount}${STOCK[k].unit}</span>`).join("");
+  if (CUSTOM) {
+    document.body.classList.add("intro-custom");
+    $("f-kids").textContent = `${KIDS_TOTAL}名`;
+    $("f-kids-sub").textContent = "当日の子ども（0〜5歳）";
+    $("f-staff").textContent = `${STAFF.length}名`;
+    $("f-staff-sub").textContent = `職員（うち保育士 ${CFG.care}名）`;
+    $("intro-note-text").innerHTML = `<span>${furi("入れた数字で計算しています（{空欄|くうらん}の項目は教材の数字）。お{迎|むか}えの進み方と職員の出入りは、教材の園と同じ{割合|わりあい}です。")}</span>`;
+    $("btn-settings-lbl").textContent = "入れた数字を変える";
+    $("rs-note").textContent = "入れた自分の園の数字で計算しました（空欄の項目は教材の数字）。お迎えの進み方と職員の出入りは、教材の園と同じ割合で動かしています。";
+  }
+  buildSettings();
   $("btn-start").addEventListener("click", start);
   $("btn-play").addEventListener("click", toggle);
   $("btn-next").addEventListener("click", next);
@@ -901,6 +976,10 @@ function init() {
   $("bs-assume").replaceChildren(...BASIS.filter((b) => b.type === "assume").map(basisItem));
   ["btn-basis", "rs-basis", "intro-basis"].forEach((id) => $(id).addEventListener("click", (e) => { e.preventDefault(); showBasis(); }));
   ["bs-close", "bs-x"].forEach((id) => $(id).addEventListener("click", hideBasis));
+  $("btn-settings").addEventListener("click", showSettings);
+  ["st-cancel", "st-x"].forEach((id) => $(id).addEventListener("click", hideSettings));
+  $("st-reset").addEventListener("click", resetSettings);
+  $("st-form").addEventListener("submit", (e) => { e.preventDefault(); applySettings(); });
   $("auto-stop").addEventListener("change", (e) => { S.autoStop = e.target.checked; });
   document.querySelectorAll(".spd").forEach((b) => b.addEventListener("click", () => setSpeed(Number(b.dataset.speed))));
   document.querySelectorAll(".furi-toggle").forEach((b) => b.addEventListener("click", () => setFuri(!document.documentElement.classList.contains("furi-on"))));
@@ -933,6 +1012,7 @@ function init() {
   addEventListener("keydown", (e) => {
     if (S.view === "intro") { if (e.key === "Enter") { e.preventDefault(); start(); } return; }
     if (S.view === "basis") { if (e.key === "Escape") hideBasis(); return; }
+    if (S.view === "settings") { if (e.key === "Escape") hideSettings(); return; }
     if (S.view === "result") { if (e.key === "Escape") hideResult(); return; }
     if (e.key === " " || e.key === "k") { e.preventDefault(); toggle(); }
     else if (e.key === "ArrowRight") { e.preventDefault(); next(); }
@@ -950,7 +1030,8 @@ function init() {
       const r = PLACES[id], c = cv.getBoundingClientRect(), d = view.dpr || 1;
       return r ? { left: c.left + X(r.x) / d, top: c.top + Y(r.y) / d, right: c.left + X(r.x + r.w) / d, bottom: c.top + Y(r.y + r.h) / d } : null;
     },
-    model: { stockAt, staffAt, kidsByAge, needStaff, clockOf, hourOf, summary, SIM },
+    settings: { CFG, CUSTOM, DEFAULTS },
+    model: { stockAt, staffAt, kidsByAge, needStaff, clockOf, hourOf, summary, SIM, NEEDS, LIFE },
     agents() {
       const n = { kid: 0, staff: 0, parent: 0, moving: 0 };
       for (const a of AGENTS) if (!a.hidden) { n[a.kind]++; if (a.path && a.path.length) n.moving++; }

@@ -6,8 +6,8 @@
  * ========================================================= */
 import {
   PRESENT, RATIO, REMAIN_CURVE, RETURNERS, STAFF, STAFF_ON, TASKS, NIGHTS, STOCK, STOCK_KEYS, MILK_LIQUID,
-  RATE, WATER_CUT_H, SUPPLY, END_H, EVENTS, RUNOUT, POWDER_NOTE, SHORT, FLOOR2,
-} from "./data.js?v=20261212";
+  RATE, WATER_CUT_H, END_H, EVENTS, RUNOUT, POWDER_NOTE, SHORT, FLOOR2, REQUEST, REQUEST_TEXT,
+} from "./data.js?v=20261217";
 
 export const DT = 0.05;
 const N = Math.round(END_H / DT);
@@ -175,12 +175,13 @@ function ratesAt(h, water) {
   const staff = STAFF.filter((s) => staffOn(s, h)).length;
   const cut = h >= WATER_CUT_H;
   return {
-    water: cut ? ((all * RATE.waterChild + staff * RATE.waterAdult) * RATE.waterOther) / 24 : 0,
+    water: cut ? (all * RATE.waterChild + staff * RATE.waterAdult) / 24 : 0,   // 子ども1.5L・大人3L（1人1日）
     food: ((all - k[0] + staff) * RATE.meals) / 24,
     milk: (k[0] * RATE.milk) / 24,
     diaper: ((k[0] + k[1] + k[2]) * RATE.diaper) / 24,
     toilet: cut ? ((k[3] + k[4] + k[5] + staff) * RATE.toilet) / 24 : 0,
     powderOk: !cut || water > 0,
+    people: all + staff,
   };
 }
 
@@ -192,14 +193,14 @@ export const SIM = (() => {
   const rate = Object.fromEntries(STOCK_KEYS.map((k) => [k, new Float32Array(N + 1)]));
   const runouts = [];
   const empty = Object.fromEntries(STOCK_KEYS.map((k) => [k, false]));
-  let supplied = false, powderLost = false;
+  let powderLost = false;
+  const need = Object.fromEntries(STOCK_KEYS.map((k) => [k, 0]));
+  let life = 0;   // 生活用水（別枠）：断水のあと、園にいる人数 × 1人1日17L
   for (let i = 0; i <= N; i++) {
     const h = i * DT;
-    if (!supplied && h >= SUPPLY.h) {
-      supplied = true;
-      STOCK_KEYS.forEach((k) => { if (k === "milk") liquid += SUPPLY.add.milk; else s[k] += SUPPLY.add[k]; });
-    }
     const r = ratesAt(h, s.water);
+    if (i < N) STOCK_KEYS.forEach((k) => { need[k] += r[k] * DT; });
+    if (i < N && h >= WATER_CUT_H) life += ((r.people * RATE.lifeWater) / 24) * DT;   // 足りていたら使った量（72時間で必要だった量）
     const milkUsable = liquid + (r.powderOk ? powder : 0);
     s.milk = milkUsable;
     STOCK_KEYS.forEach((k) => {
@@ -216,7 +217,7 @@ export const SIM = (() => {
     if (r.powderOk) { const a = Math.min(powder, m); powder -= a; m -= a; }
     liquid = Math.max(0, liquid - m);
   }
-  return { series, rate, runouts };
+  return { series, rate, runouts, need, life };
 })();
 
 const idx = (h) => Math.max(0, Math.min(N, Math.round(h / DT)));
@@ -247,8 +248,37 @@ export const SHORTAGES = (() => {
 })();
 
 /** すべての出来事（決まった出来事＋計算で決まった出来事）を時刻順に */
+/**
+ * 出来事の文言に入れる数字（人数を入力で変えても、文言の数字が計算と合うように）
+ *  data.js の EVENTS で、title・body が関数のときに使う
+ */
+const SHORT_LABEL = { water: "水", food: "非常食", milk: "ミルク", diaper: "おむつ", toilet: "簡易トイレ" };
+const onsiteAt = (h) => STAFF.filter((s) => staffOn(s, h)).length;
+export const EVENT_CTX = {
+  kids: (h) => kidsByAge(h).reduce((a, b) => a + b, 0),
+  onsite: onsiteAt,
+  leaving: (h) => STAFF.filter((s) => staffOn(s, h - DT) && !staffOn(s, h)).length,
+  arriving: (h) => STAFF.filter((s) => !staffOn(s, h - DT) && staffOn(s, h)).length,
+  tasks: TASKS.length,
+  /** 園長・主任（いなければ「職員」） */
+  leaders: ["head", "chief"].filter((r) => STAFF.some((x) => x.role === r)).map((r) => ({ head: "園長", chief: "主任" })[r]).join("と") || "職員",
+  ages: (h) => kidsByAge(h),
+  /** 2階で過ごす年齢（4・5歳）の子がいるか（点検の前は3〜5歳） */
+  upstairs: (h) => { const k = kidsByAge(h); return (h < FLOOR2.checkH ? k[3] : 0) + k[4] + k[5] > 0; },
+  returners: KIDS.filter((k) => k.ret).length,
+  requested: SIM.runouts.some((r) => r.h + REQUEST.delay < END_H),
+  /** その時刻にもう園にないもの（「水もおむつも、もう園にはない。」） */
+  outText(h) {
+    const keys = STOCK_KEYS.filter((k) => SIM.runouts.some((r) => r.key === k && r.h <= h));
+    if (!keys.length) return "";
+    const names = keys.map((k) => SHORT_LABEL[k]);
+    return names.length === 1 ? `${names[0]}は、もう園にはない。` : `${names.join("も")}も、もう園にはない。`;
+  },
+};
+const resolve = (v) => (typeof v === "function" ? v(EVENT_CTX) : v);
+
 export const ALL_EVENTS = (() => {
-  const ev = EVENTS.map((e) => ({ ...e }));
+  const ev = EVENTS.filter((e) => !(e.skip && e.skip(EVENT_CTX))).map(({ skip, ...e }) => ({ ...e, title: resolve(e.title), body: resolve(e.body) }));
   const seen = {};
   for (const r of SIM.runouts) {
     const d = RUNOUT[r.key];
@@ -257,6 +287,13 @@ export const ALL_EVENTS = (() => {
     if (r.key === "water" && kidsByAge(r.h)[0] > 0) body += POWDER_NOTE;
     ev.push({ h: r.h, kind: "bad", at: d.at, title: again ? d.title.replace("がなくなった", "が、またなくなった") : d.title, body: again ? `支援で届いた分も尽きた。${body}` : body, point: d.point, key: r.key });
   }
+  // なくなったら区へ要請する（でも72時間のあいだは届かない）
+  for (const r of SIM.runouts) {
+    const h = r.h + REQUEST.delay;
+    if (h >= END_H) continue;
+    const label = STOCK[r.key].label;
+    ev.push({ h, kind: "supply", at: REQUEST.at, title: `区へ${label}を要請。でも届かない`, body: REQUEST_TEXT.body(label), point: REQUEST_TEXT.point, request: r.key });
+  }
   for (const s of SHORTAGES) {
     ev.push({ h: s.from + 0.01, kind: "bad", at: SHORT.at, title: SHORT.title, body: `保育に当たれる保育士は${s.care}名。配置基準で必要なのは${s.need}名。`, point: SHORT.point, key: "staff" });
   }
@@ -264,11 +301,33 @@ export const ALL_EVENTS = (() => {
   return ev;
 })();
 
+/**
+ * どれくらいあったらよかったか：72時間で必要だった量（足りていたら使った量）と、園の備蓄との差
+ *  need は切り上げ（水は2Lペットボトルの本数も出す）
+ */
+export const NEEDS = STOCK_KEYS.map((k) => {
+  const unitRound = { water: 2, food: 1, milk: 1, diaper: 1, toilet: 1 }[k];
+  const need = Math.ceil(SIM.need[k] / unitRound) * unitRound;
+  const have = STOCK[k].amount;
+  return { key: k, label: STOCK[k].label, unit: STOCK[k].unit, have, need, short: Math.max(0, need - have), out: SIM.runouts.find((r) => r.key === k)?.h ?? null };
+});
+
+/**
+ * 生活用水（手洗い・洗面・片づけ）：備蓄の飲料水とは別枠。72時間で要った量（10L単位に切り上げ）
+ *  perDay：1人1日の量 / bottles：2Lペットボトルにすると何本か / tanks：20Lのポリタンクで何個か
+ */
+export const LIFE = (() => {
+  const need = Math.ceil(SIM.life / 10) * 10;
+  return { perDay: RATE.lifeWater, need, bottles: Math.ceil(need / 2), tanks: Math.ceil(need / 20) };
+})();
+
 /** 最後のふりかえり：尽きたもの（時刻つき）と、保育士が足りなかった時間 */
 export function summary() {
   return {
     runouts: SIM.runouts.map((r) => ({ ...r, label: STOCK[r.key].label })),
     shortages: SHORTAGES,
-    supply: SUPPLY,
+    requests: SIM.runouts.filter((r) => r.h + REQUEST.delay < END_H).map((r) => ({ key: r.key, h: r.h + REQUEST.delay, label: STOCK[r.key].label })),
+    needs: NEEDS,
+    life: LIFE,
   };
 }
