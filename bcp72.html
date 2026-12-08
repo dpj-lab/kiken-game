@@ -135,6 +135,30 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
 .rs-table td { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
 .rs-table tr.lv-bad th, .rs-table tr.lv-bad td { background: var(--red-soft); }
 .rs-table tr.lv-warn th, .rs-table tr.lv-warn td { background: #FDF6E6; }
+.rs-table tr.lv-req th, .rs-table tr.lv-req td { background: #EEF0F8; }
+.rs-h3 { margin: 1.2rem 0 0.2rem !important; }
+.rs-cols { display: block; }
+@media (min-width: 960px) {
+  .rs-card { width: min(78rem, 100%); }
+  .rs-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 0 1.6rem; align-items: start; }
+  .rs-h3 { margin: 0.4rem 0 0.2rem !important; }
+  .rs-col .rs-table { font-size: 0.9rem; }
+  .rs-col .rs-table th, .rs-col .rs-table td { padding: 0.36rem 0.6rem; }
+  .rs-col .rs-table th { width: 7.2em; }
+}
+.rs-lead { font-size: 0.88rem; color: var(--ink-2); line-height: 1.7; margin-bottom: 0.3rem !important; }
+.rs-need-table thead th { background: transparent; font-size: 0.8rem; color: var(--ink-3); font-weight: 700; padding: 0.1rem 0.7rem; width: auto; }
+.rs-need-table th, .rs-need-table td { border-radius: 0; }
+.rs-need-table tbody th { border-radius: var(--r-sm) 0 0 var(--r-sm); width: 8em; }
+.rs-need-table tbody td:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; }
+.rs-need-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rs-need-table td.num { font-size: 1.05rem; font-weight: 700; color: var(--ink); }
+.rs-need-table small { font-size: 0.72em; font-weight: 500; margin-left: 0.15em; color: var(--ink-2); }
+.rs-need-table tr.lv-bad td.short { color: var(--red); }
+.rs-need-table tr.lv-ok td.short { color: var(--green); }
+.rs-need-table tr.lv-ok th, .rs-need-table tr.lv-ok td { background: var(--card-soft); }
+.rs-sub { display: block; font-size: 0.75rem; font-weight: 500; color: var(--ink-2); }
+@media (max-width: 600px) { .rs-need-table { font-size: 0.82rem; } .rs-need-table th, .rs-need-table td { padding: 0.35rem 0.4rem; } .rs-need-table tbody th { width: auto; } }
 .rs-ok { margin-top: 0.6rem !important; font-size: 0.92rem; color: var(--green); font-weight: 700; }
 .rs-q { margin-top: 0.8rem !important; padding: 0.7rem 0.9rem; border-radius: var(--r-sm); background: var(--green-soft); color: var(--green); font-weight: 700; line-height: 1.6; }
 .rs-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
@@ -196,7 +220,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
       </div>
       <span class="eyebrow">DISASTER PREP JAPAN｜実践防災・あんしんラボ</span>
       <h1>保育所72時間シミュレーション<small><span id="eng-name"></span>　大地震からの72時間を、上から見る</small></h1>
-      <p><span data-furi>平日の午前10時30分、{震度|しんど}6強の地震が起きました。電気と水道が止まり、お{迎|むか}えはすぐには来られません。見取り図の上で、子ども・職員・保護者・{支援|しえん}物資が動きます。水・おむつ・職員が、いつ・どこで足りなくなるかを見てください。大事な出来事のところで自動的に止まります。</span></p>
+      <p><span data-furi>平日の午前10時30分、{震度|しんど}6強の地震が起きました。電気と水道が止まり、お{迎|むか}えはすぐには来られません。見取り図の上で、子ども・職員・保護者が動きます。3日間、{支援|しえん}物資は届きません。なくなったら区へ{要請|ようせい}します。水・おむつ・職員が、いつ・どこで足りなくなるかを見てください。大事な出来事のところで自動的に止まります。</span></p>
       <ul class="intro-facts">
         <li><b>85名</b><span>当日の子ども（定員90名・0〜5歳）</span></li>
         <li><b>23名</b><span>職員（うち保育士 16名）</span></li>
@@ -268,9 +292,21 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
         <span class="pill">72時間のふりかえり</span>
         <button type="button" class="furi-toggle" role="switch" aria-checked="false"><span class="ft-label">ふりがな</span><span class="ft-track"><span class="ft-knob"></span></span><span class="ft-state">OFF</span></button>
       </div>
+      <div class="rs-cols">
+      <div class="rs-col">
       <h2>何が、いつ足りなくなったか</h2>
       <table class="rs-table"><tbody id="rs-rows"></tbody></table>
+      </div>
+      <div class="rs-col">
+      <h2 class="rs-h3">どれくらいあったらよかったか</h2>
+      <p class="rs-lead"><span data-furi>この園の72時間（お{迎|むか}えの{遅|おく}れ・3日目の{再開|さいかい}を含む）で、足りていたら使った量です。72時間、{支援|しえん}物資は届きませんでした。</span></p>
+      <table class="rs-table rs-need-table">
+        <thead><tr><th>品目</th><th class="num">園の備蓄</th><th class="num">72時間で必要だった量</th><th class="num">足りなかった分</th></tr></thead>
+        <tbody id="rs-need"></tbody>
+      </table>
       <p class="rs-ok" id="rs-ok"></p>
+      </div>
+      </div>
       <p class="rs-q"><span data-furi>あなたの園なら、どこで、何が足りなくなりますか。{備蓄|びちく}の量・職員の交代・{支援|しえん}の頼み方を、マニュアルで確かめましょう。</span></p>
       <div class="rs-actions">
         <button type="button" class="btn btn-outline" id="rs-close" data-icon="left"><span>見取り図に戻る</span></button>
@@ -302,7 +338,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
     </div>
   </section>
 
-  <script type="module" src="sim/bcp72/sim.js?v=20261212"></script>
+  <script type="module" src="sim/bcp72/sim.js?v=20261213"></script>
   <script>
     /* オフライン対応（sw.js）。?sw=0 でこの端末の保存内容を消して解除。
        自動テスト（webdriver）と手元のサーバー（localhost）では、?sw=1 のときだけ登録する */
