@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1F4E47">
+  <meta name="description" content="ブラウザだけで動く3D防災学習教材「地震からにげろ！」シリーズの導入のご案内。子ども目線で避難を体験し、おとな目線で備え、同じ地震で効果をたしかめる3部構成。養成校の講義・園内研修・親子イベントで、URL か QR コードを配るだけで使えます。">
+  <title>導入のご案内｜地震からにげろ！シリーズ｜3D防災学習教材</title>
+  <link rel="canonical" href="https://dpj-lab.github.io/kiken-game/about.html">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ja_JP">
+  <meta property="og:site_name" content="DISASTER PREP JAPAN｜実践防災・あんしんラボ">
+  <meta property="og:title" content="地震からにげろ！シリーズ｜3D防災学習教材 導入のご案内">
+  <meta property="og:description" content="子ども目線で避難を体験し、おとな目線で備え、同じ地震で効果をたしかめる。インストール不要、URL か QR コードを配るだけで講義・研修に使えます。">
+  <meta property="og:url" content="https://dpj-lab.github.io/kiken-game/about.html">
+  <meta property="og:image" content="https://dpj-lab.github.io/kiken-game/assets/og/series.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="地震からにげろ！シリーズ｜3D防災学習教材">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/icons/icon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+  <style>
+/* =========================================================
+ * 導入のご案内（講義・研修の担当者向け）
+ *  デザイントークンは 3d.html / 3d/core/ui.css / guide.html と同じ
+ * ========================================================= */
+:root {
+  --bg: #F6F4EF; --card: #FFFFFF; --card-soft: #F4F2EC; --line: #E4E0D6;
+  --ink: #1D2A2C; --ink-2: #44514F; --ink-3: #75807D;
+  --green: #1F4E47; --green-2: #2E6B60; --green-soft: #E6F0ED;
+  --navy: #1E2E48; --orange: #E46F2E; --orange-2: #C95B1E; --orange-soft: #FCEBDF;
+  --r-lg: 20px; --r-md: 14px; --r-sm: 10px;
+  --shadow: 0 1px 2px rgba(20, 40, 38, .06), 0 6px 18px rgba(20, 40, 38, .08);
+  --shadow-lg: 0 2px 6px rgba(20, 40, 38, .08), 0 18px 48px rgba(20, 40, 38, .14);
+  --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
+  --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+  font-size: 15.5px; line-height: 1.85; -webkit-text-size-adjust: 100%;
+}
+svg.ic { width: 20px; height: 20px; flex-shrink: 0; max-width: 48px; max-height: 48px; }
+a { color: var(--green-2); text-decoration: underline; text-underline-offset: 3px; }
+a:hover { color: var(--green); }
+ul, ol { list-style: none !important; padding-left: 0; margin: 0; }
+p { margin: 0; }
+
+/* ---- 上部バー ---- */
+.bar {
+  position: sticky; top: 0; z-index: 10; background: rgba(255, 255, 255, .86);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4);
+  border-bottom: 1px solid var(--line); padding-top: var(--st);
+}
+.bar-in { max-width: 1080px; margin: 0 auto; padding: 8px calc(20px + var(--sr)) 8px calc(20px + var(--sl)); display: flex; align-items: center; gap: 14px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--green); text-decoration: none; flex-shrink: 0; }
+.brand img { width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0; }
+.brand b { display: block; font-size: 12px; letter-spacing: .14em; line-height: 1.3; }
+.brand span { display: block; font-size: 11.5px; color: var(--ink-2); line-height: 1.3; }
+.nav { display: flex; gap: 4px; margin-left: auto; overflow-x: auto; scrollbar-width: none; }
+.nav::-webkit-scrollbar { display: none; }
+.nav a { white-space: nowrap; text-decoration: none; color: var(--ink-2); font-size: 13.5px; font-weight: 500; padding: 6px 10px; border-radius: 999px; }
+.nav a:hover { background: var(--green-soft); color: var(--green); }
+
+/* ---- ボタン ---- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 50px; padding: 0 22px;
+  border-radius: var(--r-md); border: 1.5px solid transparent; font: inherit; font-weight: 700; font-size: 15.5px; line-height: 1;
+  cursor: pointer; text-decoration: none; white-space: nowrap;
+}
+.btn-main { background: var(--green); color: #fff; }
+.btn-main:hover { background: var(--green-2); color: #fff; }
+.btn-line { background: var(--card); color: var(--green); border-color: var(--green-2); }
+.btn-line:hover { background: var(--green-soft); color: var(--green); }
+.btn:focus-visible, .game:focus-visible { outline: 3px solid rgba(46, 107, 96, .35); outline-offset: 2px; }
+
+/* ---- 本文 ---- */
+main { max-width: 1080px; margin: 0 auto; padding: 0 calc(20px + var(--sr)) calc(40px + var(--sb)) calc(20px + var(--sl)); }
+section { margin-top: 56px; }
+.eyebrow { display: inline-block; background: var(--orange); color: #fff; font-weight: 700; font-size: 13px; padding: 3px 12px; border-radius: 999px; letter-spacing: .04em; line-height: 1.7; }
+h2 { margin: 0 0 6px; font-size: 25px; line-height: 1.45; color: var(--navy); }
+h2 > span { display: block; font-size: 13px; letter-spacing: .14em; color: var(--green-2); font-weight: 700; margin-bottom: 2px; }
+.sub { color: var(--ink-2); max-width: 720px; margin-bottom: 20px; }
+
+/* ---- ヒーロー ---- */
+.hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px 40px; align-items: center; padding-top: 40px; }
+.hero h1 { margin: 14px 0 12px; font-size: 38px; line-height: 1.35; color: var(--navy); letter-spacing: .01em; }
+.hero h1 > span { display: block; }
+.hero h1 .h1-sub { font-size: 18px; color: var(--green); letter-spacing: .06em; margin-bottom: 4px; }
+.hero .lead { color: var(--ink-2); font-size: 16px; max-width: 540px; }
+.hero-act { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.points { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 16px; font-size: 13.5px; color: var(--ink-2); }
+.points li { display: flex; align-items: center; gap: 6px; }
+.points svg.ic { width: 16px; height: 16px; color: var(--green-2); }
+.hero-img { position: relative; border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-lg); aspect-ratio: 1 / 1; max-width: 460px; justify-self: end; width: 100%; }
+.hero-img img { width: 100%; height: 100%; object-fit: cover; object-position: 100% 50%; display: block; }
+
+/* ---- 3部構成 ---- */
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; counter-reset: s; }
+.step { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 22px 22px 20px; position: relative; }
+.step .num { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--green); color: #fff; font-weight: 700; font-size: 15px; }
+.step .eye { display: inline-block; margin-left: 8px; font-size: 12.5px; font-weight: 700; color: var(--orange-2); background: var(--orange-soft); border-radius: 999px; padding: 1px 10px; vertical-align: middle; line-height: 1.7; }
+.step h3 { margin: 12px 0 4px; font-size: 18px; line-height: 1.5; color: var(--navy); }
+.step p { font-size: 14.5px; color: var(--ink-2); line-height: 1.8; }
+
+/* ---- 教材の一覧 ---- */
+.games { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.game {
+  display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 0 16px; align-items: start;
+  background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 14px; color: var(--ink); text-decoration: none;
+  border: 1.5px solid transparent; transition: border-color .15s;
+}
+.game:hover { border-color: var(--green-2); color: var(--ink); }
+.game img { grid-row: 1 / 4; width: 132px; height: 132px; border-radius: var(--r-md); object-fit: cover; object-position: 100% 50%; display: block; background: var(--card-soft); }
+.game .t { font-size: 17px; font-weight: 700; color: var(--navy); line-height: 1.45; }
+.game .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.tag { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 700; line-height: 1.5; padding: 1px 8px; border-radius: 999px; background: var(--green-soft); color: var(--green); }
+.tag.lock { background: var(--orange-soft); color: var(--orange-2); }
+.tag svg.ic { width: 12px; height: 12px; }
+.game .d { font-size: 13.5px; color: var(--ink-2); line-height: 1.75; margin-top: 6px; }
+
+/* ---- 特長 ---- */
+.feats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.feat { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 20px 20px 18px; }
+.feat .ico { width: 42px; height: 42px; border-radius: var(--r-sm); background: var(--green-soft); color: var(--green); display: inline-flex; align-items: center; justify-content: center; }
+.feat .ico svg.ic { width: 22px; height: 22px; }
+.feat h3 { margin: 10px 0 2px; font-size: 16.5px; line-height: 1.5; color: var(--navy); }
+.feat p { font-size: 14px; color: var(--ink-2); line-height: 1.8; }
+
+/* ---- 使い方（対象別） ---- */
+.uses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.use { background: var(--card); border-radius: var(--r-lg); box-shadow: var(--shadow); padding: 20px 22px; border-top: 4px solid var(--green-2); }
+.use.alt { border-top-color: var(--orange); }
+.use.navy { border-top-color: var(--navy); }
+.use h3 { margin: 0 0 2px; font-size: 17px; line-height: 1.5; color: var(--navy); }
+.use .who { font-size: 13px; color: var(--ink-3); font-weight: 500; }
+.use ul { margin-top: 10px; display: grid; gap: 6px; }
+.use li { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.75; color: var(--ink-2); }
+.use li svg.ic { width: 16px; height: 16px; margin-top: 5px; color: var(--green-2); }
+
+/* ---- 導入の流れ ---- */
+.flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.flow li { background: var(--card); border-radius: var(--r-md); box-shadow: var(--shadow); padding: 16px 18px; }
+.flow b { display: block; font-size: 12.5px; letter-spacing: .12em; color: var(--orange-2); }
+.flow strong { display: block; font-size: 16px; color: var(--navy); line-height: 1.5; margin-top: 2px; }
+.flow span { display: block; font-size: 13.5px; color: var(--ink-2); line-height: 1.75; margin-top: 4px; }
+
+/* ---- しめくくり ---- */
+.cta { margin-top: 56px; background: var(--green); color: #fff; border-radius: var(--r-lg); padding: 30px 32px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 28px; align-items: center; box-shadow: var(--shadow-lg); }
+.cta h2 { color: #fff; margin: 0 0 4px; font-size: 22px; }
+.cta p { color: rgba(255, 255, 255, .86); font-size: 14.5px; }
+.cta .row { display: flex; flex-wrap: wrap; gap: 10px; }
+.cta .btn-main { background: #fff; color: var(--green); }
+.cta .btn-main:hover { background: var(--green-soft); color: var(--green); }
+.cta .btn-line { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .7); }
+.cta .btn-line:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+.note { margin-top: 18px; font-size: 13px; color: var(--ink-3); line-height: 1.8; }
+.foot { margin-top: 30px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; font-size: 13px; color: var(--ink-3); }
+.foot nav { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+
+@media (max-width: 980px) {
+  .hero { grid-template-columns: 1fr; padding-top: 28px; }
+  .hero-img { justify-self: center; aspect-ratio: 1 / 1; max-width: 420px; max-height: none; }
+  .flow { grid-template-columns: 1fr 1fr; }
+  .feats, .uses { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 760px) {
+  body { font-size: 15px; }
+  .brand div { display: none; }
+  section { margin-top: 44px; }
+  .hero h1 { font-size: 29px; }
+  .hero h1 .h1-sub { font-size: 16px; }
+  .hero-act .btn { flex: 1 1 auto; }
+  h2 { font-size: 21px; }
+  .steps, .games, .feats, .uses, .flow { grid-template-columns: 1fr; }
+  .game { grid-template-columns: 96px minmax(0, 1fr); gap: 0 12px; padding: 12px; }
+  .game img { width: 96px; height: 96px; grid-row: 1 / 3; }
+  .game .d { grid-column: 1 / -1; }
+  .cta { grid-template-columns: 1fr; padding: 24px 20px; }
+  .cta .btn { flex: 1 1 auto; }
+}
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <div class="bar-in">
+      <a class="brand" href="about.html"><img src="assets/icons/icon-192.png" alt="" width="34" height="34"><div><b>DISASTER PREP JAPAN</b><span>実践防災・あんしんラボ</span></div></a>
+      <nav class="nav" aria-label="このページの目次">
+        <a href="#how">学びのしくみ</a>
+        <a href="#games">教材</a>
+        <a href="#feats">特長</a>
+        <a href="#uses">使い方</a>
+        <a href="#flow">導入の流れ</a>
+        <a href="guide.html">講師用ガイド</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- ========== ヒーロー ========== -->
+    <div class="hero">
+      <div>
+        <span class="eyebrow">講義・研修で使える 3D 防災学習教材</span>
+        <h1><span class="h1-sub">地震からにげろ！シリーズ</span><span>子どもの目線で、<br>防災を「体験」する。</span></h1>
+        <p class="lead">100cm の目線で地震直後の部屋から逃げ、170cm のおとなの目線で備え、同じ地震で備えの効果をたしかめる。読んで覚える防災ではなく、自分で動いて気づく防災教材です。ブラウザだけで動き、URL か QR コードを配るだけで使えます。</p>
+        <div class="hero-act">
+          <a class="btn btn-main" href="3d.html"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12-7.5z"/></svg><span>おうち編を体験する</span></a>
+          <a class="btn btn-line" href="guide.html"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3h6v3H9z M7 4.5H5.5A1.5 1.5 0 004 6v14.5A1.5 1.5 0 005.5 22h13a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H17 M8 13l2.5 2.5L16 10 M8 18.5h8"/></svg><span>講師用ガイド</span></a>
+        </div>
+        <ul class="points">
+          <li><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>インストール不要</span></li>
+          <li><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>スマホ・iPad・PC</span></li>
+          <li><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>個人情報を集めない</span></li>
+        </ul>
+      </div>
+      <div class="hero-img"><img src="assets/og/ouchi.jpg" alt="おうち編の3D画面。リビングから玄関へ避難する" width="1200" height="630"></div>
+    </div>
+
+    <!-- ========== 学びのしくみ ========== -->
+    <section id="how">
+      <h2><span>HOW IT WORKS</span>3つの体験で、「なぜ危ないか」と「どう備えるか」がつながる</h2>
+      <p class="sub">どのステージも同じ3部構成です。失敗はすぐやり直せるので、講義の中で何度でも試せます。</p>
+      <ol class="steps">
+        <li class="step"><span class="num">1</span><span class="eye">100cm・地震直後</span><h3>子ども目線で逃げる</h3><p>45秒以内に出口へ。倒れかけた棚、割れたガラス、暗い廊下。持てる物は2つまでで、ゲーム機などの「誘惑」もあります。子どもの目には何が危ないのかを、体で知ります。</p></li>
+        <li class="step"><span class="num">2</span><span class="eye">170cm・地震の前</span><h3>おとな目線で備える</h3><p>家具の固定や出口の片付けなど、対策すると3Dの部屋の見た目が変わります。「0円で今日からできる対策」と有料グッズの目安金額を、合計で見える化します。</p></li>
+        <li class="step"><span class="num">3</span><span class="eye">100cm・同じ地震</span><h3>効果をたしかめる</h3><p>対策した場所は安全に、し忘れた場所だけ危険が残ります。最後に第1部と比べて、脱出タイム・ケガ・実施した対策と費用を1画面で振り返ります。</p></li>
+      </ol>
+    </section>
+
+    <!-- ========== 教材 ========== -->
+    <section id="games">
+      <h2><span>LINEUP</span>教材のラインナップ</h2>
+      <p class="sub">家・通学路・保育室と、子どもが過ごす場所ごとにステージを用意しています。カードを選ぶと、そのまま体験できます。</p>
+      <div class="games">
+        <a class="game" href="3d.html">
+          <img src="assets/og/ouchi.jpg" alt="" width="132" height="132" loading="lazy">
+          <span class="t">おうち編</span>
+          <span class="tags"><span class="tag">3D</span><span class="tag">3部構成</span><span class="tag">約15〜20分</span></span>
+          <span class="d">地震直後のリビングから玄関へ。本棚・ガラス・暗い廊下・落下物。シリーズの基本になるステージです。</span>
+        </a>
+        <a class="game" href="hoikushitsu.html">
+          <img src="assets/og/hoikushitsu.jpg" alt="" width="132" height="132" loading="lazy">
+          <span class="t">保育室編</span>
+          <span class="tags"><span class="tag">3D</span><span class="tag">保育者向け</span><span class="tag lock"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11h12v10H6z M8.5 11V7.5a3.5 3.5 0 017 0V11 M12 15v2.5"/></svg><span>合言葉</span></span></span>
+          <span class="d">保育中の地震から園庭へ。第2部では、一般的な指導検査のチェック項目をもとに7つの指摘リスクを是正し、費用の目安も比べます。</span>
+        </a>
+        <a class="game" href="tsugakuro.html">
+          <img src="assets/og/tsugakuro.jpg" alt="" width="132" height="132" loading="lazy">
+          <span class="t">通学路編</span>
+          <span class="tags"><span class="tag">3D</span><span class="tag">屋外</span><span class="tag lock"><svg class="ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11h12v10H6z M8.5 11V7.5a3.5 3.5 0 017 0V11 M12 15v2.5"/></svg><span>合言葉</span></span></span>
+          <span class="d">下校中の地震から公園へ。ブロック塀・自動販売機・垂れた電線など、屋外の危険と通学路の下見を学びます。</span>
+        </a>
+        <a class="game" href="hinan.html">
+          <img src="assets/og/hinan.jpg" alt="" width="132" height="132" loading="lazy">
+          <span class="t">完全避難チャレンジ（番外編）</span>
+          <span class="tags"><span class="tag">3D</span><span class="tag">高難度</span><span class="tag">120秒</span></span>
+          <span class="d">マンション5階から避難所の体育館まで、4エリアを通し120秒で。ランクと自己ベストが出るので、授業の最後や希望者向けに。</span>
+        </a>
+        <a class="game" href="index.html">
+          <img src="assets/og/kiken2d.jpg" alt="" width="132" height="132" loading="lazy">
+          <span class="t">おうちの危険をさがせ！リビング編</span>
+          <span class="tags"><span class="tag">2D</span><span class="tag">親子・小学生</span><span class="tag">約5分</span></span>
+          <span class="d">絵の中の6つの危険をタップで見つけ、1タップでなおすと絵が安全に変わります。すべての漢字にふりがなつき。</span>
+        </a>
+      </div>
+      <p class="note">合言葉のステージは、講義・研修の導入先と体験者向けに公開しています。合言葉は講義の中で QR コードとしてお渡しします。</p>
+    </section>
+
+    <!-- ========== 特長 ========== -->
+    <section id="feats">
+      <h2><span>FEATURES</span>授業でそのまま使える理由</h2>
+      <p class="sub">養成校の90分講義や園内研修で、準備に時間をかけずに使えるように作っています。</p>
+      <div class="feats">
+        <div class="feat"><span class="ico"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h2v2h-2z M18 18h2v2h-2z M14 18h2 M18 14h2"/></svg></span><h3>QR コードを配るだけ</h3><p>アプリのインストールやアカウント登録は不要です。受講者は自分のスマホで QR を読み取れば、すぐに始められます。</p></div>
+        <div class="feat"><span class="ico"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 5.5A1.5 1.5 0 014.5 4h11A1.5 1.5 0 0117 5.5V15H3z M1.5 18h17 M19 9h2.5a.5.5 0 01.5.5v10a.5.5 0 01-.5.5H19a.5.5 0 01-.5-.5v-10A.5.5 0 0119 9z"/></svg></span><h3>スクリーンにも、手元にも</h3><p>講義室のプロジェクターで操作を見せ、受講者は iPad・スマホで各自体験。指でのタップ・移動パッド・キーボードのどれでも動かせます。</p></div>
+        <div class="feat"><span class="ico"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 20h.01 M8.5 16.5a5 5 0 017 0 M5 13a10 10 0 0114 0 M2 3l20 18"/></svg></span><h3>会場の Wi-Fi が弱くても</h3><p>一度開いた端末は、オフラインでも動きます。事前に一度開いてもらえば、当日の通信が不安定でも講義を止めません。</p></div>
+        <div class="feat"><span class="ico"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 4l6 8 6-8 M12 12v8 M7.5 13h9 M7.5 16.5h9"/></svg></span><h3>費用の目安まで見える</h3><p>「0円で今日からできる対策」と有料グッズの目安金額を合計で表示。保育室編では、是正にかかる費用の目安も比べられます。</p></div>
+        <div class="feat"><span class="ico"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 11h12v10H6z M8.5 11V7.5a3.5 3.5 0 017 0V11 M12 15v2.5"/></svg></span><h3>受講者だけに開ける</h3><p>一部のステージは合言葉で解放します。合言葉入りの QR コードを配れば、受講者は読み取るだけで遊べます。</p></div>
+        <div class="feat"><span class="ico"><svg class="ic" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6z M8.5 12l2.5 2.5 4.5-5"/></svg></span><h3>個人情報を集めない</h3><p>名前やメールアドレスの入力はありません。記録はその端末のブラウザの中だけに保存し、サーバーには送りません。</p></div>
+      </div>
+    </section>
+
+    <!-- ========== 使い方 ========== -->
+    <section id="uses">
+      <h2><span>USE CASES</span>こんな場面で使えます</h2>
+      <p class="sub">対象や時間に合わせて、ステージとパートを組み合わせます。くわしい進め方は講師用ガイドにまとめています。</p>
+      <div class="uses">
+        <div class="use"><h3>保育・教育系の養成校</h3><p class="who">90分講義・演習</p>
+          <ul>
+            <li><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>3部構成をそのまま授業の流れに</span></li>
+            <li><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>比較画面を見せ合うグループ討議</span></li>
+            <li><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>実習先で見るべき場所を言葉にする</span></li>
+          </ul>
+        </div>
+        <div class="use alt"><h3>保育所・幼稚園の園内研修</h3><p class="who">保育者・園長・主任</p>
+          <ul>
+            <li><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>保育室編で日常点検の目を養う</span></li>
+            <li><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>指摘リスクと是正費用を比べる</span></li>
+            <li><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>短い時間でも、第2部からすぐ始められる</span></li>
+          </ul>
+        </div>
+        <div class="use navy"><h3>親子イベント・学校</h3><p class="who">親子・小学生</p>
+          <ul>
+            <li><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>2D版（約5分・ふりがなつき）から</span></li>
+            <li><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>おうち編・通学路編で家と通学路を見直す</span></li>
+            <li><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span>家に帰って「0円対策」を1つやる</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 導入の流れ ========== -->
+    <section id="flow">
+      <h2><span>HOW TO START</span>導入の流れ</h2>
+      <p class="sub">機材の購入やシステムの設定は必要ありません。お手持ちの PC・タブレット・スマホでそのまま使えます。</p>
+      <ol class="flow">
+        <li><b>STEP 1</b><strong>まず体験する</strong><span>このページから、おうち編・完全避難チャレンジ・2D版をすぐに試せます。</span></li>
+        <li><b>STEP 2</b><strong>ご相談</strong><span>対象・人数・時間をうかがい、使うステージと進め方を一緒に決めます。</span></li>
+        <li><b>STEP 3</b><strong>QR コードの準備</strong><span>講師用ガイドから、教材ごとの QR と合言葉つき QR を作って配布資料に入れます。</span></li>
+        <li><b>STEP 4</b><strong>講義・研修の当日</strong><span>受講者が QR を読み取って体験。ふりかえりの問いと比較画面で話し合います。</span></li>
+      </ol>
+    </section>
+
+    <div class="cta">
+      <div>
+        <h2>まずは、子どもの目線を体験してください</h2>
+        <p>第1部（約1分）を遊ぶだけでも、100cm の目線で見える危険のちがいを実感できます。</p>
+      </div>
+      <div class="row">
+        <a class="btn btn-main" href="3d.html"><span>おうち編を体験する</span></a>
+        <a class="btn btn-line" href="guide.html"><span>講師用ガイド</span></a>
+      </div>
+    </div>
+
+    <p class="note">保育室編の「指導検査」の表現は、特定の自治体の基準ではなく、一般的な保育所の指導検査チェック項目をもとにした教材用の表現です。費用は目安です。3D のステージは、WebGL に対応した最新のブラウザ（Chrome・Edge・Safari）でご利用ください。</p>
+    <footer class="foot">
+      <span>DISASTER PREP JAPAN｜実践防災・あんしんラボ</span>
+      <nav aria-label="サイト"><a href="index.html">2D版リビング編</a><a href="3d.html">おうち編</a><a href="guide.html">講師用ガイド</a></nav>
+    </footer>
+  </main>
+
+  <script>
+    /* オフライン対応（sw.js）。?sw=0 でこの端末の保存内容を消して解除。
+       自動テスト（webdriver）と手元のサーバー（localhost）では、?sw=1 のときだけ登録する */
+    (function () {
+      if (!("serviceWorker" in navigator)) return;
+      var q = location.search, local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+      if (/[?&]sw=0/.test(q)) {
+        navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
+        if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { if (k.indexOf("kiken-") === 0) caches.delete(k); }); });
+        return;
+      }
+      if (/[?&]sw=1/.test(q) || (!navigator.webdriver && !local)) {
+        addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+      }
+    })();
+  </script>
+</body>
+</html>
