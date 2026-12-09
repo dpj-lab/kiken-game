@@ -1,9 +1,26 @@
-# kiken-game｜おうちの危険をさがせ！〜リビング編〜
+# 地震からにげろ！シリーズ｜3D防災学習教材
+
+DISASTER PREP JAPAN｜実践防災・あんしんラボ
+
+ブラウザだけで動く防災学習教材です。インストール不要で、URL か QR コードを配るだけで、スマホ・iPad・PC から使えます。
+子ども目線（100cm）で地震直後に避難し、おとな目線（170cm）で備え、同じ地震で備えの効果をたしかめる3部構成です。
+
+| ページ | 内容 |
+|---|---|
+| [導入のご案内](https://dpj-lab.github.io/kiken-game/about.html)（`about.html`） | 講義・研修の担当者向けの紹介ページ（学びのしくみ・教材・特長・使い方・導入の流れ） |
+| [講師用ガイド](https://dpj-lab.github.io/kiken-game/guide.html)（`guide.html`） | 教材の URL と QR、合言葉つき QR、90分講義の進め方、準備、困ったとき。A4 印刷対応 |
+| [2D版 リビング編](https://dpj-lab.github.io/kiken-game/)（`index.html`） | 親子・小学生向け。危険をタップで見つけて、1タップでなおす（約5分） |
+| [おうち編](https://dpj-lab.github.io/kiken-game/3d.html)（`3d.html`） | 3D・3部構成。シリーズの基本 |
+| [通学路編](https://dpj-lab.github.io/kiken-game/tsugakuro.html)（`tsugakuro.html`） | 3D・屋外。合言葉で解放 |
+| [保育室編](https://dpj-lab.github.io/kiken-game/hoikushitsu.html)（`hoikushitsu.html`） | 3D・保育者向け。合言葉で解放 |
+| [完全避難チャレンジ](https://dpj-lab.github.io/kiken-game/hinan.html)（`hinan.html`） | 番外編。4エリアを通し120秒で避難する高難度タイムアタック |
+
+---
+
+# おうちの危険をさがせ！〜リビング編〜
 
 親子や防災イベントで遊べる、ブラウザ版「危険発見ゲーム」（2D版・`index.html`）です。
 リビングの絵本のようなイラストにかくれた **6つの危険** をタップで見つけ、**揺れたら何が起こるか** を見て、**1タップで「なおす」** と絵が安全な状態に切り替わります。読んで学ぶのではなく、見て直感でわかる作りです。
-
-DISASTER PREP JAPAN｜実践防災・あんしんラボ
 
 ## 遊び方（2D版）
 

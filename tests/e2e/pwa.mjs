@@ -19,7 +19,7 @@ const R = reporter("pwa");
 const OUT = path.join(ROOT, "tests/e2e/out");
 fs.mkdirSync(OUT, { recursive: true });
 const PAGES = ["index.html", "3d.html", "tsugakuro.html", "hoikushitsu.html", "hinan.html"];
-const OG = { "index.html": "kiken2d", "3d.html": "ouchi", "tsugakuro.html": "tsugakuro", "hoikushitsu.html": "hoikushitsu", "hinan.html": "hinan", "guide.html": "series" };
+const OG = { "index.html": "kiken2d", "3d.html": "ouchi", "tsugakuro.html": "tsugakuro", "hoikushitsu.html": "hoikushitsu", "hinan.html": "hinan", "guide.html": "series", "about.html": "series" };
 const IGNORE = [/GPU stall/i, /GL Driver Message/i, /Automatic fallback to software WebGL/i, /fonts\.g(oogleapis|static)\.com/i];
 
 /* ---- 1) ファイルの検査（ブラウザ不要） ---- */
@@ -27,7 +27,7 @@ const IGNORE = [/GPU stall/i, /GL Driver Message/i, /Automatic fallback to softw
   const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
   const info = collect();
   R.ok("sw.js：保存するファイルの一覧と VERSION が最新（node tools/update-sw.mjs）", render(sw, info) === sw, `${info.list.length}ファイル`);
-  R.ok("sw.js：全ステージの HTML・JS と Three.js を保存する", [...PAGES, "guide.html", "404.html", "3d/game3d.js?v=", "3d/tsugakuro/game.js?v=", "3d/hoikushitsu/game.js?v=", "3d/hinan/game.js?v=", "app.js?v=", "cdn.jsdelivr.net/npm/three@0.170.0"].every((k) => info.list.some((u) => u.includes(k))));
+  R.ok("sw.js：全ステージの HTML・JS と Three.js を保存する", [...PAGES, "guide.html", "about.html", "404.html", "3d/game3d.js?v=", "3d/tsugakuro/game.js?v=", "3d/hoikushitsu/game.js?v=", "3d/hinan/game.js?v=", "app.js?v=", "cdn.jsdelivr.net/npm/three@0.170.0"].every((k) => info.list.some((u) => u.includes(k))));
   const pngSize = (f) => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
   const jpgSize = (f) => {
     const b = fs.readFileSync(f);
@@ -38,7 +38,7 @@ const IGNORE = [/GPU stall/i, /GL Driver Message/i, /Automatic fallback to softw
     }
     return null;
   };
-  for (const page of [...PAGES, "guide.html"]) {
+  for (const page of [...PAGES, "guide.html", "about.html"]) {
     const html = fs.readFileSync(path.join(ROOT, page), "utf8");
     const meta = (p) => (html.match(new RegExp(`<meta (?:property|name)="${p}" content="([^"]*)"`)) || [])[1];
     const img = meta("og:image") || "";
@@ -47,7 +47,7 @@ const IGNORE = [/GPU stall/i, /GL Driver Message/i, /Automatic fallback to softw
     const size = fs.existsSync(path.join(ROOT, local)) ? jpgSize(path.join(ROOT, local)) : null;
     R.ok(`${page}：OGP（タイトル・説明・URL・画像 1200×630）`, ok && size && size[0] === 1200 && size[1] === 630 && meta("og:image:width") === "1200", `${local} ${size}`);
     R.ok(`${page}：アイコン（SVG・PNG・apple-touch-icon）`, html.includes('href="assets/icons/icon.svg"') && html.includes('href="assets/icons/icon-32.png"') && html.includes('href="assets/icons/apple-touch-icon.png"'));
-    if (page !== "guide.html") {
+    if (page !== "guide.html" && page !== "about.html") {
       const mf = (html.match(/<link rel="manifest" href="([^"]+)"/) || [])[1];
       let m = null;
       try { m = JSON.parse(fs.readFileSync(path.join(ROOT, mf), "utf8")); } catch { /* なし */ }
@@ -59,7 +59,7 @@ const IGNORE = [/GPU stall/i, /GL Driver Message/i, /Automatic fallback to softw
   }
   R.ok("apple-touch-icon は 180×180", pngSize(path.join(ROOT, "assets/icons/apple-touch-icon.png")).join("x") === "180x180");
   const noEmoji = (s) => !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(s);
-  R.ok("追加したページ・データに絵文字がない", ["guide.html", "404.html", "sw.js", ...fs.readdirSync(path.join(ROOT, "assets/pwa")).map((f) => `assets/pwa/${f}`)].every((f) => noEmoji(fs.readFileSync(path.join(ROOT, f), "utf8"))));
+  R.ok("追加したページ・データに絵文字がない", ["guide.html", "about.html", "404.html", "sw.js", ...fs.readdirSync(path.join(ROOT, "assets/pwa")).map((f) => `assets/pwa/${f}`)].every((f) => noEmoji(fs.readFileSync(path.join(ROOT, f), "utf8"))));
 }
 
 await startServer();
@@ -106,7 +106,7 @@ const errs = [];
   R.ok("インストール時に、一覧のすべてのファイル（Three.js を含む）を保存", want.every((u) => cached.some((c) => c.endsWith(u.replace(/^https?:\/\/[^/]+/, "")) || c === u)), `${cached.length}/${want.length}`);
 
   await ctx.setOffline(true);
-  for (const [url, kind] of [["", "2d"], ["index.html", "2d"], ["3d.html?lq&part=1", "3d"], ["tsugakuro.html?lq&unlock=1&part=2", "3d"], ["hoikushitsu.html?lq&unlock=1", "3d"], ["hinan.html?lq", "3d"], ["guide.html", "guide"]]) {
+  for (const [url, kind] of [["", "2d"], ["index.html", "2d"], ["3d.html?lq&part=1", "3d"], ["tsugakuro.html?lq&unlock=1&part=2", "3d"], ["hoikushitsu.html?lq&unlock=1", "3d"], ["hinan.html?lq", "3d"], ["guide.html", "guide"], ["about.html", "about"]]) {
     const p = await ctx.newPage();
     watch(p, errs, [/net::ERR_INTERNET_DISCONNECTED/]);
     let ok = false;
@@ -114,6 +114,7 @@ const errs = [];
       await p.goto(`${BASE}/${url}`, { timeout: 60000 });
       if (kind === "3d") ok = await p.waitForFunction(() => window.__g3dReady === true, null, { timeout: 120000 }).then(() => true);
       else if (kind === "2d") ok = await p.waitForFunction(() => document.getElementById("title-art")?.naturalWidth > 0, null, { timeout: 20000 }).then(() => true);
+      else if (kind === "about") ok = await p.waitForFunction(async () => document.querySelector(".hero-img img")?.naturalWidth > 0 && (await Promise.all([...document.querySelectorAll(".game img")].map((i) => fetch(i.src).then((r) => r.ok, () => false)))).every(Boolean), null, { timeout: 20000, polling: 500 }).then(() => true);
       else ok = await p.waitForFunction(() => [...document.querySelectorAll(".game .qr")].every((i) => i.naturalWidth > 0), null, { timeout: 20000 }).then(() => true);
     } catch (e) { ok = false; }
     R.ok(`オフライン：${url || "（トップ）"} が開ける${kind === "3d" ? "（3D の起動まで）" : ""}`, ok);
@@ -237,13 +238,13 @@ for (const [name, vp] of Object.entries(SIZES)) {
   const ctx = await newCtx(vp.userAgent ? { ...vp } : { viewport: { width: vp.width, height: vp.height }, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch });
   const page = await ctx.newPage();
   watch(page, errs);
-  for (const file of ["guide.html", "404.html"]) {
+  for (const file of ["guide.html", "about.html", "404.html"]) {
     await page.goto(`${BASE}/${file}`);
     await page.waitForTimeout(300);
     const m = await page.evaluate(() => {
       const vw = document.documentElement.clientWidth;
       const svgs = [...document.querySelectorAll("svg")].map((s) => ({ r: s.getBoundingClientRect(), attr: s.hasAttribute("width") && s.hasAttribute("height") }));
-      const btns = [...document.querySelectorAll(".btn, .games a")].filter((b) => b.offsetParent).map((b) => ({ h: b.getBoundingClientRect().height, rad: parseFloat(getComputedStyle(b).borderTopLeftRadius), over: b.scrollWidth > b.clientWidth + 1 }));
+      const btns = [...document.querySelectorAll(".btn, .games a:not(.game)")].filter((b) => b.offsetParent).map((b) => ({ h: b.getBoundingClientRect().height, rad: parseFloat(getComputedStyle(b).borderTopLeftRadius), over: b.scrollWidth > b.clientWidth + 1 }));
       const lists = [...document.querySelectorAll("ul, ol")].map((l) => getComputedStyle(l).listStyleType);
       const wide = [...document.querySelectorAll("main *, .card *")].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > vw + 1 || r.left < -1) && !e.closest(".scroll-x") && !e.closest(".nav"); }).map((e) => e.className || e.tagName);
       return {
@@ -257,7 +258,7 @@ for (const [name, vp] of Object.entries(SIZES)) {
     });
     R.ok(`${name} ${file}：横スクロールなし・はみ出しなし`, m.hscroll <= 0 && m.wide.length === 0, `${m.hscroll} ${m.wide}`);
     R.ok(`${name} ${file}：SVG 48px 以下・サイズ属性あり／ボタン 40〜64px・角丸24px以下（${m.btnN}個）／リスト記号なし／Noto Sans JP`, m.svgMax <= 48 && m.svgAttr && m.btnBad === 0 && m.listOk && m.font, JSON.stringify(m));
-    if (name === "pc1440" || name === "iphone") await page.screenshot({ path: path.join(OUT, `pwa-${file.replace(".html", "")}-${name}.png`), fullPage: file === "guide.html" });
+    if (name === "pc1440" || name === "iphone") await page.screenshot({ path: path.join(OUT, `pwa-${file.replace(".html", "")}-${name}.png`), fullPage: file !== "404.html" });
   }
   await ctx.close();
 }
