@@ -19,7 +19,7 @@
  *  【困ったとき】URL に ?sw=0 を付けて開くと、この端末の保存内容を消して登録を解除する。
  * ========================================================= */
 /* PRECACHE:START（tools/update-sw.mjs が書き換える。手で直さない） */
-const VERSION = "cf44ab5965a3";
+const VERSION = "ba010b93e801";
 const PRECACHE = [
   "3d.html",
   "3d/audio3d.js?v=20261207",
@@ -50,14 +50,19 @@ const PRECACHE = [
   "404.html",
   "about.html",
   "app.js?v=20261208",
-  "assets/brand/logo-3d-160.png",
-  "assets/brand/logo-3d-dark-160.png",
   "assets/icons/apple-touch-icon.png",
   "assets/icons/icon-192.png",
   "assets/icons/icon-32.png",
   "assets/icons/icon-512.png",
   "assets/icons/icon-maskable-512.png",
   "assets/icons/icon.svg",
+  "assets/marks/chat.png",
+  "assets/marks/clock.png",
+  "assets/marks/lock.png",
+  "assets/marks/map.png",
+  "assets/marks/people.png",
+  "assets/marks/shield.png",
+  "assets/marks/stop.png",
   "assets/og/hinan.jpg",
   "assets/og/hoikushitsu.jpg",
   "assets/og/kiken2d.jpg",

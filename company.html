@@ -59,6 +59,7 @@
   --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
   --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
   --head: 68px;
+  --mark-sub: #6F8E87; --mark-hole: #FFFFFF;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: calc(var(--head) + 12px); -webkit-text-size-adjust: 100%; }
@@ -104,7 +105,7 @@ svg { flex-shrink: 0; }
 }
 .head-in { height: var(--head); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--green); min-width: 0; }
-.brand img { width: 40px; height: 40px; display: block; flex-shrink: 0; }
+.brand svg { width: 34px; height: 38px; }
 .brand-t { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
 .brand-t b { font-size: 13.5px; letter-spacing: .16em; white-space: nowrap; color: var(--navy); }
 .brand-t span { font-size: 12px; color: var(--ink-3); white-space: nowrap; letter-spacing: .08em; }
@@ -213,7 +214,7 @@ svg { flex-shrink: 0; }
 .rep .name img { height: 40px; width: auto; display: block; }
 .rep .org { font-size: 13.5px; color: var(--ink-3); margin-top: 2px; }
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 14px; border-radius: 4px; border: 1px solid var(--green-2); color: var(--green); font-size: 14px; font-weight: 700; letter-spacing: .08em; }
-.badge svg { width: 16px; height: 16px; }
+.badge img { width: 24px; height: 24px; display: block; }
 .prof { margin-top: 28px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px 52px; align-items: start; }
 .prof .msg { display: grid; gap: 16px; color: var(--ink-2); }
 .career h3 { font-size: 14px; font-weight: 700; color: var(--green-2); margin-bottom: 12px; letter-spacing: .14em; }
@@ -226,8 +227,7 @@ svg { flex-shrink: 0; }
 .rules { margin-top: 24px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line); }
 .rules > li { display: flex; align-items: center; gap: 14px; padding: 20px 20px 20px 0; font-weight: 700; font-size: 15.5px; line-height: 1.6; color: var(--navy); }
 .rules > li + li { border-left: 1px solid var(--line); padding-left: 20px; }
-.rules .ico { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line-2); color: var(--green); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.rules .ico svg { width: 18px; height: 18px; }
+.rules .ico { width: 44px; height: 44px; display: block; flex-shrink: 0; }
 .policy-note { margin-top: 14px; font-size: 14.5px; color: var(--ink-3); }
 
 /* お問い合わせ */
@@ -236,8 +236,8 @@ svg { flex-shrink: 0; }
 .contact .h2 { color: #fff; }
 .contact .lead { margin-top: 14px; color: rgba(255, 255, 255, .86); }
 .price { display: grid; align-content: start; border-top: 1px solid rgba(255, 255, 255, .2); }
-.price li { padding: 18px 4px; display: flex; gap: 14px; align-items: flex-start; border-bottom: 1px solid rgba(255, 255, 255, .2); }
-.price svg { width: 20px; height: 20px; margin-top: 4px; color: #F2B48F; }
+.price li { padding: 16px 4px; display: flex; gap: 16px; align-items: center; border-bottom: 1px solid rgba(255, 255, 255, .2); }
+.price .mk { width: 40px; height: 40px; display: block; flex-shrink: 0; }
 .price b { display: block; font-size: 16px; letter-spacing: .04em; }
 .price span { display: block; font-size: 14.5px; color: rgba(255, 255, 255, .8); line-height: 1.8; }
 .contact-act { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -259,10 +259,10 @@ svg { flex-shrink: 0; }
 .pp-date { margin-top: 12px; font-size: 13px; color: var(--ink-3); }
 
 /* フッター */
-.foot { margin-top: 104px; background: var(--navy-2); color: rgba(255, 255, 255, .82); padding-top: 56px; padding-bottom: calc(40px + var(--sb)); }
+.foot { margin-top: 104px; background: var(--navy-2); color: rgba(255, 255, 255, .82); padding-top: 56px; padding-bottom: calc(40px + var(--sb)); --mark-sub: #8FA3BF; --mark-hole: #172338; }
 .foot-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px 40px; padding-bottom: 32px; border-bottom: 1px solid rgba(255, 255, 255, .16); }
 .foot .brand { color: #fff; }
-.foot .brand img { width: 44px; height: 44px; }
+.foot .brand svg { width: 38px; height: 42px; }
 .foot .brand-t b { color: #fff; }
 .foot .brand-t span { color: rgba(255, 255, 255, .7); }
 .foot dl { margin: 18px 0 0; display: grid; gap: 6px; font-size: 14px; }
@@ -329,19 +329,26 @@ svg { flex-shrink: 0; }
   </style>
 </head>
 <body>
-  <!-- アイコン（線画） -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <!-- ロゴとアイコン（色は currentColor と --mark-sub / --mark-hole で切り替える） -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <defs>
+      <g id="dpj-mark" fill="none">
+        <path d="M60 4 L62.3 14.2 L68.8 9.2 L64.5 16.5 L74 18.8 L64.5 21.1 L68.8 28.4 L62.3 23.4 L60 33.6 L57.7 23.4 L51.2 28.4 L55.5 21.1 L46 18.8 L55.5 16.5 L51.2 9.2 L57.7 14.2 Z" fill="currentColor"/>
+        <circle cx="60" cy="18.8" r="2.2" style="fill:var(--mark-hole)"/>
+        <path d="M22 21 H44 M76 21 H98 V56 M98 84 V117 H22 V84 M22 56 V21" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
+        <path d="M27 26 H43 M77 26 H93 V56 M93 84 V112 H27 V84 M27 56 V26 M31 37 V31 H37 M83 31 H89 V37 M31 101 V107 H37 M83 107 H89 V101" style="stroke:var(--mark-sub)" stroke-width="1.1" stroke-linecap="square"/>
+        <path d="M12 65 H25 M12 75 H25 M95 65 H108 M95 75 H108 M39 123 H53 M67 123 H81" style="stroke:var(--mark-sub)" stroke-width="1.4"/>
+        <path d="M6 70 H25 M95 70 H114" stroke="currentColor" stroke-width="1.7"/>
+        <g style="fill:var(--mark-sub)"><circle cx="35" cy="98" r="1.3"/><circle cx="85" cy="98" r="1.3"/><circle cx="17" cy="59.5" r="1.4"/><circle cx="17" cy="80.5" r="1.4"/><circle cx="103" cy="59.5" r="1.4"/><circle cx="103" cy="80.5" r="1.4"/><circle cx="60" cy="123" r="2.2"/></g>
+        <path d="M60 35 C52 42 42 43 37 41 C34 47 36 51 36 56 V75 C36 92 49 101 60 107 C71 101 84 92 84 75 V56 C84 51 86 47 83 41 C78 43 68 42 60 35 Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M60 40 C53.5 45.8 45 46.5 40.5 45 C38.5 49.5 40 53 40 57 V74.5 C40 89 51 96.5 60 101.8 C69 96.5 80 89 80 74.5 V57 C80 53 81.5 49.5 79.5 45 C75 46.5 66.5 45.8 60 40 Z" style="stroke:var(--mark-sub)" stroke-width="1.1" stroke-linejoin="round"/>
+        <g fill="currentColor" font-family="Georgia, 'Times New Roman', serif" font-weight="600" text-anchor="middle">
+          <text x="48.5" y="81" font-size="30">D</text><text x="58.5" y="79" font-size="37">P</text><text x="72" y="86" font-size="33">J</text>
+        </g>
       </g>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
-      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
-      <symbol id="i-hand" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 6l12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
-      <symbol id="i-people" viewBox="0 0 24 24"><circle cx="8.5" cy="8.5" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="16.5" cy="9.5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 14.2c2.6-.4 5.1 1 6 4.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
-      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 7.5V12l3 2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
-      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17H6.5A2.5 2.5 0 0 1 4 14.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
-      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.3-3 7.7-7 9.5-4-1.8-7-5.2-7-9.5V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.8 12l2.2 2.2 4.2-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     </defs>
   </svg>
@@ -349,7 +356,7 @@ svg { flex-shrink: 0; }
   <header class="head" id="head">
     <div class="wrap head-in">
       <a class="brand" href="#top" aria-label="DISASTER PREP JAPAN　ページの先頭へ">
-        <img src="assets/brand/logo-3d-160.png" alt="" width="40" height="40">
+        <svg width="34" height="38" viewBox="0 0 120 132" aria-hidden="true"><use href="#dpj-mark"/></svg>
         <span class="brand-t"><b>DISASTER PREP JAPAN</b><span>実践防災・あんしんラボ</span></span>
       </a>
       <nav class="gnav" aria-label="メインナビゲーション">
@@ -597,7 +604,7 @@ svg { flex-shrink: 0; }
               <div class="name"><img data-rep-canvas="profile" alt="代表者名" width="220" height="38"></div>
               <p class="org">DISASTER PREP JAPAN（実践防災・あんしんラボ）</p>
             </div>
-            <span class="badge"><svg width="16" height="16" aria-hidden="true"><use href="#i-shield"/></svg>防災士</span>
+            <span class="badge"><img src="assets/marks/shield.png" alt="" width="24" height="24">防災士</span>
           </div>
           <div class="prof">
             <div class="msg">
@@ -624,9 +631,9 @@ svg { flex-shrink: 0; }
         <p class="eyebrow">ご依頼にあたって</p>
         <h2 class="h2">安心してご相談いただくために</h2>
         <ul class="rules">
-          <li><span class="ico"><svg width="18" height="18" aria-hidden="true"><use href="#i-lock"/></svg></span><span>守秘義務を守ります</span></li>
-          <li><span class="ico"><svg width="18" height="18" aria-hidden="true"><use href="#i-hand"/></svg></span><span>行政への働きかけは行いません</span></li>
-          <li><span class="ico"><svg width="18" height="18" aria-hidden="true"><use href="#i-people"/></svg></span><span>専門家と役割を分けて対応します</span></li>
+          <li><img class="ico" src="assets/marks/lock.png" alt="" width="44" height="44"><span>守秘義務を守ります</span></li>
+          <li><img class="ico" src="assets/marks/stop.png" alt="" width="44" height="44"><span>行政への働きかけは行いません</span></li>
+          <li><img class="ico" src="assets/marks/people.png" alt="" width="44" height="44"><span>専門家と役割を分けて対応します</span></li>
         </ul>
         <p class="policy-note">ご支援の範囲は、ご相談の際に詳しくご説明します。</p>
       </div>
@@ -647,9 +654,9 @@ svg { flex-shrink: 0; }
             <p class="note">フォームは Google フォームで開きます。お送りいただく前に、<a href="#privacy">個人情報の取り扱い</a>をご確認ください。</p>
           </div>
           <ul class="price">
-            <li><svg width="20" height="20" aria-hidden="true"><use href="#i-clock"/></svg><div><b>初回相談 30分無料</b><span>オンラインでお受けします。ご相談だけでも大丈夫です。</span></div></li>
-            <li><svg width="20" height="20" aria-hidden="true"><use href="#i-chat"/></svg><div><b>講演・研修の費用はご相談のうえで</b><span>内容・時間・人数・会場をうかがい、お見積もりをお出しします。</span></div></li>
-            <li><svg width="20" height="20" aria-hidden="true"><use href="#i-check"/></svg><div><b>全国からご相談いただけます</b><span>ご相談の内容は外部に漏らしません。</span></div></li>
+            <li><img class="mk" src="assets/marks/clock.png" alt="" width="40" height="40"><div><b>初回相談 30分無料</b><span>オンラインでお受けします。ご相談だけでも大丈夫です。</span></div></li>
+            <li><img class="mk" src="assets/marks/chat.png" alt="" width="40" height="40"><div><b>講演・研修の費用はご相談のうえで</b><span>内容・時間・人数・会場をうかがい、お見積もりをお出しします。</span></div></li>
+            <li><img class="mk" src="assets/marks/map.png" alt="" width="40" height="40"><div><b>全国からご相談いただけます</b><span>ご相談の内容は外部に漏らしません。</span></div></li>
           </ul>
         </div>
       </div>
@@ -682,7 +689,7 @@ svg { flex-shrink: 0; }
       <div class="foot-top">
         <div>
           <a class="brand" href="#top" aria-label="DISASTER PREP JAPAN　ページの先頭へ">
-            <img src="assets/brand/logo-3d-dark-160.png" alt="" width="44" height="44">
+            <svg width="38" height="42" viewBox="0 0 120 132" aria-hidden="true"><use href="#dpj-mark"/></svg>
             <span class="brand-t"><b>DISASTER PREP JAPAN</b><span>実践防災・あんしんラボ</span></span>
           </a>
           <dl>

@@ -26,7 +26,7 @@
 | `hinan.html` | 番外編「地震からにげろ！完全避難チャレンジ」（高難度4連続ステージ。100cm・通し120秒のタイムアタック。第2部・第3部はない。合言葉ゲートは組み込み済みで初期設定は公開） |
 | `bcp72.html` | 試作版「保育所72時間シミュレーション」（2D・講義投影用。判断は選ばず、架空の「プレップ保育園」85名の72時間を、見取り図の上で子ども・職員・保護者が動く形で早送りして見る。支援物資は72時間届かず、なくなったら区へ要請する。出来事（水・おむつ・簡易トイレがなくなった・要請しても届かない など）で自動的に止まり、講師が説明する。`sim/bcp72/`（sim.js 画面・model.js 計算・data.js 設定と文言・settings.js 入力。ふりかえりに「どれくらいあったらよかったか」。はじめの画面で自分の園の数字（子ども・職員・備蓄）を入れると計算し直す（settings.js。localStorage の `bcp72-settings-v1`、空欄は教材の数字）。このページだけ `?v=20261217`）。noindex で、講師用ガイド・404 には載せていない。テストは `tests/e2e/bcp72.mjs`） |
 | `about.html` | 導入のご案内（講義・研修の担当者向けの紹介ページ。学びのしくみ・教材・特長・使い方・導入の流れ。サムネイルは `assets/og/*.jpg` の右側（3D画面）を切り抜いて使う。問い合わせ先はまだ載せていない） |
-| `company.html` | 事業サイト（DISASTER PREP JAPAN の紹介・事業内容・代表プロフィール・ご依頼にあたって（守秘・行政への働きかけなし・士業との役割分担）・無料相談・個人情報の取り扱い。落ち着いたデザイン（教材と同じ色を控えめに使う。見出しは Noto Serif JP、本文は Noto Sans JP。ロゴは `tools/make-logo.mjs` で作る3Dの画像。「ご依頼にあたって」は3行の要点だけにし、詳しくは個別に説明する）、CSSはインライン。代表者名は検索避けのため Canvas で画像化（テキスト・alt に名前を書かない）。お問い合わせは Google フォーム（`GOOGLE_FORM_URL` が空のあいだ「準備中」）。アクセス解析は `GA_ID`（GA4 測定 ID）を入れたときだけ読み込む（webdriver・localhost では読まない）。事業03（法人・施設向けコンサル）は「準備中」で受付していない。補助金の申請書類・就業規則の作成を引き受けると読める表現にしない） |
+| `company.html` | 事業サイト（DISASTER PREP JAPAN の紹介・事業内容・代表プロフィール・ご依頼にあたって（守秘・行政への働きかけなし・士業との役割分担）・無料相談・個人情報の取り扱い。落ち着いたデザイン（教材と同じ色を控えめに使う。見出しは Noto Serif JP、本文は Noto Sans JP。ロゴは紋章（SVG）のまま変えない。「ご依頼にあたって」・お問い合わせ・防災士のマークは `tools/make-marks.mjs` で作る3Dの画像。「ご依頼にあたって」は3行の要点だけにし、詳しくは個別に説明する）、CSSはインライン。代表者名は検索避けのため Canvas で画像化（テキスト・alt に名前を書かない）。お問い合わせは Google フォーム（`GOOGLE_FORM_URL` が空のあいだ「準備中」）。アクセス解析は `GA_ID`（GA4 測定 ID）を入れたときだけ読み込む（webdriver・localhost では読まない）。事業03（法人・施設向けコンサル）は「準備中」で受付していない。補助金の申請書類・就業規則の作成を引き受けると読める表現にしない） |
 | `terms.html` | 教材の利用規約・免責事項（全教材共通。利用の範囲・禁止事項・権利・安全上の注意・免責（故意・重過失を除く。消費者には上限あり）・端末内の保存。解析は教材ページには入れない前提で書いている。教材ページに解析を入れるときは規約も直す） |
 | `guide.html` | 講師用ガイド（教材の URL・QR、端末内で合言葉を照合して作る合言葉つき QR、90分講義の進め方、準備、便利な URL、困ったとき。A4 印刷対応） |
 | `404.html` | 見つからないページ（教材の一覧。GitHub Pages はどの深さでもこれを返すので、`<base>` をサイトの入り口に合わせている） |
@@ -61,7 +61,7 @@ tests/e2e/         自動テスト（node tests/e2e/run-all.mjs。README あり�
 guide.html / 404.html   講師用ガイド・見つからないページ（UIのCSSはそれぞれのHTMLにインライン）
 sw.js              オフライン対応（Service Worker）。PRECACHE と VERSION は tools/update-sw.mjs が生成する（手で直さない）
 assets/icons/      アプリアイコン / assets/og/ リンク共有の画像（1200×630）/ assets/pwa/ ステージごとの manifest / assets/vendor/qrcode.js（qrcode-generator・MIT）
-tools/             update-sw.mjs（sw.js の更新。--check で確認）/ make-og.mjs（OGP 画像の撮影と合成）/ make-logo.mjs（事業サイトの3Dロゴ assets/brand/*.png を Three.js で作る）
+tools/             update-sw.mjs（sw.js の更新。--check で確認）/ make-og.mjs（OGP 画像の撮影と合成）/ make-marks.mjs（事業サイトの3Dのマーク assets/marks/*.png を Three.js で作る）
 ```
 - おうち編（`3d/game3d.js`）はまだ `3d/core/` を使っていない（単体のまま）。共通モジュールへの移行は次の段階で、回帰テスト（`tests/e2e/ouchi-regression.mjs`）を通しながら行う。
 - `icons.js` / `textures.js` / `audio3d.js` は両ステージで共有（今は `3d/` 直下のまま）。変更は「追加のみ」にし、既存の名前・挙動を変えない。
