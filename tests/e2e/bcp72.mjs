@@ -100,6 +100,7 @@ for (const [name, vp, furi] of FIT) {
   const inside = (b) => b.left >= lay.map.left - 1 && b.right <= lay.map.right + 1 && b.top >= lay.map.top - 1 && b.bottom <= lay.map.bottom + 1;
   const hits = (p, q) => !(p.right <= q.left || p.left >= q.right || p.bottom <= q.top || p.top >= q.bottom);
   R.ok(`${name}：見取り図の1階・2階・敷地が画面に収まり、凡例が重ならない`, inside(lay.b1) && inside(lay.b2) && inside(lay.ground) && lay.legend && ![lay.b1, lay.b2, lay.ground].some((b) => hits(lay.legend, b)), JSON.stringify(lay));
+  { const r = (lay.b1.right - lay.b1.left) / (lay.map.right - lay.map.left); R.ok(`${name}：1階の箱が大きく描かれる（見取り図の幅の57%以上）`, r >= 0.57, r.toFixed(3)); }
   R.ok(`${name}：2階は1階の右上に描く`, lay.b2.left > lay.b1.left && lay.b2.top < lay.b1.top, JSON.stringify([lay.b1, lay.b2]));
   const n = await page.evaluate(() => window.__bcp.events.length);
   const overlap = [];
@@ -282,6 +283,7 @@ for (const [name, vp, dev] of NARROW) {
   R.ok("避難：2階の子どもが階段を下りる（階段の途中に人が見える）", stairMax >= 5 && f2max >= 20, `階段 ${stairMax}・2階 ${f2max}`);
   const floors = await page.evaluate(() => { const B = window.__bcp, out = []; for (const h of [0, 5, 13, 25, 47]) { B.seek(h); out.push(B.floorsOk()); } return out; });
   R.ok("止まっている人は、いる部屋の階（1階・2階）の高さにいる", floors.every(Boolean), floors.join(","));
+  R.ok("階段は1階の中（廊下の奥）から上り、2階の廊下の端に着く", await page.evaluate(() => window.__bcp.stairInside()));
   if (autoOn) await page.click("#auto-stop");
 
   // 2階：点検のあと2部屋（4歳・5歳）を使い、窓ガラスが割れた3歳の部屋と遊戯室は使わない。夜は全員ホール
