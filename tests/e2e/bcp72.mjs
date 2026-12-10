@@ -286,6 +286,31 @@ for (const [name, vp, dev] of NARROW) {
   const floors = await page.evaluate(() => { const B = window.__bcp, out = []; for (const h of [0, 5, 13, 25, 47]) { B.seek(h); out.push(B.floorsOk()); } return out; });
   R.ok("止まっている人は、いる部屋の階（1階・2階）の高さにいる", floors.every(Boolean), floors.join(","));
   R.ok("階段は1階の中（廊下の奥）から上り、2階の廊下の端に着く", await page.evaluate(() => window.__bcp.stairInside()));
+  // 園庭に避難している間（〜11:30ごろ）は、お迎えの保護者が来ない・子どもはみんな園庭
+  const yardOnly = await page.evaluate(() => {
+    const B = window.__bcp, out = [];
+    for (let h = 0; h <= 1.0001; h += 0.1) { B.seek(h); const p = B.people(); out.push({ h: +h.toFixed(1), parents: p.filter((a) => a.kind === "parent").length, kidsOut: h >= 0.3 ? p.filter((a) => a.kind === "kid" && a.place !== "yard").length : 0 }); }
+    return out;
+  });
+  R.ok("園庭に避難している間は、お迎えの保護者がいない・子どもは全員園庭", yardOnly.every((e) => e.parents === 0 && e.kidsOut === 0), JSON.stringify(yardOnly.filter((e) => e.parents || e.kidsOut)));
+  // お迎え：子どもが部屋で保護者を長く待たない（×4 で 0.9〜6時間を再生）
+  await page.evaluate(() => { const B = window.__bcp; B.seek(0.9); B.setSpeed(4); B.play(); });
+  const pick = await page.evaluate(async () => {
+    const B = window.__bcp, since = new Map(); let max = 0, n = 0, yard = 0;
+    while (B.state.h < 6) {
+      const now = performance.now();
+      for (const a of B.people()) {
+        if (a.kind !== "kid") continue;
+        if (B.state.h > 1.3 && a.place === "yard") yard++;
+        if (a.waiting) { if (!since.has(a.id)) { since.set(a.id, now); n++; } max = Math.max(max, (now - since.get(a.id)) / 1000); } else since.delete(a.id);
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    B.pause();
+    return { max: +max.toFixed(1), n, yard };
+  });
+  R.ok("お迎え：子どもが保護者を待つのは短い（実時間4秒以内）・避難のあとに園庭へ戻る子はいない", pick.n >= 20 && pick.max <= 4 && pick.yard === 0, JSON.stringify(pick));
+  await page.evaluate(() => window.__bcp.setSpeed(1));
   if (autoOn) await page.click("#auto-stop");
 
   // 2階：点検のあと2部屋（4歳・5歳）を使い、窓ガラスが割れた3歳の部屋と遊戯室は使わない。夜は全員ホール

@@ -46,7 +46,7 @@ const STAIR = { x0: 55, x1: 64, y0: 16.4, y1: 19.6 };
 /** 通り道（廊下・階段・園庭・門・道路）の点 [x, y, lv] */
 const NODES = {
   c0: [11, 18, 0], c1: [18, 18, 0], c2: [25, 18, 0], c3: [39, 18, 0], c4: [53, 18, 0], s1: [55, 18, 0], s2: [64, 18, 1], d3: [72.5, 18, 1], d4: [87.5, 18, 1],
-  yh: [18, 37, 0], ye: [53, 37, 0], yc: [36, 44, 0], ys: [15, 44, 0], g: [57, 51, 0], rg: [57, 55.25, 0], rl: [-30, 55.25, 0], rr: [120, 55.25, 0],
+  yh: [18, 37, 0], ye: [53, 37, 0], yc: [36, 44, 0], ys: [15, 44, 0], g: [57, 51, 0], rg: [57, 55.25, 0], rl: [-6, 55.25, 0], rr: [120, 55.25, 0],
 };
 const EDGES = [["c0", "c1"], ["c1", "c2"], ["c2", "c3"], ["c3", "c4"], ["c4", "s1"], ["s1", "s2"], ["s2", "d3"], ["d3", "d4"],
   ["c1", "yh"], ["c4", "ye"], ["yh", "yc"], ["ye", "yc"], ["yc", "ys"], ["ye", "g"], ["g", "rg"], ["rg", "rl"], ["rg", "rr"]];
@@ -195,9 +195,28 @@ function retarget(h, snap) {
   return st;
 }
 
+/** 残りの道のりの長さ */
+function pathLen(a) {
+  let L = 0, x = a.x, y = a.y, z = a.z || 0;
+  for (const [tx, ty, tz = z] of a.path) { L += Math.hypot(tx - x, ty - y, (tz - z) * FLOOR_WALK); x = tx; y = ty; z = tz; }
+  return L;
+}
+/**
+ * 保護者の歩く速さの倍率（1〜4）。お迎えの時刻（p.to）までに子どものところへ着くように、必要なときだけ急ぐ。
+ *  早送りでは時計が速く進むので、ふつうの速さだと間に合わず、子どもが部屋で長く待つことになるため
+ */
+function hurry(a, base) {
+  if (a.kind !== "parent" || a.p.escort || !a.path.length || !S.playing) return 1;
+  if (a.place === "gone") return a.after ? 4 : 1;          // 子どもを迎えに行くところ（もう時刻を過ぎている）
+  if (a.place !== "entrance") return 1;
+  const secs = (a.p.to - S.h) / (rateAt(S.h) * S.speed);   // お迎えの時刻までの、画面の上の秒数
+  const need = pathLen(a) / Math.max(secs, 0.25);
+  return Math.max(1, Math.min(4, need / base));
+}
 function moveAgents(dt, speed) {
-  const step = 11 * speed * dt;
+  const base = 11 * speed, step0 = base * dt;
   for (const a of AGENTS) {
+    const step = a.kind === "parent" ? step0 * hurry(a, base) : step0;
     if (a.kind === "kid" && a.waitFor) {
       // 迎えに来た保護者が着くまで、その場で待つ
       const par = a.waitFor;
@@ -1399,6 +1418,10 @@ function init() {
       });
     },
     /** 眠っている職員・子ども（ふとんの位置と、動いているか） */
+    /** 人の一覧（場所・位置・動いているか・保護者を待っているか） */
+    people() {
+      return AGENTS.filter((a) => !a.hidden).map((a) => ({ kind: a.kind, id: a.kind === "kid" ? a.k.id : a.kind === "parent" ? a.p.id : a.s.id, place: a.place, x: a.x, y: a.y, z: a.z || 0, moving: !!(a.path && a.path.length), follow: !!a.follow, waiting: !!a.waitFor, bed: !!a.bed }));
+    },
     sleepers() {
       return AGENTS.filter((a) => !a.hidden && a.bed).map((a) => ({ kind: a.kind, x: a.x, y: a.y, moving: !!(a.path && a.path.length) }));
     },
