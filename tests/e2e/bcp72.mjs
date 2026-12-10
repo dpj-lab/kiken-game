@@ -94,6 +94,13 @@ for (const [name, vp, furi] of FIT) {
   R.ok(`${name}：自分の園の数字「もどる」ではじめの画面へ`, await page.evaluate(() => window.__bcp.state.view === "intro" && document.getElementById("settings-screen").hidden));
   await page.click("#btn-start");
   await page.waitForFunction(() => window.__bcp.state.shown === 0 && !document.getElementById("callout").hidden);
+  // 立体の見取り図：1階・2階の箱と敷地が canvas の中に収まり、凡例が建物・敷地にかぶらない
+  await page.waitForTimeout(100);
+  const lay = await page.evaluate(() => window.__bcp.layout());
+  const inside = (b) => b.left >= lay.map.left - 1 && b.right <= lay.map.right + 1 && b.top >= lay.map.top - 1 && b.bottom <= lay.map.bottom + 1;
+  const hits = (p, q) => !(p.right <= q.left || p.left >= q.right || p.bottom <= q.top || p.top >= q.bottom);
+  R.ok(`${name}：見取り図の1階・2階・敷地が画面に収まり、凡例が重ならない`, inside(lay.b1) && inside(lay.b2) && inside(lay.ground) && lay.legend && ![lay.b1, lay.b2, lay.ground].some((b) => hits(lay.legend, b)), JSON.stringify(lay));
+  R.ok(`${name}：2階は1階の右上に描く`, lay.b2.left > lay.b1.left && lay.b2.top < lay.b1.top, JSON.stringify([lay.b1, lay.b2]));
   const n = await page.evaluate(() => window.__bcp.events.length);
   const overlap = [];
   for (let i = 0; i < n; i++) {
@@ -133,6 +140,8 @@ for (const [name, vp, dev] of NARROW) {
   await page.click("#btn-start");
   const c = await page.evaluate(CHECK, "body");
   R.ok(`${name}：横スクロールなし`, c.scrollX <= 0, `${c.scrollX}px`);
+  const wide = await page.evaluate(() => [...document.querySelectorAll(".bar *, .main, .map-wrap, #map, .panel")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1; }).map((el) => el.id || el.className));
+  R.ok(`${name}：上のボタン・見取り図・数字が画面の幅に収まる`, wide.length === 0, JSON.stringify(wide.slice(0, 4)));
   const badBtn = c.btns.filter((b) => b.h < (b.small ? 34 : 40) || b.clip);
   R.ok(`${name}：ボタンの高さ・はみ出し`, badBtn.length === 0, JSON.stringify(badBtn.slice(0, 2)));
   R.ok(`${name}：エラー・警告 0件`, page.__errors.length === 0, page.__errors.slice(0, 3).join(" | "));
@@ -262,6 +271,18 @@ for (const [name, vp, dev] of NARROW) {
   const staffBeds = s2.filter((a) => a.kind === "staff");
   const overlap = staffBeds.some((a, i) => staffBeds.some((b, j) => j > i && Math.abs(a.x - b.x) < 3 && Math.abs(a.y - b.y) < 1.5));
   R.ok("夜：眠っている人は動かない・職員のふとんが重ならない", s1.length >= 10 && still && !overlap, `眠る ${s1.length}・職員 ${staffBeds.length}`);
+
+  // 立体の見取り図：避難のとき2階の子どもは階段を下りる（階段の途中にいる人がいる）。止まっている人は、いる部屋の階の高さにいる
+  const autoOn = await page.evaluate(() => document.getElementById("auto-stop").checked);
+  if (autoOn) await page.click("#auto-stop");
+  await page.evaluate(() => { const B = window.__bcp; B.pause(); B.seek(0); B.setSpeed(1); B.play(); });
+  let stairMax = 0, f2max = 0;
+  for (let i = 0; i < 40 && stairMax < 5; i++) { const a = await page.evaluate(() => window.__bcp.agents()); stairMax = Math.max(stairMax, a.stairs); f2max = Math.max(f2max, a.floor2); await page.waitForTimeout(250); }
+  await page.evaluate(() => window.__bcp.pause());
+  R.ok("避難：2階の子どもが階段を下りる（階段の途中に人が見える）", stairMax >= 5 && f2max >= 20, `階段 ${stairMax}・2階 ${f2max}`);
+  const floors = await page.evaluate(() => { const B = window.__bcp, out = []; for (const h of [0, 5, 13, 25, 47]) { B.seek(h); out.push(B.floorsOk()); } return out; });
+  R.ok("止まっている人は、いる部屋の階（1階・2階）の高さにいる", floors.every(Boolean), floors.join(","));
+  if (autoOn) await page.click("#auto-stop");
 
   // 2階：点検のあと2部屋（4歳・5歳）を使い、窓ガラスが割れた3歳の部屋と遊戯室は使わない。夜は全員ホール
   const f2 = await page.evaluate(() => {
