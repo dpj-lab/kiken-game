@@ -9,6 +9,7 @@ DISASTER PREP JAPAN｜実践防災・あんしんラボ
 |---|---|
 | [導入のご案内](https://dpj-lab.github.io/kiken-game/about.html)（`about.html`） | 講義・研修の担当者向けの紹介ページ（学びのしくみ・教材・特長・使い方・導入の流れ） |
 | [事業サイト](https://dpj-lab.github.io/kiken-game/company.html)（`company.html`） | DISASTER PREP JAPAN（実践防災・あんしんラボ）の紹介・事業内容・代表プロフィール・お問い合わせ |
+| [教材の利用規約](https://dpj-lab.github.io/kiken-game/terms.html)（`terms.html`） | 教材を使うときの決まり・免責事項 |
 | [講師用ガイド](https://dpj-lab.github.io/kiken-game/guide.html)（`guide.html`） | 教材の URL と QR、合言葉つき QR、90分講義の進め方、準備、困ったとき。A4 印刷対応 |
 | [2D版 リビング編](https://dpj-lab.github.io/kiken-game/)（`index.html`） | 親子・小学生向け。危険をタップで見つけて、1タップでなおす（約5分） |
 | [おうち編](https://dpj-lab.github.io/kiken-game/3d.html)（`3d.html`） | 3D・3部構成。シリーズの基本 |
