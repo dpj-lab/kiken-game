@@ -19,7 +19,7 @@
  *  【困ったとき】URL に ?sw=0 を付けて開くと、この端末の保存内容を消して登録を解除する。
  * ========================================================= */
 /* PRECACHE:START（tools/update-sw.mjs が書き換える。手で直さない） */
-const VERSION = "c3b54393de89";
+const VERSION = "90ea36071aa6";
 const PRECACHE = [
   "3d.html",
   "3d/audio3d.js?v=20261207",
@@ -81,6 +81,7 @@ const PRECACHE = [
   "sim/bcp72/settings.js?v=20261217",
   "sim/bcp72/sim.js?v=20261217",
   "style.css?v=20261208",
+  "terms.html",
   "tsugakuro.html",
   "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
 ];
