@@ -19,7 +19,7 @@
  *  【困ったとき】URL に ?sw=0 を付けて開くと、この端末の保存内容を消して登録を解除する。
  * ========================================================= */
 /* PRECACHE:START（tools/update-sw.mjs が書き換える。手で直さない） */
-const VERSION = "90ea36071aa6";
+const VERSION = "a960760f2a4d";
 const PRECACHE = [
   "3d.html",
   "3d/audio3d.js?v=20261207",
