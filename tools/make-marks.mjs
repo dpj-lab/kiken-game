@@ -7,6 +7,7 @@
  *  - ご依頼にあたって：lock（守秘義務）/ stop（働きかけなし）/ people（専門家との役割分担）
  *  - お問い合わせ（ネイビーの背景）：clock（初回相談）/ chat（費用はご相談）/ map（全国から）
  *  - 代表プロフィール：shield（防災士）
+ *  - 操作の目印：check（リストのチェック）/ menu（メニュー）/ arrow・mail（濃い色のボタンの上。明るい色）
  *  - 色は教材と同じ（深緑・ネイビー・オレンジ・オフホワイト）。背景は透明、128px の PNG
  *  - 撮影は tests/e2e/helpers.mjs と同じしくみ（Three.js の差し替え）で行う。絵文字は使わない
  * ========================================================= */
@@ -18,7 +19,7 @@ const OUT = path.join(ROOT, "assets/marks");
 fs.mkdirSync(OUT, { recursive: true });
 
 /* dark: ネイビーの背景に置くもの（接地影を描かず、明るい色を使う） */
-const MARKS = ["lock", "stop", "people", "shield", "clock:dark", "chat:dark", "map:dark"];
+const MARKS = ["lock", "stop", "people", "shield", "clock:dark", "chat:dark", "map:dark", "check", "menu", "arrow:dark", "mail:dark"];
 
 const html = (id, dark) => `<!DOCTYPE html><html><body style="margin:0;background:transparent">
 <canvas id="c" width="512" height="512"></canvas>
@@ -101,6 +102,26 @@ const build = {
     add(new THREE.SphereGeometry(0.42, 36, 28), mat(C.orange), 0.05, 0.55, 0.1);
     add(new THREE.ConeGeometry(0.3, 0.7, 36), mat(C.orange), 0.05, 0.05, 0.1, Math.PI);
     add(new THREE.SphereGeometry(0.15, 20, 16), mat(C.white), 0.05, 0.6, 0.46);
+  },
+  /* リストのチェック：深緑の立体のチェック */
+  check() {
+    add(extrude(checkShape(1.6), 0.4), mat(C.green2));
+  },
+  /* メニュー：ネイビーの丸い棒3本 */
+  menu() {
+    for (const y of [0.62, 0, -0.62]) add(new THREE.CapsuleGeometry(0.17, 1.7, 8, 24), mat(C.navy), 0, y, 0, 0, 0, Math.PI / 2);
+  },
+  /* 矢印（濃い色のボタンの上）：明るい色の立体の矢印 */
+  arrow() {
+    const s = new THREE.Shape(); [[-1.1, 0.16], [0.35, 0.16], [0.35, 0.62], [1.15, 0], [0.35, -0.62], [0.35, -0.16], [-1.1, -0.16]].forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath();
+    add(extrude(s, 0.3), mat(C.white));
+  },
+  /* 封筒（濃い色のボタンの上）：明るい封筒＋オレンジの封 */
+  mail() {
+    add(extrude(rrect(2.3, 1.55, 0.16), 0.32), mat(C.light));
+    const flap = new THREE.Shape(); flap.moveTo(-1.08, 0.66); flap.lineTo(1.08, 0.66); flap.lineTo(0, -0.12); flap.closePath();
+    add(extrude(flap, 0.06), mat(C.mint), 0, 0, 0.2);
+    add(new THREE.CylinderGeometry(0.17, 0.17, 0.08, 32), mat(C.orange), 0, -0.08, 0.27, Math.PI / 2);
   },
 };
 build[ID]();
