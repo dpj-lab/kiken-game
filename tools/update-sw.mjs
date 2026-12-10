@@ -15,7 +15,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const PAGES = ["index.html", "3d.html", "tsugakuro.html", "hoikushitsu.html", "hinan.html", "bcp72.html", "guide.html", "about.html", "404.html"];
+export const PAGES = ["index.html", "3d.html", "tsugakuro.html", "hoikushitsu.html", "hinan.html", "bcp72.html", "guide.html", "about.html", "company.html", "404.html"];
 const EXTRA = ["assets/icons/icon-192.png", "assets/icons/icon-512.png", "assets/icons/icon-maskable-512.png"];
 
 export function collect() {

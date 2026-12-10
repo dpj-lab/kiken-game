@@ -19,7 +19,7 @@ const R = reporter("pwa");
 const OUT = path.join(ROOT, "tests/e2e/out");
 fs.mkdirSync(OUT, { recursive: true });
 const PAGES = ["index.html", "3d.html", "tsugakuro.html", "hoikushitsu.html", "hinan.html"];
-const OG = { "index.html": "kiken2d", "3d.html": "ouchi", "tsugakuro.html": "tsugakuro", "hoikushitsu.html": "hoikushitsu", "hinan.html": "hinan", "guide.html": "series", "about.html": "series" };
+const OG = { "index.html": "kiken2d", "3d.html": "ouchi", "tsugakuro.html": "tsugakuro", "hoikushitsu.html": "hoikushitsu", "hinan.html": "hinan", "guide.html": "series", "about.html": "series", "company.html": "series" };
 const IGNORE = [/GPU stall/i, /GL Driver Message/i, /Automatic fallback to software WebGL/i, /fonts\.g(oogleapis|static)\.com/i];
 
 /* ---- 1) ファイルの検査（ブラウザ不要） ---- */
@@ -27,7 +27,7 @@ const IGNORE = [/GPU stall/i, /GL Driver Message/i, /Automatic fallback to softw
   const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
   const info = collect();
   R.ok("sw.js：保存するファイルの一覧と VERSION が最新（node tools/update-sw.mjs）", render(sw, info) === sw, `${info.list.length}ファイル`);
-  R.ok("sw.js：全ステージの HTML・JS と Three.js を保存する", [...PAGES, "guide.html", "about.html", "404.html", "3d/game3d.js?v=", "3d/tsugakuro/game.js?v=", "3d/hoikushitsu/game.js?v=", "3d/hinan/game.js?v=", "app.js?v=", "cdn.jsdelivr.net/npm/three@0.170.0"].every((k) => info.list.some((u) => u.includes(k))));
+  R.ok("sw.js：全ステージの HTML・JS と Three.js を保存する", [...PAGES, "guide.html", "about.html", "company.html", "404.html", "3d/game3d.js?v=", "3d/tsugakuro/game.js?v=", "3d/hoikushitsu/game.js?v=", "3d/hinan/game.js?v=", "app.js?v=", "cdn.jsdelivr.net/npm/three@0.170.0"].every((k) => info.list.some((u) => u.includes(k))));
   const pngSize = (f) => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
   const jpgSize = (f) => {
     const b = fs.readFileSync(f);
@@ -38,7 +38,7 @@ const IGNORE = [/GPU stall/i, /GL Driver Message/i, /Automatic fallback to softw
     }
     return null;
   };
-  for (const page of [...PAGES, "guide.html", "about.html"]) {
+  for (const page of [...PAGES, "guide.html", "about.html", "company.html"]) {
     const html = fs.readFileSync(path.join(ROOT, page), "utf8");
     const meta = (p) => (html.match(new RegExp(`<meta (?:property|name)="${p}" content="([^"]*)"`)) || [])[1];
     const img = meta("og:image") || "";
@@ -47,7 +47,7 @@ const IGNORE = [/GPU stall/i, /GL Driver Message/i, /Automatic fallback to softw
     const size = fs.existsSync(path.join(ROOT, local)) ? jpgSize(path.join(ROOT, local)) : null;
     R.ok(`${page}：OGP（タイトル・説明・URL・画像 1200×630）`, ok && size && size[0] === 1200 && size[1] === 630 && meta("og:image:width") === "1200", `${local} ${size}`);
     R.ok(`${page}：アイコン（SVG・PNG・apple-touch-icon）`, html.includes('href="assets/icons/icon.svg"') && html.includes('href="assets/icons/icon-32.png"') && html.includes('href="assets/icons/apple-touch-icon.png"'));
-    if (page !== "guide.html" && page !== "about.html") {
+    if (!["guide.html", "about.html", "company.html"].includes(page)) {
       const mf = (html.match(/<link rel="manifest" href="([^"]+)"/) || [])[1];
       let m = null;
       try { m = JSON.parse(fs.readFileSync(path.join(ROOT, mf), "utf8")); } catch { /* なし */ }
@@ -59,12 +59,13 @@ const IGNORE = [/GPU stall/i, /GL Driver Message/i, /Automatic fallback to softw
   }
   R.ok("apple-touch-icon は 180×180", pngSize(path.join(ROOT, "assets/icons/apple-touch-icon.png")).join("x") === "180x180");
   const noEmoji = (s) => !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(s);
-  R.ok("追加したページ・データに絵文字がない", ["guide.html", "about.html", "404.html", "sw.js", ...fs.readdirSync(path.join(ROOT, "assets/pwa")).map((f) => `assets/pwa/${f}`)].every((f) => noEmoji(fs.readFileSync(path.join(ROOT, f), "utf8"))));
+  R.ok("追加したページ・データに絵文字がない", ["guide.html", "about.html", "company.html", "404.html", "sw.js", ...fs.readdirSync(path.join(ROOT, "assets/pwa")).map((f) => `assets/pwa/${f}`)].every((f) => noEmoji(fs.readFileSync(path.join(ROOT, f), "utf8"))));
 }
 
 await startServer();
 const browser = await launch();
 const THREE = fs.readFileSync(threePath());
+const TINY_PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
 
 /** 外部（Three.js・フォント）を差し替えた context。Service Worker からの通信も context.route で差し替わる */
 async function newCtx(opts = {}) {
@@ -72,6 +73,8 @@ async function newCtx(opts = {}) {
   await ctx.route(/cdn\.jsdelivr\.net\/npm\/three@0\.170\.0\/build\/three\.module\.min\.js/, (r) => r.fulfill({ status: 200, contentType: "application/javascript", body: THREE, headers: { "access-control-allow-origin": "*" } }));
   await ctx.route(/fonts\.googleapis\.com/, (r) => r.fulfill({ status: 200, contentType: "text/css", body: "", headers: { "access-control-allow-origin": "*" } }));
   await ctx.route(/fonts\.gstatic\.com/, (r) => r.abort());
+  // 事業サイト（company.html）のイメージ写真（Unsplash）は、外部につながらなくてもよいよう小さな画像で返す
+  await ctx.route(/images\.unsplash\.com/, (r) => r.fulfill({ status: 200, contentType: "image/png", body: TINY_PNG }));
   return ctx;
 }
 function watch(page, errs, extraIgnore = []) {
@@ -238,7 +241,7 @@ for (const [name, vp] of Object.entries(SIZES)) {
   const ctx = await newCtx(vp.userAgent ? { ...vp } : { viewport: { width: vp.width, height: vp.height }, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch });
   const page = await ctx.newPage();
   watch(page, errs);
-  for (const file of ["guide.html", "about.html", "404.html"]) {
+  for (const file of ["guide.html", "about.html", "company.html", "404.html"]) {
     await page.goto(`${BASE}/${file}`);
     await page.waitForTimeout(300);
     const m = await page.evaluate(() => {
