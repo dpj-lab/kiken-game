@@ -354,10 +354,6 @@ const nctx = night.getContext("2d");
 
 /** 見る角度：a＝回す角度、t＝上からの傾き、lift＝2階を浮かせる高さ、wall＝奥の壁の高さ、low＝手前と部屋の間の壁の高さ、slab＝床の厚み、th＝壁の厚み */
 const ISO = { a: 0.36, t: 0.56, lift: 10.5, wall: 3.4, low: 0.75, slab: 1.3, th: 0.55 };
-/** 園舎の屋根：壁の上に浮かせて、輪郭と、うすく透ける面だけを描く（中が見えるように）。gap＝壁の上からの浮き、rise＝屋根の高さ、ov＝軒の出 */
-const ROOF = { gap: 1.3, rise: 3.4, ov: 0.9 };
-/** 備蓄倉庫の屋根（中に人が入らないので、ふつうにふさぐ）。壁の高さ・屋根の高さ */
-const SHED = { wall: 2.6, rise: 1.6, ov: 0.5 };
 const CA = Math.cos(ISO.a), SA = Math.sin(ISO.a);
 const zOf = (lv) => lv * ISO.lift;
 const rawX = (x, y) => x * CA + y * SA;
@@ -379,7 +375,7 @@ function resize() {
   // 画面に収める範囲：敷地・園庭・門と、1階・2階の箱（壁の上に置く「1階」「2階」の札まで）
   const pts = [];
   const box = (x, y, w, h, z0, z1) => { for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) pts.push([px, py, z0], [px, py, z1]); };
-  for (const b of BLD) box(b.x - ROOF.ov, b.y - ROOF.ov, b.w + 2 * ROOF.ov, b.h + 2 * ROOF.ov, zOf(b.lv) - ISO.slab, zOf(b.lv) + ISO.wall + ROOF.gap + ROOF.rise + 2.6);
+  for (const b of BLD) box(b.x, b.y, b.w, b.h, zOf(b.lv) - ISO.slab, zOf(b.lv) + ISO.wall + 3.2);
   box(2, 2, 60, 56, 0, 0);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const [x, y, z] of pts) { const u = rawX(x, y), v = rawY(x, y, z); x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
@@ -602,54 +598,9 @@ function storageShed(c) {
   face(c, stand(r.x, r.y, r.x, r.y + T, 0, W), COL.wallOutR);
   face(c, stand(x1 - T, y1, x1, y1, 0, W), COL.wallOut);
   // 棚（箱を積んだ棚）
-  for (let i = 0; i < 4; i++) face(c, flat(r.x + 1.0, r.y + 1.3 + i * 3.0, 2.4, 2.0, 0.02), "#E2D3B5", "#CDBA97", 0.08);
+  for (let i = 0; i < 4; i++) face(c, flat(r.x + 1.0, r.y + 1.2 + i * 2.6, 2.4, 1.8, 0.02), "#E2D3B5", "#CDBA97", 0.08);
   wallSeg(c, r.x, r.y, r.x, y1, 0, ISO.low + 0.2);
   wallSeg(c, r.x, y1, x1, y1, 0, ISO.low + 0.2);
-  // 屋根（切妻。棟は奥行きの向き）。手前の妻壁でふさぐ
-  const o = SHED.ov, rx0 = r.x - o, rx1 = x1 + o, ry0 = r.y - o, ry1 = y1 + o, xm = r.x + r.w / 2, zt = SHED.wall + SHED.rise;
-  face(c, stand(r.x, y1, x1, y1, 0, W), COL.wallOut);                                        // 手前の壁（下の部分）
-  face(c, [[r.x, y1, W], [xm, y1, zt - 0.05], [x1, y1, W]], COL.wallOut, COL.line, 0.08);   // 妻壁
-  face(c, [[xm, ry0, zt], [rx1, ry0, W - 0.3], [rx1, ry1, W - 0.3], [xm, ry1, zt]], "#B98A72", "#8E6450", 0.12);   // 右の斜面（奥）
-  face(c, [[rx0, ry0, W - 0.3], [xm, ry0, zt], [xm, ry1, zt], [rx0, ry1, W - 0.3]], "#A5755E", "#8E6450", 0.12);   // 左の斜面
-  face(c, stand(r.x + r.w * 0.36, y1 + 0.01, r.x + r.w * 0.64, y1 + 0.01, 0, 2.0), "#C9B79A", "#9F8A6B", 0.1);   // 扉
-}
-/** 画面上の点の凸包（建物の箱の輪郭に使う） */
-function hull(pts) {
-  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lo = [], up = [];
-  for (const q of p) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
-  for (const q of p.reverse()) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
-  return lo.slice(0, -1).concat(up.slice(0, -1));
-}
-/**
- * 園舎の屋根：壁の上に浮かせ、うすく透ける面と輪郭だけを描く。
- * 部屋の中が見えるように、建物の箱（床から壁の上まで）に重なる所には描かない＝奥の壁の上にはみ出す部分だけが見える
- */
-function roofFrame(c, b, clip = false) {
-  const zw = zOf(b.lv) + ISO.wall, z = zw + ROOF.gap, zr = z + ROOF.rise, o = ROOF.ov;
-  const x0 = b.x - o, x1 = b.x + b.w + o, y0 = b.y - o, y1 = b.y + b.h + o, ym = b.y + b.h / 2;
-  const box = [];
-  for (const [x, y] of [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]]) box.push(P(x, y, zOf(b.lv) - ISO.slab), P(x, y, zw));
-  const hp = hull(box);
-  c.save();
-  if (clip) { c.beginPath(); c.rect(0, 0, view.w, view.h); hp.forEach(([u, v], i) => (i ? c.lineTo(u, v) : c.moveTo(u, v))); c.closePath(); c.clip("evenodd"); }
-  // 点線（壁の4つの角 → 屋根の軒の角）
-  c.save(); c.setLineDash([L(0.5), L(0.5)]); c.strokeStyle = "rgba(140,86,64,0.45)"; c.lineWidth = L(0.12);
-  for (const [wx, wy, rx, ry] of [[b.x, b.y, x0, y0], [b.x + b.w, b.y, x1, y0], [b.x, b.y + b.h, x0, y1], [b.x + b.w, b.y + b.h, x1, y1]]) {
-    const [a1, b1] = P(wx, wy, zw), [a2, b2] = P(rx, ry, z); c.beginPath(); c.moveTo(a1, b1); c.lineTo(a2, b2); c.stroke();
-  }
-  c.restore();
-  // 面（奥の斜面 → 手前の斜面 → 左の妻）
-  face(c, [[x0, y0, z], [x1, y0, z], [x1, ym, zr], [x0, ym, zr]], "rgba(168,104,78,0.04)");
-  face(c, [[x0, ym, zr], [x1, ym, zr], [x1, y1, z], [x0, y1, z]], "rgba(168,104,78,0.07)");
-  face(c, [[x0, y0, z], [x0, ym, zr], [x0, y1, z]], "rgba(168,104,78,0.06)");
-  // 輪郭（軒・棟・両側の妻）
-  c.strokeStyle = "rgba(140,86,64,0.42)"; c.lineWidth = L(0.16); c.lineJoin = "round";
-  for (const pts of [[[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], [x0, y0, z]], [[x0, ym, zr], [x1, ym, zr]], [[x0, y0, z], [x0, ym, zr], [x0, y1, z]], [[x1, y0, z], [x1, ym, zr], [x1, y1, z]]]) {
-    c.beginPath(); pts.forEach((q, i) => { const [u, v] = P(...q); if (i) c.lineTo(u, v); else c.moveTo(u, v); }); c.stroke();
-  }
-  c.restore();
 }
 
 /* ---------- 文字と札 ---------- */
@@ -671,8 +622,7 @@ function tag(c, s, px, py, bg, fg = "#fff", right = false, size = 1.45) {
 }
 /** 部屋の名前（床の奥の左） */
 function roomName(c, r) {
-  const roof = r === PLACES.storage;   // 倉庫は屋根の上に名前を書く
-  const [u, v] = roof ? P(r.x + 0.4, r.y + 2.5, SHED.wall + 0.5) : P(r.x + 0.9, r.y + 0.6, zOf(r.lv));
+  const [u, v] = P(r.x + 0.9, r.y + 0.6, zOf(r.lv));
   text(c, r.label, u, v + L(1.7), COL.text, 1.5, "left", 700, "rgba(255,255,255,0.9)");
 }
 
@@ -832,7 +782,6 @@ function drawMap(time) {
     { const [u, v] = P(57, 51.9); text(g, "門", u, v, COL.sub, 1.35, "center"); }
     storageShed(g);
     building(g, BLD[1], h);
-    roofFrame(g, BLD[1]);
   });
   for (const id of SECOND) {
     const r = PLACES[id];
@@ -842,7 +791,7 @@ function drawMap(time) {
   shadows(c, g2, nightNow);
   for (const a of g2) drawAgent(c, a, time, nightNow, sk, h);
   // 1階（いちばん手前）と階段（1階の中から上る）。そのあとに、階段の途中の人と、1階・園庭・道路の人
-  layer(c, "first", 0, (g) => { building(g, BLD[0], h); roofFrame(g, BLD[0]); stairs(g); });
+  layer(c, "first", 0, (g) => { building(g, BLD[0], h); stairs(g); });
   shadows(c, gs, nightNow);
   for (const a of gs) drawAgent(c, a, time, nightNow, sk, h);
   shadows(c, g1, nightNow);
@@ -897,7 +846,7 @@ function drawMap(time) {
   const req = REQS.filter((r) => r.h <= h).map((r) => r.label);
   if (req.length) { const r = PLACES.office, [u, v] = P(r.x + 0.8, r.y + r.h - 0.6, 0); tag(c, `要請中：${req.join("・")}`, u, v - L(2.3), "#4A57A6"); }
   // 備蓄倉庫：尽きた物の札
-  { const r = PLACES.storage; let [u, v] = P(r.x + 0.6, r.y + 6.6, SHED.wall + 0.6); for (const k of STOCK_KEYS) if (sk[k].out) { tag(c, `${STOCK[k].label} 0`, u, v, "#C8402E"); v += L(2.6); } }
+  { const r = PLACES.storage; let [u, v] = P(r.x + 1.2, r.y + 4.6, 0); for (const k of STOCK_KEYS) if (sk[k].out) { tag(c, `${STOCK[k].label} 0`, u, v, "#C8402E"); v += L(2.6); } }
   // 「1階」「2階」「階段」の札
   for (const b of BLD) { const [u, v] = P(b.x, b.y, zOf(b.lv) + ISO.wall); tag(c, b.label, u - L(0.6), v - L(3.3), "#1E2E48", "#fff", false, 1.7); }
   { const [u, v] = P((STAIR.x0 + STAIR.x1) / 2, STAIR.y1, ISO.lift / 2); tag(c, "階段", u + L(1.2), v - L(0.4), "rgba(255,255,255,0.92)", COL.text, false, 1.3); }
