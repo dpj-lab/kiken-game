@@ -152,6 +152,10 @@ h2 > span { display: block; font-size: 13px; letter-spacing: .14em; color: var(-
 .flow b { display: block; font-size: 12.5px; letter-spacing: .12em; color: var(--orange-2); }
 .flow strong { display: block; font-size: 16px; color: var(--navy); line-height: 1.5; margin-top: 2px; }
 .flow span { display: block; font-size: 13.5px; color: var(--ink-2); line-height: 1.75; margin-top: 4px; }
+.flow .flow-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 14px; font-weight: 700; }
+.flow .flow-link span { display: inline; margin: 0; font-size: inherit; color: inherit; }
+.flow .flow-link svg.ic { width: 16px; height: 16px; }
+[hidden] { display: none !important; }
 
 /* ---- しめくくり ---- */
 .cta { margin-top: 56px; background: var(--green); color: #fff; border-radius: var(--r-lg); padding: 30px 32px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 28px; align-items: center; box-shadow: var(--shadow-lg); }
@@ -200,6 +204,7 @@ h2 > span { display: block; font-size: 13px; letter-spacing: .14em; color: var(-
         <a href="#uses">使い方</a>
         <a href="#flow">導入の流れ</a>
         <a href="guide.html">講師用ガイド</a>
+        <a href="#flow" data-contact hidden target="_blank" rel="noopener">お問い合わせ</a>
       </nav>
     </div>
   </header>
@@ -323,7 +328,7 @@ h2 > span { display: block; font-size: 13px; letter-spacing: .14em; color: var(-
       <p class="sub">機材の購入やシステムの設定は必要ありません。お手持ちの PC・タブレット・スマホでそのまま使えます。</p>
       <ol class="flow">
         <li><b>STEP 1</b><strong>まず体験する</strong><span>このページから、おうち編・完全避難チャレンジ・2D版をすぐに試せます。</span></li>
-        <li><b>STEP 2</b><strong>ご相談</strong><span>対象・人数・時間をうかがい、使うステージと進め方を一緒に決めます。</span></li>
+        <li><b>STEP 2</b><strong>ご相談</strong><span>対象・人数・時間をうかがい、使うステージと進め方を一緒に決めます。</span><a class="flow-link" href="#flow" data-contact hidden target="_blank" rel="noopener"><span>お問い合わせフォーム</span><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 4h6v6 M20 4l-9 9 M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg></a></li>
         <li><b>STEP 3</b><strong>QR コードの準備</strong><span>講師用ガイドから、教材ごとの QR と合言葉つき QR を作って配布資料に入れます。</span></li>
         <li><b>STEP 4</b><strong>講義・研修の当日</strong><span>受講者が QR を読み取って体験。ふりかえりの問いと比較画面で話し合います。</span></li>
       </ol>
@@ -335,18 +340,31 @@ h2 > span { display: block; font-size: 13px; letter-spacing: .14em; color: var(-
         <p>第1部（約1分）を遊ぶだけでも、100cm の目線で見える危険のちがいを実感できます。</p>
       </div>
       <div class="row">
-        <a class="btn btn-main" href="3d.html"><span>おうち編を体験する</span></a>
-        <a class="btn btn-line" href="guide.html"><span>講師用ガイド</span></a>
+        <a class="btn btn-main" href="#flow" data-contact hidden target="_blank" rel="noopener"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18v12H3z M3 7l9 6 9-6"/></svg><span>導入を相談する</span></a>
+        <a class="btn btn-main" href="3d.html" data-no-contact><span>おうち編を体験する</span></a>
+        <a class="btn btn-line" href="3d.html" data-contact-alt hidden><span>おうち編を体験する</span></a>
+        <a class="btn btn-line" href="guide.html" data-no-contact><span>講師用ガイド</span></a>
       </div>
     </div>
 
     <p class="note">保育室編の「指導検査」の表現は、特定の自治体の基準ではなく、一般的な保育所の指導検査チェック項目をもとにした教材用の表現です。費用は目安です。3D のステージは、WebGL に対応した最新のブラウザ（Chrome・Edge・Safari）でご利用ください。</p>
     <footer class="foot">
       <span>DISASTER PREP JAPAN｜実践防災・あんしんラボ</span>
-      <nav aria-label="サイト"><a href="index.html">2D版リビング編</a><a href="3d.html">おうち編</a><a href="guide.html">講師用ガイド</a></nav>
+      <nav aria-label="サイト"><a href="index.html">2D版リビング編</a><a href="3d.html">おうち編</a><a href="guide.html">講師用ガイド</a><a href="#flow" data-contact hidden target="_blank" rel="noopener">お問い合わせ</a></nav>
     </footer>
   </main>
 
+  <script>
+    /* お問い合わせ（Google フォーム）。URL をここに1か所だけ書く。
+       空のあいだは、お問い合わせのリンクとボタンを出さない（Google フォームの URL 以外は使わない） */
+    (function () {
+      var CONTACT_FORM = "";
+      if (!/^https:\/\/(docs\.google\.com\/forms\/|forms\.gle\/)/.test(CONTACT_FORM)) return;
+      document.querySelectorAll("[data-contact]").forEach(function (a) { a.href = CONTACT_FORM; a.hidden = false; });
+      document.querySelectorAll("[data-contact-alt]").forEach(function (a) { a.hidden = false; });
+      document.querySelectorAll("[data-no-contact]").forEach(function (a) { a.hidden = true; });
+    })();
+  </script>
   <script>
     /* オフライン対応（sw.js）。?sw=0 でこの端末の保存内容を消して解除。
        自動テスト（webdriver）と手元のサーバー（localhost）では、?sw=1 のときだけ登録する */

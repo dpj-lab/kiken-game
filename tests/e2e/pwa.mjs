@@ -232,6 +232,32 @@ const stagesSrc = fs.readFileSync(path.join(ROOT, "3d/stages/index.js"), "utf8")
   await ctx.close();
 }
 
+/* ---- 4b) 導入のご案内：お問い合わせ（Google フォーム） ---- */
+{
+  const ctx = await newCtx();
+  const page = await ctx.newPage();
+  watch(page, errs);
+  const shown = () => page.evaluate(() => ({
+    contact: [...document.querySelectorAll("[data-contact]")].filter((a) => a.offsetParent).map((a) => a.href),
+    tab: [...document.querySelectorAll("[data-contact]")].every((a) => a.target === "_blank" && a.rel.includes("noopener")),
+    ctaBtns: [...document.querySelectorAll(".cta .btn")].filter((a) => a.offsetParent).map((a) => a.textContent.trim()),
+  }));
+  await page.goto(`${BASE}/about.html`);
+  const off = await shown();
+  R.ok("導入のご案内：フォームの URL が空のあいだは、お問い合わせを出さない", off.contact.length === 0 && off.ctaBtns.join() === "おうち編を体験する,講師用ガイド", JSON.stringify(off));
+  const src = fs.readFileSync(path.join(ROOT, "about.html"), "utf8");
+  R.ok("導入のご案内：フォームの URL を書く場所は1か所", (src.match(/var CONTACT_FORM = "/g) || []).length === 1);
+  const FORM = "https://forms.gle/testtesttest";
+  await ctx.route(/\/about\.html(\?.*)?$/, (r) => r.fulfill({ status: 200, contentType: "text/html", body: src.replace(/var CONTACT_FORM = "[^"]*"/, `var CONTACT_FORM = "${FORM}"`) }));
+  await page.goto(`${BASE}/about.html`);
+  const on = await shown();
+  R.ok("導入のご案内：URL を入れると、目次・導入の流れ・最後のボタン・フッターにフォームが出る（新しいタブ）", on.contact.length === 4 && on.contact.every((h) => h === FORM) && on.tab && on.ctaBtns.join() === "導入を相談する,おうち編を体験する", JSON.stringify(on));
+  await ctx.route(/\/about\.html(\?.*)?$/, (r) => r.fulfill({ status: 200, contentType: "text/html", body: src.replace(/var CONTACT_FORM = "[^"]*"/, 'var CONTACT_FORM = "https://example.com/form"') }));
+  await page.goto(`${BASE}/about.html`);
+  R.ok("導入のご案内：Google フォーム以外の URL は使わない", (await shown()).contact.length === 0);
+  await ctx.close();
+}
+
 /* ---- 5) 画面サイズごとの崩れ（ガイド・404） ---- */
 const SIZES = { ...VIEWPORTS, iphone: devices["iPhone 13"], iphoneL: devices["iPhone 13 landscape"] };
 for (const [name, vp] of Object.entries(SIZES)) {
