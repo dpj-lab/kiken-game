@@ -457,6 +457,24 @@ for (const [name, vp, dev] of NARROW) {
   R.ok("壊れた保存値：範囲外・文字は使わず、正しい値だけ使う", await page.evaluate(() => { const S = window.__bcp.settings.CFG; return S.k0 === 8 && S.water === 150 && S.care === 12; }));
   await page.context().close();
 }
+// 部屋の名前と札が重ならない（iPad 以上の画面。72時間を1時間ごとに）
+for (const [name, vp] of [["PC 1920×1080", { width: 1920, height: 1080 }], ["PC 1280×720", VIEWPORTS.pc1280], ["iPad横 1024×768", VIEWPORTS.ipadL], ["iPad縦 768×1024", { width: 768, height: 1024 }]]) {
+  const page = await newPage(browser, vp);
+  await page.goto(`${BASE}/bcp72.html`);
+  await page.waitForFunction(() => window.__bcpReady === true);
+  await page.click("#btn-start");
+  const bad = new Set();
+  for (let h = 0; h <= 72; h += 1) {
+    const L = await page.evaluate(async (h) => { const B = window.__bcp; B.seek(h); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return B.labels(); }, h);
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], c = L[j];
+      if (a.kind === "tag" && c.kind === "tag") continue;   // 札どうしは並べて置く
+      if (Math.min(a.r, c.r) - Math.max(a.l, c.l) > 1 && Math.min(a.b, c.b) - Math.max(a.t, c.t) > 1) bad.add(`${a.s}×${c.s}`);
+    }
+  }
+  R.ok(`${name}：部屋の名前と札が重ならない（72時間を1時間ごと）`, bad.size === 0, [...bad].join(" / "));
+  await page.context().close();
+}
 {
   // 最大の人数・備蓄でも動く（ふとんが部屋からはみ出さない）
   const page = await newPage(browser, VIEWPORTS.pc1280);

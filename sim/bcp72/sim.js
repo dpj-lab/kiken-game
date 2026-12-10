@@ -65,13 +65,22 @@ const NEXT = (() => {
 })();
 const route = (a, b) => NEXT(a, b).map((n) => NODES[n].slice());
 
+/** 園庭でクラスごとに並ぶ列の [左はし, 幅]（0〜1）。人数の多いクラスほど幅を広く */
+const YARD_COL = (() => {
+  const n = [0, 0, 0, 0, 0, 0];
+  KIDS.forEach((k) => n[k.age]++);
+  const tot = n.reduce((a, b) => a + b, 0) || 1;
+  const w = n.map((v) => Math.max(v, tot * 0.06)), sum = w.reduce((a, b) => a + b, 0);   // 少ないクラスも、ある程度の幅は取る
+  let c = 0;
+  return w.map((v) => { const o = [c, v / sum]; c += v / sum; return o; });
+})();
 /** 場所の中の位置（u, v は 0〜1）。園庭はクラスごとに並ぶ。[x, y, lv] */
 function slotOf(place, u, v, age = -1) {
   if (place === "gone") return NODES.rr.slice();
   if (place === "none") return NODES.rl.slice();
   const r = PLACES[place];
   const pad = 2.2;
-  if (place === "yard" && age >= 0) return [r.x + pad + ((age + 0.15 + u * 0.7) / 6) * (r.w - 2 * pad), r.y + pad + 1.5 + v * (r.h - 2 * pad - 1.5), 0];
+  if (place === "yard" && age >= 0) { const [c0, sh] = YARD_COL[age]; return [r.x + pad + (c0 + (0.08 + u * 0.84) * sh) * (r.w - 2 * pad), r.y + pad + 1.2 + v * (r.h - 2 * pad - 1.2), 0]; }
   return [r.x + pad + u * (r.w - 2 * pad), r.y + pad + 2.2 + v * (r.h - 2 * pad - 2.2), r.lv];
 }
 
@@ -378,7 +387,7 @@ function resize() {
   cv.height = Math.max(1, Math.round(r.height * dpr));
   cv.style.width = `${r.width}px`;
   cv.style.height = `${r.height}px`;
-  night.width = cv.width; night.height = cv.height;
+  night.width = Math.ceil(cv.width / 2); night.height = Math.ceil(cv.height / 2);   // 夜の暗さは半分の解像度で作って引き伸ばす（ぼかしなので見た目は同じで、軽い）
   // 画面に収める範囲：敷地・園庭・門と、1階・2階の箱（壁の上に置く「1階」「2階」の札まで）
   const pts = [];
   const box = (x, y, w, h, z0, z1) => { for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) pts.push([px, py, z0], [px, py, z1]); };
@@ -388,6 +397,7 @@ function resize() {
   for (const [x, y, z] of pts) { const u = rawX(x, y), v = rawY(x, y, z); x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
   const m = 8 * dpr;
   const s = Math.min((cv.width - 2 * m) / (x1 - x0), (cv.height - 2 * m) / (y1 - y0));
+  SIZE.clear();
   view = { s, ox: (cv.width - (x1 - x0) * s) / 2 - x0 * s, oy: (cv.height - (y1 - y0) * s) / 2 - y0 * s, w: cv.width, h: cv.height, dpr };
   drawTimeline();
   for (const k of STOCK_KEYS) drawSpark(k);
@@ -625,14 +635,19 @@ function tag(c, s, px, py, bg, fg = "#fff", right = false, size = 1.45) {
   c.font = `700 ${fs}px "Noto Sans JP", sans-serif`;
   const w = c.measureText(s).width + fs * 0.95, hh = fs * 1.6;
   if (right) px -= w;
+  LABELS.push({ kind: "tag", s, l: px, t: py, r: px + w, b: py + hh });
   rr(c, px, py, w, hh, hh / 2); c.fillStyle = bg; c.fill();
   c.fillStyle = fg; c.textBaseline = "middle"; c.fillText(s, px + fs * 0.48, py + hh * 0.53);
   return w;
 }
+/** 描いた部屋の名前と札の位置（画面のピクセル）。重ならないかをテストで確かめる */
+let LABELS = [];
 /** 部屋の名前（床の奥の左） */
 function roomName(c, r) {
   const [u, v] = P(r.x + 0.9, r.y + 0.6, zOf(r.lv));
-  text(c, r.label, u, v + Math.max(L(1.7), FS(1.5) * 1.05), COL.text, 1.5, "left", 700, "rgba(255,255,255,0.9)");
+  const y = v + Math.max(L(1.7), FS(1.5) * 1.05), fs = FS(1.5);
+  text(c, r.label, u, y, COL.text, 1.5, "left", 700, "rgba(255,255,255,0.9)");
+  LABELS.push({ kind: "name", s: r.label, l: u, t: y - fs * 0.9, r: u + c.measureText(r.label).width, b: y + fs * 0.15 });
 }
 
 /* 人の見た目（s：大きさ、body：服、apron：エプロン、hat：帽子、cap：白い帽子、hair：髪） */
@@ -799,12 +814,17 @@ function drawMap(time) {
   if (checked) { glassOnFloor(c, PLACES.r3); fallenLight(c, PLACES.play2); }
   shadows(c, g2, nightNow);
   for (const a of g2) drawAgent(c, a, time, nightNow, sk, h);
-  // 1階（いちばん手前）と階段（1階の中から上る）。そのあとに、階段の途中の人と、1階・園庭・道路の人
-  layer(c, "first", 0, (g) => { building(g, BLD[0], h); stairs(g); });
+  // 1階（いちばん手前）。階段は1階の中から上るので、奥の人と手前の人のあいだに描く
+  // 階段より奥（廊下より奥の部屋）の人 → 階段 → 階段の途中の人 → 手前の人 の順に描く
+  layer(c, "first", 0, (g) => building(g, BLD[0], h));
+  const behind = g1.filter((a) => a.y < STAIR.y0 && a.x > STAIR.x0 - 8), front = g1.filter((a) => !behind.includes(a));
+  shadows(c, behind, nightNow);
+  for (const a of behind) drawAgent(c, a, time, nightNow, sk, h);
+  stairs(c);
   shadows(c, gs, nightNow);
   for (const a of gs) drawAgent(c, a, time, nightNow, sk, h);
-  shadows(c, g1, nightNow);
-  for (const a of g1) drawAgent(c, a, time, nightNow, sk, h);
+  shadows(c, front, nightNow);
+  for (const a of front) drawAgent(c, a, time, nightNow, sk, h);
 
   // 出来事の場所を光らせる（床の輪郭と、壁の高さまでの柱）
   if (!$("callout").hidden && S.shown >= 0) {
@@ -819,7 +839,7 @@ function drawMap(time) {
   // 夜（停電）：暗くし、起きている職員の懐中電灯だけ明るい
   const dk = darkness(h);
   if (dk > 0.01) {
-    nctx.setTransform(1, 0, 0, 1, 0, 0);
+    nctx.setTransform(0.5, 0, 0, 0.5, 0, 0);
     nctx.globalCompositeOperation = "source-over";
     nctx.clearRect(0, 0, view.w, view.h);
     nctx.fillStyle = `rgba(14,22,40,${0.5 * dk})`; nctx.fillRect(0, 0, view.w, view.h);
@@ -832,23 +852,24 @@ function drawMap(time) {
       nctx.fillStyle = g; nctx.beginPath(); nctx.arc(u, v - L(1), L(5.5), 0, Math.PI * 2); nctx.fill();
     }
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(night, 0, 0);
+    c.drawImage(night, 0, 0, night.width, night.height, 0, 0, night.width * 2, night.height * 2);
   }
 
   // 部屋の名前と札（人と暗さの上に描いて、いつでも読めるように）
   c.setTransform(1, 0, 0, 1, 0, 0);
+  LABELS = [];
   for (const r of Object.values(PLACES)) roomName(c, r);
-  /** 部屋の真ん中に札（row：0＝真ん中、-1＝ひとつ上、1＝ひとつ下） */
+  /** 部屋の札：横は真ん中、奥行きは手前寄り（奥の左にある部屋の名前にかからないように）。row：0＝基準、1＝ひとつ下 */
   const tr = (id, s, bg, row = 0) => {
-    const r = PLACES[id], [u, v] = P(r.x + r.w / 2, r.y + r.h / 2, zOf(r.lv));
+    const r = PLACES[id], [u, v] = P(r.x + r.w / 2, r.y + r.h * 0.76, zOf(r.lv));
     const fs = FS(1.45), hh = tagH();
     c.font = `700 ${fs}px "Noto Sans JP", sans-serif`;
     return tag(c, s, u - (c.measureText(s).width + fs * 0.95) / 2, v - hh / 2 + row * hh * 1.16, bg);
   };
   SECOND.forEach((id) => {
     if (!closed2(id, h)) return;
-    if (checked && FLOOR2.closed[id]) { tr(id, FLOOR2.closed[id], "#C8402E", 1.2); tr(id, "使用中止", "#5F6B69", 0.2); }
-    else tr(id, "点検まで使わない", "#5F6B69");
+    if (checked && FLOOR2.closed[id]) { tr(id, FLOOR2.closed[id], "#C8402E", 0.55); tr(id, "使用中止", "#5F6B69", -0.55); }
+    else tr(id, "点検待ち", "#5F6B69");
   });
   if (h >= 0.01) tr("kitchen", "給食停止", "#5F6B69");
   if (nightNow) { const r = PLACES.hall, [u, v] = P(r.x + r.w - 0.6, r.y + 0.6, 0); tag(c, "子どもが眠る", u, v - L(0.2), "#4A57A6", "#fff", true); }
@@ -856,7 +877,7 @@ function drawMap(time) {
   const req = REQS.filter((r) => r.h <= h).map((r) => r.label);
   if (req.length) { const r = PLACES.office, [u, v] = P(r.x + 0.8, r.y + r.h - 0.6, 0); tag(c, `要請中：${req.join("・")}`, u, v - tagH(), "#4A57A6"); }
   // 備蓄倉庫：尽きた物の札
-  { const r = PLACES.storage; let [u, v] = P(r.x + 1.2, r.y + 4.6, 0); for (const k of STOCK_KEYS) if (sk[k].out) { tag(c, `${STOCK[k].label} 0`, u, v, "#C8402E"); v += tagH() * 1.12; } }
+  { const r = PLACES.storage; let [u, v] = P(r.x + 1.2, r.y + 6.2, 0); for (const k of STOCK_KEYS) if (sk[k].out) { tag(c, `${STOCK[k].label} 0`, u, v, "#C8402E"); v += tagH() * 1.12; } }
   // 「1階」「2階」「階段」の札
   for (const b of BLD) { const [u, v] = P(b.x, b.y, zOf(b.lv) + ISO.wall); tag(c, b.label, u - L(0.6), v - tagH(1.7) - L(0.6), "#1E2E48", "#fff", false, 1.7); }
   { const [u, v] = P((STAIR.x0 + STAIR.x1) / 2, STAIR.y1, ISO.lift / 2); tag(c, "階段", u + L(1.2), v - L(0.4), "rgba(255,255,255,0.92)", COL.text, false, 1.3); }
@@ -908,33 +929,41 @@ function updatePanel(force) {
   if (!force && Math.abs(S.h - lastPanel) < 0.05) return;
   lastPanel = S.h;
   const h = S.h;
-  $("clock").textContent = clockOf(h);
-  $("daynight").textContent = darkness(h) > 0.5 ? "夜・停電" : "昼・停電";
+  setText("clock", clockOf(h));
+  setText("daynight", darkness(h) > 0.5 ? "夜・停電" : "昼・停電");
   const s = st || staffAt(h);
   const kids = s.kids, total = kids.reduce((a, b) => a + b, 0);
-  $("v-kids").textContent = total;
-  $("v-kids-sub").textContent = `0〜2歳 ${kids[0] + kids[1] + kids[2]}・3〜5歳 ${kids[3] + kids[4] + kids[5]}`;
+  setText("v-kids", total);
+  setText("v-kids-sub", `0〜2歳 ${kids[0] + kids[1] + kids[2]}・3〜5歳 ${kids[3] + kids[4] + kids[5]}`);
   const lvS = s.care >= s.need ? "ok" : "bad";
   setRow("row-care", lvS);
-  $("v-care").textContent = s.care;
-  $("v-care-sub").textContent = `配置基準で必要 ${s.need} 名`;
-  $("v-staff").textContent = s.onsite;
-  $("v-staff-sub").textContent = `仮眠 ${s.rest}・電話や受付 ${s.task}`;
-  $("v-life").textContent = `電気 ×　水道 ${h >= 2.5 ? "×" : "○"}　電話 △`;
+  setText("v-care", s.care);
+  setText("v-care-sub", `配置基準で必要 ${s.need} 名`);
+  setText("v-staff", s.onsite);
+  setText("v-staff-sub", `仮眠 ${s.rest}・電話や受付 ${s.task}`);
+  setText("v-life", `電気 ×　水道 ${h >= 2.5 ? "×" : "○"}　電話 △`);
   const sk = stockAt(h);
   for (const k of STOCK_KEYS) {
     const o = sk[k];
     const lv = o.out ? "bad" : o.rate <= 0 ? "ok" : o.hours < 6 ? "bad" : o.hours < 24 ? "warn" : "ok";
     setRow(`row-${k}`, lv);
-    $(`v-${k}`).textContent = Math.round(o.left);
-    $(`v-${k}-sub`).textContent = o.out ? (REQS.some((r) => r.key === k && r.h <= h) ? "なくなった・要請中（届かない）" : "なくなった") : o.rate <= 0 ? (k === "water" || k === "toilet") && h < 2.5 ? "水道が使える" : "使う人がいない" : `残り約${Math.floor(o.hours)}時間分`;
+    setText(`v-${k}`, Math.round(o.left));
+    setText(`v-${k}-sub`, o.out ? (REQS.some((r) => r.key === k && r.h <= h) ? "なくなった・要請中（届かない）" : "なくなった") : o.rate <= 0 ? (k === "water" || k === "toilet") && h < 2.5 ? "水道が使える" : "使う人がいない" : `残り約${Math.floor(o.hours)}時間分`);
     drawSpark(k);
   }
   drawTimeline();
   updateControls();
 }
+/** 文字が変わったときだけ書き換える（書き換えると配置の計算がやり直しになるため） */
+function setText(el, v) {
+  if (typeof el === "string") el = $(el);
+  v = String(v);
+  if (el.textContent !== v) el.textContent = v;
+}
 function setRow(id, lv) {
   const r = $(id);
+  if (r.dataset.lv === lv) return;
+  r.dataset.lv = lv;
   r.classList.remove("lv-ok", "lv-warn", "lv-bad");
   r.classList.add(`lv-${lv}`);
   r.querySelector(".lv").textContent = LV[lv];
@@ -944,9 +973,12 @@ function setRow(id, lv) {
 function drawSpark(k) {
   const c = $(`sp-${k}`);
   if (!c) return;
-  const r = c.getBoundingClientRect();
+  const r = sizeOf(c);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  if (c.width !== Math.round(r.width * dpr)) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); }
+  const n0 = Math.round(S.h / DT);
+  if (c.width !== Math.round(r.width * dpr) || c.height !== Math.round(r.height * dpr)) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); c.dataset.n = ""; }
+  else if (c.dataset.n === String(n0)) return;   // 線が伸びていなければ描き直さない
+  c.dataset.n = String(n0);
   const g = c.getContext("2d"), w = c.width, hh = c.height;
   g.clearRect(0, 0, w, hh);
   const ser = SIM.series[k];
@@ -977,8 +1009,15 @@ const tl = $("timeline");
 const tctx = tl.getContext("2d");
 const TL = { pad: 14 };
 function tlX(h) { const w = tl.width / (view.dpr || 1); return TL.pad + (h / END_H) * (w - TL.pad * 2); }
+/** 線グラフと時間軸の大きさ（CSS ピクセル）。毎回測ると、数字を書き換えるたびに配置の計算がやり直しになって重いので、大きさが変わったときだけ測る */
+const SIZE = new Map();
+function sizeOf(el) {
+  let r = SIZE.get(el);
+  if (!r) { const b = el.getBoundingClientRect(); r = { width: b.width, height: b.height }; SIZE.set(el, r); }
+  return r;
+}
 function drawTimeline() {
-  const r = tl.getBoundingClientRect();
+  const r = sizeOf(tl);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   if (tl.width !== Math.round(r.width * dpr) || tl.height !== Math.round(r.height * dpr)) { tl.width = Math.round(r.width * dpr); tl.height = Math.round(r.height * dpr); }
   const g = tctx, w = r.width, hh = r.height;
@@ -1167,7 +1206,7 @@ function resetSettings() {
 function updateControls() {
   const b = $("btn-play");
   b.setAttribute("aria-label", S.playing ? "一時停止" : "再生");
-  b.querySelector(".lbl").textContent = S.playing ? "一時停止" : S.h >= END_H ? "おわり" : "再生";
+  setText(b.querySelector(".lbl"), S.playing ? "一時停止" : S.h >= END_H ? "おわり" : "再生");
   b.querySelector(".i-play").style.display = S.playing ? "none" : "";
   b.querySelector(".i-pause").style.display = S.playing ? "" : "none";
   b.disabled = S.h >= END_H;
@@ -1289,6 +1328,12 @@ function init() {
     c.addEventListener("pointerleave", () => tip(null));
   }
   addEventListener("resize", resize);
+  // パネルや時間軸の大きさが変わったら（ふりがなの切りかえなど）、線グラフと時間軸を測り直して描き直す
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => { SIZE.clear(); drawTimeline(); for (const k of STOCK_KEYS) drawSpark(k); });
+    ro.observe(tl);
+    for (const k of STOCK_KEYS) { const c = $(`sp-${k}`); if (c) ro.observe(c); }
+  }
   addEventListener("keydown", (e) => {
     if (S.view === "intro") { if (e.key === "Enter") { e.preventDefault(); start(); } return; }
     if (S.view === "basis") { if (e.key === "Escape") hideBasis(); return; }
@@ -1316,6 +1361,8 @@ function init() {
       const css = (b) => b && { left: c.left + b.l / d, top: c.top + b.t / d, right: c.left + b.r / d, bottom: c.top + b.b / d };
       return { map: { left: c.left, top: c.top, right: c.right, bottom: c.bottom }, b1: css(bldBox(BLD[0])), b2: css(bldBox(BLD[1])), ground: css(groundBox()), legend: css(legendBox) };
     },
+    /** 部屋の名前と札の位置（CSS ピクセル。見取り図の左上が 0） */
+    labels() { const d = view.dpr || 1; return LABELS.map((o) => ({ ...o, l: o.l / d, t: o.t / d, r: o.r / d, b: o.b / d })); },
     /** 階段：1階の中（廊下の奥）から上り、2階の廊下の端に着く */
     stairInside() {
       const b = BLD[0], f = BLD[1];
