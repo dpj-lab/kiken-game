@@ -11,7 +11,7 @@
   <meta property="og:locale" content="ja_JP">
   <meta property="og:site_name" content="DISASTER PREP JAPAN｜実践防災・あんしんラボ">
   <meta property="og:title" content="DISASTER PREP JAPAN｜実践防災・あんしんラボ">
-  <meta property="og:description" content="「知っている」を、「動ける」へ。体験して気づく、防災と安全の講義・研修。">
+  <meta property="og:description" content="学びを、守る力に。体験して気づく、防災と安全の講義・研修。">
   <meta property="og:url" content="https://dpj-lab.github.io/kiken-game/company.html">
   <meta property="og:image" content="https://dpj-lab.github.io/kiken-game/assets/og/series.jpg">
   <meta property="og:image:width" content="1200">
@@ -163,6 +163,12 @@ img.mk { display: block; flex-shrink: 0; }
 .sec { padding-top: 104px; padding-bottom: 104px; }
 .mission { background: var(--paper); position: relative; border-bottom: 1px solid var(--line-2); }
 .mission::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(to right, var(--navy-900) 66.6%, var(--gold) 66.6%); }
+.creed { text-align: center; padding-bottom: 72px; margin-bottom: 72px; border-bottom: 1px solid var(--line); }
+.creed .eyebrow { justify-content: center; }
+br.sp { display: none; }
+@media (max-width: 640px) { br.sp { display: inline; } .creed { padding-bottom: 56px; margin-bottom: 56px; } }
+.creed-t { font-family: var(--serif); font-size: clamp(28px, 4.4vw, 44px); line-height: 1.5; letter-spacing: .08em; color: var(--navy-900); }
+.creed-d { max-width: 44em; margin: 24px auto 0; font-size: 16px; line-height: 2.05; color: var(--ink-2); text-align: left; }
 .two { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: 48px; align-items: start; }
 .two .body { border-left: 1px solid var(--line); padding-left: 48px; display: grid; gap: 22px; color: var(--ink-2); font-size: 16.5px; line-height: 2.05; }
 
@@ -439,7 +445,7 @@ img.mk { display: block; flex-shrink: 0; }
       <div class="wrap hero-main">
         <div class="hero-copy">
           <p class="eyebrow">防災と安全の講義・研修</p>
-          <h1><span><span class="ph-w">「知っている」を、</span><span class="ph-w">「動ける」へ。</span></span><span><span class="ph-w">体験して気づく、</span><span class="ph-w">防災と安全の講義。</span></span></h1>
+          <h1><span><span class="ph-w">学びを、</span><span class="ph-w">守る力に。</span></span><span><span class="ph-w">体験して気づく、</span><span class="ph-w">防災と安全の講義。</span></span></h1>
           <div class="rule" aria-hidden="true"></div>
           <p class="lead">保育・教育を学ぶ学生、学校や地域の子どもと大人、施設で働く職員の方へ。自治体と施設運営の現場で働いてきた経験と、自社で開発した体験型の教材で、わかりやすく、明日からの行動につながる講義を届けます。</p>
           <div class="hero-act">
@@ -472,6 +478,11 @@ img.mk { display: block; flex-shrink: 0; }
     </section>
     <!-- 2. ミッション -->
     <section class="mission sec" id="mission">
+      <div class="wrap creed">
+        <p class="eyebrow">企業理念</p>
+        <p class="creed-t">知っているを、<br class="sp">動けるへ。</p>
+        <p class="creed-d">知っていることは、行動に変わってはじめて人を守る力になります。防災でも、子どもの安全でも、組織の運営でも、「知っている」で終わらせず、一人ひとりが自分で考え、動ける状態をつくること。新しい仕事に取り組むときも、迷ったときも、この言葉に立ち返ります。</p>
+      </div>
       <div class="wrap two">
         <div>
           <p class="eyebrow">ミッション</p>
