@@ -34,7 +34,7 @@
  * 講師がスクリーンに映す前提。文字は画面の大きさに合わせて伸び縮みし、
  * 1280×720・1920×1080・iPad 横でスクロールなしの1画面に収める */
 html, body { background: var(--bg); }
-html { font-size: clamp(12px, min(1.05vw, 1.95vh), 26px); }
+html { font-size: clamp(12px, min(1.15vw, 1.95vh), 28px); }
 body { overflow: hidden; }
 svg.ic { flex-shrink: 0; max-width: 48px; max-height: 48px; }
 
@@ -51,7 +51,7 @@ svg.ic { flex-shrink: 0; max-width: 48px; max-height: 48px; }
 .intro-ages { display: flex; flex-wrap: wrap; gap: 0.3rem 0.8rem; font-size: 0.85rem; color: var(--ink-2); }
 .intro-note { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.8rem 0 1.1rem; padding: 0.6rem 0.8rem; border-radius: var(--r-sm); background: var(--orange-soft); color: var(--orange-2); font-size: 0.88rem; }
 .intro-note > span { line-height: 1.6; }
-.intro-keys { margin-top: 0.8rem; font-size: 0.8rem; color: var(--ink-3); text-align: center; }
+.intro-keys { margin-top: 0.8rem; font-size: 0.86rem; color: var(--ink-3); text-align: center; }
 html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-height: var(--lh); }
 
 /* ---------- 画面の骨組み ---------- */
@@ -87,38 +87,38 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
 .callout.kind-good { border-left-color: var(--green-2); }
 .callout.kind-supply { border-left-color: var(--indigo); }
 .co-top { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.3rem; }
-.co-kind { padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: var(--card-soft); color: var(--ink-2); }
+.co-kind { padding: 0.1rem 0.6rem; border-radius: 999px; font-size: 0.82rem; font-weight: 700; background: var(--card-soft); color: var(--ink-2); }
 .kind-warn .co-kind { background: #FDF1D6; color: #8A5B00; }
 .kind-bad .co-kind { background: var(--red); color: #fff; }
 .kind-good .co-kind { background: var(--green-soft); color: var(--green); }
 .kind-supply .co-kind { background: #E7E9F6; color: var(--indigo); }
 .co-clock { font-weight: 700; color: var(--navy); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
-.co-count { margin-left: auto; font-size: 0.72rem; color: var(--ink-3); }
+.co-count { margin-left: auto; font-size: 0.8rem; color: var(--ink-3); }
 .co-close { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%; background: transparent; color: var(--ink-3); }
 .co-close:hover { background: var(--card-soft); }
 .co-title { margin: 0.1rem 0 0.35rem; font-size: 1.3rem; line-height: 1.35; color: var(--ink); }
 .co-body { font-size: 0.98rem; line-height: 1.65; color: var(--ink); }
 .co-point { display: flex; gap: 0.45rem; align-items: flex-start; margin-top: 0.55rem; padding: 0.5rem 0.65rem; border-radius: var(--r-sm); background: var(--card-soft); font-size: 0.9rem; line-height: 1.6; color: var(--ink-2); }
-.co-point b { flex: none; color: var(--green-2); font-size: 0.78rem; padding-top: 0.15em; }
+.co-point b { flex: none; color: var(--green-2); font-size: 0.84rem; padding-top: 0.15em; }
 .callout .btn { margin-top: 0.7rem; width: 100%; min-height: 46px; }
 
 /* ---------- 数字のパネル ---------- */
-.panel { display: flex; flex-direction: column; gap: 0.3rem; padding: 0.55rem 0.6rem; overflow: auto; }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "k lv v" "sub sub v" "sp sp sp"; align-items: center; column-gap: 0.55rem; row-gap: 0.1rem; padding: 0.3rem 0.6rem; border-radius: var(--r-sm); background: var(--card-soft); border-left: 4px solid transparent; }
-.row .k { grid-area: k; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.92rem; color: var(--ink-2); font-weight: 700; min-width: 0; white-space: nowrap; }
+.panel { display: flex; flex-direction: column; gap: 0.25rem; padding: 0.55rem 0.6rem; overflow: auto; font-size: clamp(1rem, 1.85vh, 1.3rem); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "k lv v" "sub sub v" "sp sp sp"; align-items: center; column-gap: 0.55rem; row-gap: 0.05rem; padding: 0.28rem 0.6rem; border-radius: var(--r-sm); background: var(--card-soft); border-left: 4px solid transparent; }
+.row .k { grid-area: k; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.92em; color: var(--ink-2); font-weight: 700; min-width: 0; white-space: nowrap; }
 .row .k svg.ic { width: 1.05em; height: 1.05em; color: var(--green-2); }
-.row .v { grid-area: v; justify-self: end; display: inline-flex; align-items: baseline; gap: 0.2rem; font-size: 0.9rem; font-weight: 700; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.row .v b { font-size: max(2.15rem, 32px); line-height: 1; letter-spacing: -0.01em; color: var(--ink); }
+.row .v { grid-area: v; justify-self: end; display: inline-flex; align-items: baseline; gap: 0.2rem; font-size: 0.9em; font-weight: 700; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.row .v b { font-size: max(2.15em, 32px); line-height: 1; letter-spacing: -0.01em; color: var(--ink); }
 .lv-bad .v b { color: var(--red); }
-.row .sub { grid-area: sub; font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; color: var(--ink-3); white-space: nowrap; }
-.row .lv { grid-area: lv; justify-self: end; align-self: center; }
-.lv { white-space: nowrap; font-style: normal; font-size: 0.78rem; font-weight: 700; padding: 0.05rem 0.5rem; border-radius: 999px; }
+.row .sub { grid-area: sub; font-size: 0.86em; overflow: hidden; text-overflow: ellipsis; color: var(--ink-3); white-space: nowrap; }
+.row .lv { grid-area: lv; justify-self: end; align-self: center; font-size: 0.84em; }
+.lv { white-space: nowrap; font-style: normal; font-size: 0.84rem; font-weight: 700; padding: 0.05rem 0.5rem; border-radius: 999px; }
 .lv-ok { border-left-color: var(--green-2); } .lv-ok .lv { background: var(--green-soft); color: var(--green); }
 .lv-warn { border-left-color: var(--amber); } .lv-warn .lv { background: #FDF1D6; color: #8A5B00; }
 .lv-bad { border-left-color: var(--red); background: var(--red-soft); } .lv-bad .lv { background: var(--red); color: #fff; }
-.row canvas { grid-area: sp; width: 100%; height: 1.4rem; display: block; margin-top: 0.1rem; }
-.row-life { font-size: 0.9rem; color: var(--ink-2); font-weight: 700; background: transparent; padding: 0.15rem 0.55rem; }
-.panel-h { font-size: 0.82rem; font-weight: 700; letter-spacing: 0.06em; color: var(--green-2); margin: 0.2rem 0 0; }
+.row canvas { grid-area: sp; width: 100%; height: 1.15rem; display: block; margin-top: 0.1rem; }
+.row-life { font-size: 0.9em; color: var(--ink-2); font-weight: 700; background: transparent; padding: 0.15rem 0.55rem; }
+.panel-h { font-size: 0.88em; font-weight: 700; letter-spacing: 0.06em; color: var(--green-2); margin: 0.2rem 0 0; }
 
 /* ---------- 時間軸 ---------- */
 .tl-wrap { padding: 0.3rem 0.4rem; }
@@ -167,7 +167,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
 .rs-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
 .rs-actions .btn { flex: 1 1 11rem; }
 .link-basis { display: table; margin: 0.5rem auto 0; padding: 0.3rem 0.5rem; color: var(--green); text-decoration: underline; font-size: 0.85rem; }
-.rs-note { margin-top: 0.7rem !important; font-size: 0.78rem; color: var(--ink-3); line-height: 1.6; }
+.rs-note { margin-top: 0.7rem !important; font-size: 0.84rem; color: var(--ink-3); line-height: 1.6; }
 
 /* ---------- 数字の根拠 ---------- */
 .panel-foot { margin-top: auto; padding-top: 0.3rem; }
@@ -197,7 +197,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
 .st-in input:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(31, 92, 75, 0.18); }
 .st-in input[aria-invalid="true"] { border-color: var(--red); background: var(--red-soft); }
 .st-in em { font-style: normal; font-size: 0.8rem; color: var(--ink-3); flex: 0 0 2.4em; }
-.st-msg { font-size: 0.74rem; color: var(--red); font-weight: 700; min-height: 0; }
+.st-msg { font-size: 0.8rem; color: var(--red); font-weight: 700; min-height: 0; }
 .st-hint { margin: 0.7rem 0 0 !important; padding: 0.55rem 0.75rem; border-radius: var(--r-sm); background: var(--card-soft); font-size: 0.8rem; color: var(--ink-2); line-height: 1.65; }
 .st-error { margin: 0.6rem 0 0 !important; padding: 0.45rem 0.7rem; border-radius: var(--r-sm); background: var(--red-soft); color: var(--red); font-size: 0.85rem; font-weight: 700; }
 .st-card .rs-actions { margin-top: 0.9rem; }
@@ -213,7 +213,7 @@ html.furi-on .sim-card p, html.furi-on .co-body, html.furi-on .co-point { line-h
 .bs-value { font-size: 0.92rem; color: var(--ink); line-height: 1.6; }
 .bs-src { grid-column: 2; font-size: 0.8rem; color: var(--ink-3); line-height: 1.6; }
 .bs-src a { color: var(--green); text-decoration: underline; overflow-wrap: anywhere; }
-.bs-badge { display: inline-block; font-size: 0.72rem; font-weight: 700; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--green-soft); color: var(--green); }
+.bs-badge { display: inline-block; font-size: 0.8rem; font-weight: 700; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--green-soft); color: var(--green); }
 .bs-badge.assume { background: #EEEBE4; color: #5E5A50; }
 @media (max-width: 600px) { .bs-list li { grid-template-columns: 1fr; } .bs-src { grid-column: 1; } }
 

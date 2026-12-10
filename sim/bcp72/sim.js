@@ -312,7 +312,8 @@ function placeCallout(e) {
   const m = 12;
   const dpr = view.dpr || 1;
   const toCss = (b) => b && { l: b.l / dpr, t: b.t / dpr, r: b.r / dpr, b: b.b / dpr };
-  const box = toCss(placeBox(e.at));
+  // 出来事の場所（カードの枠と見取り図のずれを見込んで、まわりに 4px のゆとり）
+  const pb = toCss(placeBox(e.at)), box = pb && { l: pb.l - 4, t: pb.t - 4, r: pb.r + 4, b: pb.b + 4 };
   const blds = BLD.map((b) => toCss(bldBox(b)));
   const area = (p, q) => Math.max(0, Math.min(p.r, q.r) - Math.max(p.l, q.l)) * Math.max(0, Math.min(p.b, q.b) - Math.max(p.t, q.t));
   const corners = [["right", "top"], ["left", "bottom"], ["left", "top"], ["right", "bottom"]];
@@ -327,7 +328,8 @@ function placeCallout(e) {
       const l = cn[0] === "left" ? m : wrap.width - cw - m, t = cn[1] === "top" ? m : wrap.height - ch - m;
       const rc = { l, t, r: l + cw, b: t + ch };
       const on = box ? area(rc, box) : 0;
-      const score = on * 100 + blds.reduce((sum, b) => sum + area(rc, b), 0);
+      // 出来事の場所にかからないことを最優先にし、そのうえで建物にかかる面積が小さい角
+      const score = (on > 0 ? 1e9 + on : 0) + blds.reduce((sum, b) => sum + area(rc, b), 0);
       if (score < best - 1) { best = score; pick = cn; hit = on; }
     }
     if (!hit) break;
@@ -361,6 +363,11 @@ const rawY = (x, y, z) => (y * CA - x * SA) * ISO.t - z;
 /** 見取り図の座標 (x, y, 高さ z) → 画面のピクセル */
 const P = (x, y, z = 0) => [view.ox + rawX(x, y) * view.s, view.oy + rawY(x, y, z) * view.s];
 const L = (n) => n * view.s;
+/** 見取り図の文字：1目盛りに合わせた大きさの TXT 倍。小さい画面でも MIN_PX（CSS の px）より小さくしない */
+const TXT = 1.2, MIN_PX = 7;
+const FS = (size, min = MIN_PX) => Math.max(L(size * TXT), min * (view.dpr || 1));
+/** 札の高さ（画面のピクセル） */
+const tagH = (size = 1.45) => FS(size) * 1.6;
 /** 手前ほど大きい（左手前から見ている） */
 const depth = (x, y) => y * CA - x * SA;
 
@@ -375,7 +382,7 @@ function resize() {
   // 画面に収める範囲：敷地・園庭・門と、1階・2階の箱（壁の上に置く「1階」「2階」の札まで）
   const pts = [];
   const box = (x, y, w, h, z0, z1) => { for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) pts.push([px, py, z0], [px, py, z1]); };
-  for (const b of BLD) box(b.x, b.y, b.w, b.h, zOf(b.lv) - ISO.slab, zOf(b.lv) + ISO.wall + 3.2);
+  for (const b of BLD) box(b.x, b.y, b.w, b.h, zOf(b.lv) - ISO.slab, zOf(b.lv) + ISO.wall + 3.9);
   box(2, 2, 60, 56, 0, 0);
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const [x, y, z] of pts) { const u = rawX(x, y), v = rawY(x, y, z); x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
@@ -604,26 +611,28 @@ function storageShed(c) {
 }
 
 /* ---------- 文字と札 ---------- */
-function text(c, s, px, py, color, size, align = "left", weight = 500, halo = null) {
-  c.font = `${weight} ${L(size)}px "Noto Sans JP", sans-serif`;
+function text(c, s, px, py, color, size, align = "left", weight = 500, halo = null, min = MIN_PX) {
+  const fs = FS(size, min);
+  c.font = `${weight} ${fs}px "Noto Sans JP", sans-serif`;
   c.fillStyle = color; c.textAlign = align; c.textBaseline = "alphabetic";
-  if (halo) { c.lineJoin = "round"; c.lineWidth = L(0.55); c.strokeStyle = halo; c.strokeText(s, px, py); }
+  if (halo) { c.lineJoin = "round"; c.lineWidth = fs * 0.37; c.strokeStyle = halo; c.strokeText(s, px, py); }
   c.fillText(s, px, py);
   c.textAlign = "left";
 }
 /** 札（角の丸い帯）。(px, py) は左上。right なら右上 */
 function tag(c, s, px, py, bg, fg = "#fff", right = false, size = 1.45) {
-  c.font = `700 ${L(size)}px "Noto Sans JP", sans-serif`;
-  const w = c.measureText(s).width + L(size * 0.95), hh = L(size * 1.6);
+  const fs = FS(size);
+  c.font = `700 ${fs}px "Noto Sans JP", sans-serif`;
+  const w = c.measureText(s).width + fs * 0.95, hh = fs * 1.6;
   if (right) px -= w;
   rr(c, px, py, w, hh, hh / 2); c.fillStyle = bg; c.fill();
-  c.fillStyle = fg; c.textBaseline = "middle"; c.fillText(s, px + L(size * 0.48), py + hh * 0.53);
+  c.fillStyle = fg; c.textBaseline = "middle"; c.fillText(s, px + fs * 0.48, py + hh * 0.53);
   return w;
 }
 /** 部屋の名前（床の奥の左） */
 function roomName(c, r) {
   const [u, v] = P(r.x + 0.9, r.y + 0.6, zOf(r.lv));
-  text(c, r.label, u, v + L(1.7), COL.text, 1.5, "left", 700, "rgba(255,255,255,0.9)");
+  text(c, r.label, u, v + Math.max(L(1.7), FS(1.5) * 1.05), COL.text, 1.5, "left", 700, "rgba(255,255,255,0.9)");
 }
 
 /* 人の見た目（s：大きさ、body：服、apron：エプロン、hat：帽子、cap：白い帽子、hair：髪） */
@@ -736,7 +745,7 @@ function drawAgent(c, a, time, nightNow, sk, h) {
     person(c, px, py, LOOK.parent);
   } else if (a.state === "rest" && !moving) {
     sleeper(c, px, py, 1.15, "#9AA3A0");
-    text(c, "z", px + L(1.45), py - L(0.9), "#5E6866", 1.0, "center", 700);
+    text(c, "z", px + L(1.45), py - L(0.9), "#5E6866", 1.0 / TXT, "center", 700, null, 0);
   } else {
     person(c, px, py, LOOK[a.s.role] || LOOK.office);
     if (a.s.id === "cook1" && carrying(h) === "hall" && moving && sk.water.left > 0) {
@@ -832,8 +841,9 @@ function drawMap(time) {
   /** 部屋の真ん中に札（row：0＝真ん中、-1＝ひとつ上、1＝ひとつ下） */
   const tr = (id, s, bg, row = 0) => {
     const r = PLACES[id], [u, v] = P(r.x + r.w / 2, r.y + r.h / 2, zOf(r.lv));
-    c.font = `700 ${L(1.45)}px "Noto Sans JP", sans-serif`;
-    return tag(c, s, u - (c.measureText(s).width + L(1.38)) / 2, v - L(1.16) + row * L(2.7), bg);
+    const fs = FS(1.45), hh = tagH();
+    c.font = `700 ${fs}px "Noto Sans JP", sans-serif`;
+    return tag(c, s, u - (c.measureText(s).width + fs * 0.95) / 2, v - hh / 2 + row * hh * 1.16, bg);
   };
   SECOND.forEach((id) => {
     if (!closed2(id, h)) return;
@@ -844,11 +854,11 @@ function drawMap(time) {
   if (nightNow) { const r = PLACES.hall, [u, v] = P(r.x + r.w - 0.6, r.y + 0.6, 0); tag(c, "子どもが眠る", u, v - L(0.2), "#4A57A6", "#fff", true); }
   // 要請中：なくなって区へ要請したもの（72時間のあいだ届かない）
   const req = REQS.filter((r) => r.h <= h).map((r) => r.label);
-  if (req.length) { const r = PLACES.office, [u, v] = P(r.x + 0.8, r.y + r.h - 0.6, 0); tag(c, `要請中：${req.join("・")}`, u, v - L(2.3), "#4A57A6"); }
+  if (req.length) { const r = PLACES.office, [u, v] = P(r.x + 0.8, r.y + r.h - 0.6, 0); tag(c, `要請中：${req.join("・")}`, u, v - tagH(), "#4A57A6"); }
   // 備蓄倉庫：尽きた物の札
-  { const r = PLACES.storage; let [u, v] = P(r.x + 1.2, r.y + 4.6, 0); for (const k of STOCK_KEYS) if (sk[k].out) { tag(c, `${STOCK[k].label} 0`, u, v, "#C8402E"); v += L(2.6); } }
+  { const r = PLACES.storage; let [u, v] = P(r.x + 1.2, r.y + 4.6, 0); for (const k of STOCK_KEYS) if (sk[k].out) { tag(c, `${STOCK[k].label} 0`, u, v, "#C8402E"); v += tagH() * 1.12; } }
   // 「1階」「2階」「階段」の札
-  for (const b of BLD) { const [u, v] = P(b.x, b.y, zOf(b.lv) + ISO.wall); tag(c, b.label, u - L(0.6), v - L(3.3), "#1E2E48", "#fff", false, 1.7); }
+  for (const b of BLD) { const [u, v] = P(b.x, b.y, zOf(b.lv) + ISO.wall); tag(c, b.label, u - L(0.6), v - tagH(1.7) - L(0.6), "#1E2E48", "#fff", false, 1.7); }
   { const [u, v] = P((STAIR.x0 + STAIR.x1) / 2, STAIR.y1, ISO.lift / 2); tag(c, "階段", u + L(1.2), v - L(0.4), "rgba(255,255,255,0.92)", COL.text, false, 1.3); }
   legend(c);
 }
@@ -856,7 +866,7 @@ function drawMap(time) {
 let legendBox = null;
 /** 凡例：画面の右下（ふたつの箱のすきま） */
 function legend(c) {
-  const k = view.s * 0.92, u = (n) => n * k;
+  const k = view.s * 0.92 * 1.12, u = (n) => n * k;
   const rows = [
     [LOOK.infant, "子ども 0〜2歳（赤い帽子・黄色）"],
     [LOOK.child, "子ども 3〜5歳（赤い帽子・水色）"],
@@ -987,11 +997,11 @@ function drawTimeline() {
   rr(g, x(0), barY - barH / 2, Math.max(barH, x(S.h) - x(0)), barH, barH / 2);
   g.fillStyle = "rgba(46,107,96,0.28)"; g.fill();
   // 日付の区切り（0:00）
-  g.font = `700 ${Math.max(11, hh * 0.2)}px "Noto Sans JP", sans-serif`; g.textBaseline = "alphabetic";
+  g.font = `700 ${Math.max(12.5, hh * 0.24)}px "Noto Sans JP", sans-serif`; g.textBaseline = "alphabetic";
   for (let d = 0; d < 4; d++) {
     const h0 = d === 0 ? 0 : 13.5 + (d - 1) * 24;
     g.fillStyle = "#75807D"; g.textAlign = "left";
-    g.fillText(`${d + 1}日目`, x(h0) + 3, hh * 0.28);
+    g.fillText(`${d + 1}日目`, x(h0) + 3, hh * 0.3);
     if (d) { g.fillStyle = "#CFCAC0"; g.fillRect(x(h0), hh * 0.08, 1, hh * 0.84); }
   }
   // 出来事の印

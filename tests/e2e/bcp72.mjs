@@ -101,6 +101,8 @@ for (const [name, vp, furi] of FIT) {
   const hits = (p, q) => !(p.right <= q.left || p.left >= q.right || p.bottom <= q.top || p.top >= q.bottom);
   R.ok(`${name}：見取り図の1階・2階・敷地が画面に収まり、凡例が重ならない`, inside(lay.b1) && inside(lay.b2) && inside(lay.ground) && lay.legend && ![lay.b1, lay.b2, lay.ground].some((b) => hits(lay.legend, b)), JSON.stringify(lay));
   { const r = (lay.b1.right - lay.b1.left) / (lay.map.right - lay.map.left); R.ok(`${name}：1階の箱が大きく描かれる（見取り図の幅の57%以上）`, r >= 0.57, r.toFixed(3)); }
+  { const o = await page.evaluate(() => { const q = document.querySelector(".panel"); return getComputedStyle(q).overflowY === "visible" || q.scrollHeight - q.clientHeight; });
+    R.ok(`${name}：右の数字のパネルがスクロールなしで収まる（「数字の根拠」まで見える）`, o === true || o <= 1, String(o)); }
   R.ok(`${name}：2階は1階の右上に描く`, lay.b2.left > lay.b1.left && lay.b2.top < lay.b1.top, JSON.stringify([lay.b1, lay.b2]));
   const n = await page.evaluate(() => window.__bcp.events.length);
   const overlap = [];
