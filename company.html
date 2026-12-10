@@ -59,7 +59,6 @@
   --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px);
   --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
   --head: 68px;
-  --mark-sub: #6F8E87; --mark-hole: #FFFFFF;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scroll-padding-top: calc(var(--head) + 12px); -webkit-text-size-adjust: 100%; }
@@ -105,7 +104,7 @@ svg { flex-shrink: 0; }
 }
 .head-in { height: var(--head); display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--green); min-width: 0; }
-.brand svg { width: 34px; height: 38px; }
+.brand img { width: 40px; height: 40px; display: block; flex-shrink: 0; }
 .brand-t { display: flex; flex-direction: column; line-height: 1.3; min-width: 0; }
 .brand-t b { font-size: 13.5px; letter-spacing: .16em; white-space: nowrap; color: var(--navy); }
 .brand-t span { font-size: 12px; color: var(--ink-3); white-space: nowrap; letter-spacing: .08em; }
@@ -224,15 +223,12 @@ svg { flex-shrink: 0; }
 .career li:last-child span { color: var(--navy); font-weight: 700; }
 
 /* ご依頼にあたって */
-.rules { margin-top: 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.rules > li { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 26px 28px; }
-.rules .ico { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line-2); color: var(--green); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px; }
-.rules .ico svg { width: 20px; height: 20px; }
-.rules h3 { font-family: var(--serif); font-weight: 600; font-size: 17.5px; color: var(--navy); margin-bottom: 8px; line-height: 1.55; letter-spacing: .04em; }
-.rules p { font-size: 15px; line-height: 1.9; color: var(--ink-2); }
-.roles { margin-top: 4px; display: grid; }
-.roles li { font-size: 14.5px; line-height: 1.85; color: var(--ink-2); padding: 12px 0; border-top: 1px solid var(--line); }
-.roles b { display: block; color: var(--navy); }
+.rules { margin-top: 24px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line); }
+.rules > li { display: flex; align-items: center; gap: 14px; padding: 20px 20px 20px 0; font-weight: 700; font-size: 15.5px; line-height: 1.6; color: var(--navy); }
+.rules > li + li { border-left: 1px solid var(--line); padding-left: 20px; }
+.rules .ico { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line-2); color: var(--green); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.rules .ico svg { width: 18px; height: 18px; }
+.policy-note { margin-top: 14px; font-size: 14.5px; color: var(--ink-3); }
 
 /* お問い合わせ */
 .contact .card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px 52px; padding: 52px 56px; background: var(--navy); border-color: var(--navy); color: #fff; box-shadow: var(--shadow-lg); }
@@ -263,10 +259,10 @@ svg { flex-shrink: 0; }
 .pp-date { margin-top: 12px; font-size: 13px; color: var(--ink-3); }
 
 /* フッター */
-.foot { margin-top: 104px; background: var(--navy-2); color: rgba(255, 255, 255, .82); padding-top: 56px; padding-bottom: calc(40px + var(--sb)); --mark-sub: #8FA3BF; --mark-hole: #172338; }
+.foot { margin-top: 104px; background: var(--navy-2); color: rgba(255, 255, 255, .82); padding-top: 56px; padding-bottom: calc(40px + var(--sb)); }
 .foot-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px 40px; padding-bottom: 32px; border-bottom: 1px solid rgba(255, 255, 255, .16); }
 .foot .brand { color: #fff; }
-.foot .brand svg { width: 38px; height: 42px; }
+.foot .brand img { width: 44px; height: 44px; }
 .foot .brand-t b { color: #fff; }
 .foot .brand-t span { color: rgba(255, 255, 255, .7); }
 .foot dl { margin: 18px 0 0; display: grid; gap: 6px; font-size: 14px; }
@@ -301,6 +297,8 @@ svg { flex-shrink: 0; }
   .mission .card, .svc-top, .svc.rev .svc-top, .prof, .contact .card { grid-template-columns: 1fr; }
   .svc-fig .ph.game { aspect-ratio: 1 / 1; max-height: none; max-width: 460px; margin-left: 0; }
   .items.c3, .views, .rules { grid-template-columns: 1fr; }
+  .rules > li, .rules > li + li { padding: 16px 0; border-left: 0; }
+  .rules > li + li { border-top: 1px solid var(--line); }
   .channels { grid-template-columns: 1fr 1fr; }
   .channels li { padding-left: 20px; }
   .channels li:nth-child(odd) { padding-left: 0; border-left: 0; }
@@ -331,22 +329,9 @@ svg { flex-shrink: 0; }
   </style>
 </head>
 <body>
-  <!-- ロゴとアイコン（色は currentColor と --mark-sub / --mark-hole で切り替える） -->
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <!-- アイコン（線画） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <defs>
-      <g id="dpj-mark" fill="none">
-        <path d="M60 4 L62.3 14.2 L68.8 9.2 L64.5 16.5 L74 18.8 L64.5 21.1 L68.8 28.4 L62.3 23.4 L60 33.6 L57.7 23.4 L51.2 28.4 L55.5 21.1 L46 18.8 L55.5 16.5 L51.2 9.2 L57.7 14.2 Z" fill="currentColor"/>
-        <circle cx="60" cy="18.8" r="2.2" style="fill:var(--mark-hole)"/>
-        <path d="M22 21 H44 M76 21 H98 V56 M98 84 V117 H22 V84 M22 56 V21" stroke="currentColor" stroke-width="1.8" stroke-linecap="square"/>
-        <path d="M27 26 H43 M77 26 H93 V56 M93 84 V112 H27 V84 M27 56 V26 M31 37 V31 H37 M83 31 H89 V37 M31 101 V107 H37 M83 107 H89 V101" style="stroke:var(--mark-sub)" stroke-width="1.1" stroke-linecap="square"/>
-        <path d="M12 65 H25 M12 75 H25 M95 65 H108 M95 75 H108 M39 123 H53 M67 123 H81" style="stroke:var(--mark-sub)" stroke-width="1.4"/>
-        <path d="M6 70 H25 M95 70 H114" stroke="currentColor" stroke-width="1.7"/>
-        <g style="fill:var(--mark-sub)"><circle cx="35" cy="98" r="1.3"/><circle cx="85" cy="98" r="1.3"/><circle cx="17" cy="59.5" r="1.4"/><circle cx="17" cy="80.5" r="1.4"/><circle cx="103" cy="59.5" r="1.4"/><circle cx="103" cy="80.5" r="1.4"/><circle cx="60" cy="123" r="2.2"/></g>
-        <path d="M60 35 C52 42 42 43 37 41 C34 47 36 51 36 56 V75 C36 92 49 101 60 107 C71 101 84 92 84 75 V56 C84 51 86 47 83 41 C78 43 68 42 60 35 Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M60 40 C53.5 45.8 45 46.5 40.5 45 C38.5 49.5 40 53 40 57 V74.5 C40 89 51 96.5 60 101.8 C69 96.5 80 89 80 74.5 V57 C80 53 81.5 49.5 79.5 45 C75 46.5 66.5 45.8 60 40 Z" style="stroke:var(--mark-sub)" stroke-width="1.1" stroke-linejoin="round"/>
-        <g fill="currentColor" font-family="Georgia, 'Times New Roman', serif" font-weight="600" text-anchor="middle">
-          <text x="48.5" y="81" font-size="30">D</text><text x="58.5" y="79" font-size="37">P</text><text x="72" y="86" font-size="33">J</text>
-        </g>
       </g>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
       <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
@@ -364,7 +349,7 @@ svg { flex-shrink: 0; }
   <header class="head" id="head">
     <div class="wrap head-in">
       <a class="brand" href="#top" aria-label="DISASTER PREP JAPAN　ページの先頭へ">
-        <svg width="34" height="38" viewBox="0 0 120 132" aria-hidden="true"><use href="#dpj-mark"/></svg>
+        <img src="assets/brand/logo-3d-160.png" alt="" width="40" height="40">
         <span class="brand-t"><b>DISASTER PREP JAPAN</b><span>実践防災・あんしんラボ</span></span>
       </a>
       <nav class="gnav" aria-label="メインナビゲーション">
@@ -544,7 +529,7 @@ svg { flex-shrink: 0; }
             <div>
               <span class="item-no">03-B</span>
               <h4>指導検査への備え・制度対応・こども性暴力防止法（日本版DBS）の体制づくり支援</h4>
-              <p>職員研修から運用の定着まで伴走します。自治体側の審査・検査の視点と法人本部の実務の双方を踏まえ、納得感のある体制づくりを支援します。補助金の申請や就業規則の作成は、法人ご自身と専門家が行います（<a href="#policy">ご支援の範囲</a>）。</p>
+              <p>職員研修から運用の定着まで伴走します。自治体側の審査・検査の視点と法人本部の実務の双方を踏まえ、納得感のある体制づくりを支援します。補助金の申請や就業規則の作成は、法人ご自身と専門家が行います。</p>
             </div>
             <div>
               <span class="item-no">03-C</span>
@@ -638,28 +623,12 @@ svg { flex-shrink: 0; }
       <div class="wrap">
         <p class="eyebrow">ご依頼にあたって</p>
         <h2 class="h2">安心してご相談いただくために</h2>
-        <p class="sub">行政と法人、両方の経験を生かすからこそ、守ることと、お引き受けする範囲を明確にしています。</p>
         <ul class="rules">
-          <li>
-            <span class="ico"><svg width="22" height="22" aria-hidden="true"><use href="#i-lock"/></svg></span>
-            <h3>守秘義務を守ります</h3>
-            <p>これまでの勤務先（自治体・法人）で職務上知り得た情報を、発信やご支援に用いることはありません。発信やご提案は、公開されている資料と一般的な知見にもとづいて行います。ご相談いただいた内容も、外部に漏らすことはありません。</p>
-          </li>
-          <li>
-            <span class="ico"><svg width="22" height="22" aria-hidden="true"><use href="#i-hand"/></svg></span>
-            <h3>行政への働きかけは行いません</h3>
-            <p>審査・検査の視点を踏まえた準備は支援しますが、補助金の採択や検査の結果について、行政機関への働きかけや仲介は一切行いません。</p>
-          </li>
-          <li>
-            <span class="ico"><svg width="22" height="22" aria-hidden="true"><use href="#i-people"/></svg></span>
-            <h3>専門家と役割を分けます</h3>
-            <ul class="roles">
-              <li><b>補助金・加算</b>仕組みや要件の解説と、申請に向けた体制づくりの助言を行います。申請書類の作成と提出は、法人ご自身（または行政書士）が行います。</li>
-              <li><b>就業規則などの規程</b>見直しが必要な点の整理と、職員研修を行います。就業規則の作成・変更は、法人がご契約の社会保険労務士が行います。</li>
-              <li><b>法律の判断</b>個別の事案の法的な判断が必要な場合は、弁護士へのご相談をおすすめします。</li>
-            </ul>
-          </li>
+          <li><span class="ico"><svg width="18" height="18" aria-hidden="true"><use href="#i-lock"/></svg></span><span>守秘義務を守ります</span></li>
+          <li><span class="ico"><svg width="18" height="18" aria-hidden="true"><use href="#i-hand"/></svg></span><span>行政への働きかけは行いません</span></li>
+          <li><span class="ico"><svg width="18" height="18" aria-hidden="true"><use href="#i-people"/></svg></span><span>専門家と役割を分けて対応します</span></li>
         </ul>
+        <p class="policy-note">ご支援の範囲は、ご相談の際に詳しくご説明します。</p>
       </div>
     </section>
 
@@ -713,7 +682,7 @@ svg { flex-shrink: 0; }
       <div class="foot-top">
         <div>
           <a class="brand" href="#top" aria-label="DISASTER PREP JAPAN　ページの先頭へ">
-            <svg width="38" height="42" viewBox="0 0 120 132" aria-hidden="true"><use href="#dpj-mark"/></svg>
+            <img src="assets/brand/logo-3d-dark-160.png" alt="" width="44" height="44">
             <span class="brand-t"><b>DISASTER PREP JAPAN</b><span>実践防災・あんしんラボ</span></span>
           </a>
           <dl>
