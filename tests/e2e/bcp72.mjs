@@ -94,6 +94,16 @@ for (const [name, vp, furi] of FIT) {
   R.ok(`${name}：自分の園の数字「もどる」ではじめの画面へ`, await page.evaluate(() => window.__bcp.state.view === "intro" && document.getElementById("settings-screen").hidden));
   await page.click("#btn-start");
   await page.waitForFunction(() => window.__bcp.state.shown === 0 && !document.getElementById("callout").hidden);
+  // 立体の見取り図：1階・2階の箱と敷地が canvas の中に収まり、凡例が建物・敷地にかぶらない
+  await page.waitForTimeout(100);
+  const lay = await page.evaluate(() => window.__bcp.layout());
+  const inside = (b) => b.left >= lay.map.left - 1 && b.right <= lay.map.right + 1 && b.top >= lay.map.top - 1 && b.bottom <= lay.map.bottom + 1;
+  const hits = (p, q) => !(p.right <= q.left || p.left >= q.right || p.bottom <= q.top || p.top >= q.bottom);
+  R.ok(`${name}：見取り図の1階・2階・敷地が画面に収まり、凡例が重ならない`, inside(lay.b1) && inside(lay.b2) && inside(lay.ground) && lay.legend && ![lay.b1, lay.b2, lay.ground].some((b) => hits(lay.legend, b)), JSON.stringify(lay));
+  { const r = (lay.b1.right - lay.b1.left) / (lay.map.right - lay.map.left); R.ok(`${name}：1階の箱が大きく描かれる（見取り図の幅の57%以上）`, r >= 0.57, r.toFixed(3)); }
+  { const o = await page.evaluate(() => { const q = document.querySelector(".panel"); return getComputedStyle(q).overflowY === "visible" || q.scrollHeight - q.clientHeight; });
+    R.ok(`${name}：右の数字のパネルがスクロールなしで収まる（「数字の根拠」まで見える）`, o === true || o <= 1, String(o)); }
+  R.ok(`${name}：2階は1階の右上に描く`, lay.b2.left > lay.b1.left && lay.b2.top < lay.b1.top, JSON.stringify([lay.b1, lay.b2]));
   const n = await page.evaluate(() => window.__bcp.events.length);
   const overlap = [];
   for (let i = 0; i < n; i++) {
@@ -133,6 +143,8 @@ for (const [name, vp, dev] of NARROW) {
   await page.click("#btn-start");
   const c = await page.evaluate(CHECK, "body");
   R.ok(`${name}：横スクロールなし`, c.scrollX <= 0, `${c.scrollX}px`);
+  const wide = await page.evaluate(() => [...document.querySelectorAll(".bar *, .main, .map-wrap, #map, .panel")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1; }).map((el) => el.id || el.className));
+  R.ok(`${name}：上のボタン・見取り図・数字が画面の幅に収まる`, wide.length === 0, JSON.stringify(wide.slice(0, 4)));
   const badBtn = c.btns.filter((b) => b.h < (b.small ? 34 : 40) || b.clip);
   R.ok(`${name}：ボタンの高さ・はみ出し`, badBtn.length === 0, JSON.stringify(badBtn.slice(0, 2)));
   R.ok(`${name}：エラー・警告 0件`, page.__errors.length === 0, page.__errors.slice(0, 3).join(" | "));
@@ -262,6 +274,44 @@ for (const [name, vp, dev] of NARROW) {
   const staffBeds = s2.filter((a) => a.kind === "staff");
   const overlap = staffBeds.some((a, i) => staffBeds.some((b, j) => j > i && Math.abs(a.x - b.x) < 3 && Math.abs(a.y - b.y) < 1.5));
   R.ok("夜：眠っている人は動かない・職員のふとんが重ならない", s1.length >= 10 && still && !overlap, `眠る ${s1.length}・職員 ${staffBeds.length}`);
+
+  // 立体の見取り図：避難のとき2階の子どもは階段を下りる（階段の途中にいる人がいる）。止まっている人は、いる部屋の階の高さにいる
+  const autoOn = await page.evaluate(() => document.getElementById("auto-stop").checked);
+  if (autoOn) await page.click("#auto-stop");
+  await page.evaluate(() => { const B = window.__bcp; B.pause(); B.seek(0); B.setSpeed(1); B.play(); });
+  let stairMax = 0, f2max = 0;
+  for (let i = 0; i < 40 && stairMax < 5; i++) { const a = await page.evaluate(() => window.__bcp.agents()); stairMax = Math.max(stairMax, a.stairs); f2max = Math.max(f2max, a.floor2); await page.waitForTimeout(250); }
+  await page.evaluate(() => window.__bcp.pause());
+  R.ok("避難：2階の子どもが階段を下りる（階段の途中に人が見える）", stairMax >= 5 && f2max >= 20, `階段 ${stairMax}・2階 ${f2max}`);
+  const floors = await page.evaluate(() => { const B = window.__bcp, out = []; for (const h of [0, 5, 13, 25, 47]) { B.seek(h); out.push(B.floorsOk()); } return out; });
+  R.ok("止まっている人は、いる部屋の階（1階・2階）の高さにいる", floors.every(Boolean), floors.join(","));
+  R.ok("階段は1階の中（廊下の奥）から上り、2階の廊下の端に着く", await page.evaluate(() => window.__bcp.stairInside()));
+  // 園庭に避難している間（〜11:30ごろ）は、お迎えの保護者が来ない・子どもはみんな園庭
+  const yardOnly = await page.evaluate(() => {
+    const B = window.__bcp, out = [];
+    for (let h = 0; h <= 1.0001; h += 0.1) { B.seek(h); const p = B.people(); out.push({ h: +h.toFixed(1), parents: p.filter((a) => a.kind === "parent").length, kidsOut: h >= 0.3 ? p.filter((a) => a.kind === "kid" && a.place !== "yard").length : 0 }); }
+    return out;
+  });
+  R.ok("園庭に避難している間は、お迎えの保護者がいない・子どもは全員園庭", yardOnly.every((e) => e.parents === 0 && e.kidsOut === 0), JSON.stringify(yardOnly.filter((e) => e.parents || e.kidsOut)));
+  // お迎え：子どもが部屋で保護者を長く待たない（×4 で 0.9〜6時間を再生）
+  await page.evaluate(() => { const B = window.__bcp; B.seek(0.9); B.setSpeed(4); B.play(); });
+  const pick = await page.evaluate(async () => {
+    const B = window.__bcp, since = new Map(); let max = 0, n = 0, yard = 0;
+    while (B.state.h < 6) {
+      const now = performance.now();
+      for (const a of B.people()) {
+        if (a.kind !== "kid") continue;
+        if (B.state.h > 1.3 && a.place === "yard") yard++;
+        if (a.waiting) { if (!since.has(a.id)) { since.set(a.id, now); n++; } max = Math.max(max, (now - since.get(a.id)) / 1000); } else since.delete(a.id);
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    B.pause();
+    return { max: +max.toFixed(1), n, yard };
+  });
+  R.ok("お迎え：子どもが保護者を待つのは短い（実時間4秒以内）・避難のあとに園庭へ戻る子はいない", pick.n >= 20 && pick.max <= 4 && pick.yard === 0, JSON.stringify(pick));
+  await page.evaluate(() => window.__bcp.setSpeed(1));
+  if (autoOn) await page.click("#auto-stop");
 
   // 2階：点検のあと2部屋（4歳・5歳）を使い、窓ガラスが割れた3歳の部屋と遊戯室は使わない。夜は全員ホール
   const f2 = await page.evaluate(() => {
@@ -430,6 +480,24 @@ for (const [name, vp, dev] of NARROW) {
   await page.goto(`${BASE}/bcp72.html`);
   await page.waitForFunction(() => window.__bcpReady === true);
   R.ok("壊れた保存値：範囲外・文字は使わず、正しい値だけ使う", await page.evaluate(() => { const S = window.__bcp.settings.CFG; return S.k0 === 8 && S.water === 150 && S.care === 12; }));
+  await page.context().close();
+}
+// 部屋の名前と札が重ならない（iPad 以上の画面。72時間を1時間ごとに）
+for (const [name, vp] of [["PC 1920×1080", { width: 1920, height: 1080 }], ["PC 1280×720", VIEWPORTS.pc1280], ["iPad横 1024×768", VIEWPORTS.ipadL], ["iPad縦 768×1024", { width: 768, height: 1024 }]]) {
+  const page = await newPage(browser, vp);
+  await page.goto(`${BASE}/bcp72.html`);
+  await page.waitForFunction(() => window.__bcpReady === true);
+  await page.click("#btn-start");
+  const bad = new Set();
+  for (let h = 0; h <= 72; h += 1) {
+    const L = await page.evaluate(async (h) => { const B = window.__bcp; B.seek(h); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return B.labels(); }, h);
+    for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+      const a = L[i], c = L[j];
+      if (a.kind === "tag" && c.kind === "tag") continue;   // 札どうしは並べて置く
+      if (Math.min(a.r, c.r) - Math.max(a.l, c.l) > 1 && Math.min(a.b, c.b) - Math.max(a.t, c.t) > 1) bad.add(`${a.s}×${c.s}`);
+    }
+  }
+  R.ok(`${name}：部屋の名前と札が重ならない（72時間を1時間ごと）`, bad.size === 0, [...bad].join(" / "));
   await page.context().close();
 }
 {
