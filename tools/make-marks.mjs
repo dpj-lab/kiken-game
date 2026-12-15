@@ -1,5 +1,6 @@
 /* =========================================================
- * 事業サイト（company.html）の小さなマーク（3D）を、Three.js のモデルから作り直すスクリプト
+ * 事業サイト（d-prep.com。リポジトリ dpj-lab/d-prep-site）の小さなマーク（3D）を、Three.js のモデルから作り直すスクリプト
+ * 作り直したら、d-prep-site の assets/marks/ にもコピーする
  *
  *   node tools/make-marks.mjs              … assets/marks/*.png をすべて作る
  *   ONLY=lock node tools/make-marks.mjs    … 1つだけ作り直す
