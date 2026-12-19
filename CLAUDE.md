@@ -84,7 +84,7 @@ tools/             update-sw.mjs（sw.js の更新。--check で確認）/ make-
 | 世界状態 | `world = { part, measures }`, `has(id)`, `isQuake()`, `isPractice()` | part：0＝れんしゅう / 1＝子ども編 / 2＝おとな編 / 3＝検証ラン |
 | 当たり判定 | `AREAS`（歩ける範囲）, `FURN`（家具）, `blockedBy()`, `walkable()` | 移動は X / Z を別々に判定（壁ずり） |
 | 進行状態 | `state`（title / partintro / intro / play / action / dead / exit / clear / confirm）, `gen`, `elapsed`, `held`, `attempt`, `run` | `gen` は `resetWorld()` のたびに増える。古い async 処理は `if (g !== gen) return` で止める |
-| 事前対策 | `MEASURE_FX[id](animate)`, `MPOINT`, `updateMarkers` | 第2部はアニメ付き、第3部は `animate=false` で即反映。対策済みの場所では案内カード（`#act`）を出さず、✓ のマークは約2秒見せてから消す（片づけた場所に表示が残らないように。進み具合はミニマップと上部の「対策済み n/5」で見せる）。本棚の対策は天井に突っ張る工具不要の転倒防止棒（`R.antiTip`。ユーザー指定。L字金具に戻さない） |
+| 事前対策 | `MEASURE_FX[id](animate)`, `MPOINT`, `updateMarkers` | 第2部はアニメ付き、第3部は `animate=false` で即反映。対策済みの場所では案内カード（`#act`）を出さず、✓ のマークは約2秒見せてから消す（片づけた場所に表示が残らないように。進み具合はミニマップと上部の「対策済み n/5」で見せる。通学路編・保育室編の第2部も同じ）。本棚の対策は天井に突っ張る工具不要の転倒防止棒（`R.antiTip`。ユーザー指定。L字金具に戻さない） |
 | 直接タップ | `TAP_RANGE`, `buildTapTargets()`, `addProxy()`, `actionFor()`, `targetDistance()`, `pickTarget()`, `handleTap()`, `updateTapRings()` | 透明なヒットボックスは `proxyMat({visible:false})`。壁による遮へいは `shellCount` で判定 |
 | 世界の再構築 | `resetWorld()` | シーンの子を破棄（`disposeTree`、キャッシュ済みテクスチャは破棄しない）→ 再構築 → 状態リセット |
 | UI | `toast`, `guide`, `layoutVars`（上部UIの実高さを CSS 変数へ）, ミニマップ（`drawMinimap`）, `updateExitDir`, `showHints`, `renderHUD`, `showPlayUI` | ルビ入りの文は `<span>` で包んでから flex に入れる |
@@ -143,7 +143,7 @@ tools/             update-sw.mjs（sw.js の更新。--check で確認）/ make-
   - **公開ファイル（HTML・JS・CSS・アイコン・manifest）を変えたら、最後に `node tools/update-sw.mjs` を実行する。** `sw.js` の保存一覧と VERSION（中身のハッシュ）が更新され、利用者の端末で新しい版に入れ替わる。忘れると `pwa.mjs` が失敗する。
   - Service Worker のキャッシュ方針：HTML はネットワーク優先（4秒で保存版）、`?v=` 付きと Three.js は保存版優先、フォントは保存版＋裏で更新。だから **`?v=` を上げずに JS を変えると、オフライン対応済みの端末には届かない**（今まで以上に `?v=` の更新が必須）。
   - 手元のサーバー（localhost）と自動テスト（webdriver）では、`?sw=1` のときだけ Service Worker を登録する。`?sw=0` で解除と保存内容の削除。
-  - 現在の値は `?v=20261220`（おうち編のグラフィック強化（20261219）の直後の修正で、おうち編・通学路編・保育室編・完全避難チャレンジ編・共通CSS・講師用ガイドのすべてをこの値にそろえた。72時間シミュレーション（`sim/bcp72/`）は別管理）。次に JS / 共通CSS を触るときは、全ファイルの値を新しくそろえること。
+  - 現在の値は `?v=20261221`（おうち編のグラフィック強化（20261219）のあと、第2部の対策済みの表示の修正を全ステージに入れたときの値で、おうち編・通学路編・保育室編・完全避難チャレンジ編・共通CSS・講師用ガイドのすべてをこの値にそろえた。72時間シミュレーション（`sim/bcp72/`）は別管理）。次に JS / 共通CSS を触るときは、全ファイルの値を新しくそろえること。
 - **ふりがな**
   - 画面にON/OFFスイッチを置く（タイトル・各カードの右上、HUDの右上）。**初期値は OFF** で、`html:not(.furi-on) rt, rp { display: none !important }` で確実に隠す。設定は localStorage の `kiken3d-furi` に保存する。
   - ON のときは本文の行間を 2.05（`--lh`）にして、ルビが上下の行に触れないようにする（必要なら見出し直下に余白を足す）。

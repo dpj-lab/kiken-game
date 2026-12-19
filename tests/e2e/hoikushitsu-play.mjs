@@ -251,6 +251,7 @@ const MP = [
   ["toys", [-1.5, 2.0], [-1.5, 0.2, 0.95], 0],
 ];
 let i = 0;
+const leftCards = [];
 for (const [id, at, look, cost] of MP) {
   await page.evaluate(([x, z, l]) => { const G = window.__g3d; G.teleport(x, z); G.lookAt(...l); }, [at[0], at[1], look]);
   await page.waitForFunction((m) => window.__g3d.action && window.__g3d.action.id === m, id, { timeout: 8000 }).catch(() => {});
@@ -272,9 +273,18 @@ for (const [id, at, look, cost] of MP) {
   }
   await page.waitForFunction((m) => window.__g3d.world.measures.has(m), id, { timeout: 8000 }).catch(() => {});
   await waitState(page, "play", 15000);
+  // 是正が終わったら、その場にいても案内カード（「是正済み」の押せないボタン）を出したままにしない
+  await page.waitForTimeout(400);
+  const st = await page.evaluate((m) => ({ act: !document.getElementById("act").hidden, cur: window.__g3d.action && window.__g3d.action.id, btn: document.getElementById("act-btn").textContent.trim() }), id);
+  if ((st.act && st.cur === id) || st.btn.includes("是正済み")) leftCards.push(`${id}:${st.btn}`);
   R.ok(`第2部：是正「${id}」`, await page.evaluate((m) => window.__g3d.world.measures.has(m), id), i % 2 === 0 ? "直接タップ" : "ボタン");
   i++;
 }
+R.ok("第2部：是正が終わった場所では案内カードを閉じる", leftCards.length === 0, leftCards.join(", "));
+// 是正済みの ✓ マークは少し見せてから消える
+await page.waitForTimeout(3500);
+const doneMarks = await page.evaluate(() => window.__g3d.markers.filter((m) => m.kind === "measure").map((m) => `${m.id}:${m.sprite.visible ? "表示" : "非表示"}`));
+R.ok("第2部：是正済みの ✓ マークは約2秒で消える", doneMarks.length === 7 && doneMarks.every((t) => t.endsWith(":非表示")), doneMarks.join(", "));
 const hud1 = (await plainText(page, "#hud-prep")).replace(/\s+/g, "");
 R.ok("第2部：指摘リスク 残り0件・費用 12,500円（0円対策 4/4）", hud1.includes("残り0件") && hud1.includes("12,500") && hud1.includes("4/4"), hud1);
 const vis = await g(page, () => {
@@ -359,6 +369,8 @@ await waitState(page, "play", 5000);
 R.ok("ゲージ中止：動くと「動いたので中止しました」", (await page.textContent("#toast3d")).includes("中止") && !(await g(page, () => window.__g3d.eq.uwabaki)));
 // 壁の向こうの対象は反応しない（廊下から保育室の中の物）
 await page.evaluate(() => { const G = window.__g3d; G.teleport(-2.0, -11.0); G.lookAt(-3.3, 0.4, 2.8); });
+// カメラが廊下へ移るまで待つ（描画が遅いと、0.25秒では前の位置のまま判定してしまう）
+await page.waitForFunction(() => { const c = window.__g3d.camera; c.updateMatrixWorld(); return Math.hypot(c.position.x + 2.0, c.position.z + 11.0) < 0.3; }, null, { timeout: 10000 }).catch(() => {});
 await page.waitForTimeout(250);
 s = await page.evaluate(() => window.__g3d.screenOf("dummy", "dummy"));
 const behind = await page.evaluate(([x, y]) => window.__g3d.pick(x, y), [s.x, s.y]);
