@@ -65,7 +65,7 @@ guide.html / 404.html   講師用ガイド・見つからないページ（UIの
 sw.js              オフライン対応（Service Worker）。PRECACHE と VERSION は tools/update-sw.mjs が生成する（手で直さない）
 assets/icons/      アプリアイコン / assets/og/ リンク共有の画像（1200×630）/ assets/pwa/ ステージごとの manifest / assets/vendor/qrcode.js（qrcode-generator・MIT）
 tools/             update-sw.mjs（sw.js の更新。--check で確認）/ make-og.mjs（OGP 画像の撮影と合成）/ make-marks.mjs（事業サイトの3Dのマーク assets/marks/*.png を Three.js で作る）
-tools/shorts/      切り抜き動画（縦型ショート）の自動録画：おうち編第1部をコマ送りで録画し、解説テロップ・効果音付きの mp4 を書き出す（README あり。出力 out/ はコミットしない）
+tools/shorts/      切り抜き動画（縦型ショート・全10本：子ども編 #1〜#5・おとな編 #6〜#10）の自動録画：おうち編を ?fx=3 でコマ送りに録画し、解説テロップ・効果音・BGM 付きの mp4 を書き出す（README あり。出力 out/ はコミットしない）。おうち編の見た目・対策の内容を変えたら、台本（episodes.mjs・narration.md）を合わせて全回を録り直す
 ```
 - おうち編（`3d/game3d.js`）はまだ `3d/core/` を使っていない（単体のまま）。共通モジュールへの移行は次の段階で、回帰テスト（`tests/e2e/ouchi-regression.mjs`）を通しながら行う。
 - `icons.js` / `textures.js` / `audio3d.js` は両ステージで共有（今は `3d/` 直下のまま）。変更は「追加のみ」にし、既存の名前・挙動を変えない。

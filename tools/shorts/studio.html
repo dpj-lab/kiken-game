@@ -242,7 +242,7 @@ window.S = {
       $("focus-lb").textContent = f.focus.label;
       const blink = 0.75 + 0.25 * Math.sin(f.t * 9);
       fo.style.opacity = clamp((f.t - f.focus.t) / 0.2) * blink;
-    } else fo.className = "focus";
+    } else { fo.className = "focus"; fo.style.opacity = 0; } // インラインの opacity が残ると、消したあとも枠が出たままになる
     // 早送り・スロー
     const s = $("speed");
     s.classList.toggle("on", !!f.speed);

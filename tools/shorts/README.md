@@ -2,6 +2,7 @@
 
 おうち編（`3d.html`）の第1部（子ども編）・第2部〜第3部（おとな編）を自動でプレイし、解説テロップ付きの縦型ショート動画（1080×1920・30fps・約30秒）を書き出す道具です。
 ゲーム本体のファイルは変更しません（録画のときだけ、ブラウザの中で時計と音を差し替えます）。
+録画するのは、そのときの `3d.html` そのものです。ゲームを直したら、`make.mjs all` で全回を録り直せば最新の見た目・内容の動画になります（下の「ゲームを更新したら」）。
 
 ## 1本の流れ
 
@@ -27,7 +28,7 @@
 
 | id | 回 | 対策（費用の目安） | 検証ランで見せること |
 |---|---|---|---|
-| `adult-shelf` | #6 1,500円で本棚が… | L字金具で壁に固定（1,500円） | 本棚のすぐ横を通っても倒れない |
+| `adult-shelf` | #6 1,500円で本棚が… | 天井に突っ張る転倒防止棒で固定（1,500円） | 本棚のすぐ横を通っても倒れない |
 | `adult-window` | #7 ガラスが飛び散らない窓 | 飛散防止フィルム＋スリッパの定位置（1,500円） | 部屋の真ん中を通ってもガラスがない |
 | `adult-hall` | #8 まっくらな廊下を明るく | 荷物を片づけ＋足元センサーライト（1,000円） | 停電でもライトが点き、荷物もない |
 | `adult-high` | #9 0円でできる玄関の対策 | 高い所の物を低い所へ（0円） | 待たずに通っても何も落ちてこない |
@@ -36,7 +37,7 @@
 ## 作り方
 
 ```bash
-node tools/shorts/make.mjs shelf            # 1本（本番画質。1本あたり6〜7分ほど）
+node tools/shorts/make.mjs shelf            # 1本（本番画質。1本あたり10分ほど）
 node tools/shorts/make.mjs all              # 全部
 node tools/shorts/make.mjs shelf --draft    # 確認用（540×960・10fps。1〜2分）
 ```
@@ -50,8 +51,8 @@ node tools/shorts/make.mjs shelf --draft    # 確認用（540×960・10fps。1�
 |---|---|
 | `studio.html` | 縦型の画面（上：会社名と回のタイトル／中：ゲーム／下：解説テロップ）。オープニング・スタンプ・エンディングもここで描く。会社のベースデザイン（ディープネイビー × セージグリーン、方眼のライトグリッド、社名はセリフ体）に合わせている |
 | `brand/` | 会社ロゴ（ロゴ・名刺データシートのメインロゴから切り出した透過PNG）：`logo-full.png`（明るい背景用の全体ロゴ）、`crest-light.png`（ネイビー背景用の紋章）、`crest-dark.png`（明るい背景用の紋章） |
-| `vclock.js` | ゲームの時計（`performance.now`・`requestAnimationFrame`・`setTimeout`）をコマ送りに差し替える。音は `OfflineAudioContext` に録音して WAV にする |
-| `director.mjs` | 1コマずつ進めてスクリーンショット → ffmpeg。自動操縦（経路をなめらかに歩く）、早送り・スロー、テロップ・効果音の API |
+| `vclock.js` | ゲームの時計（`performance.now`・`requestAnimationFrame`・`setTimeout`）をコマ送りに差し替える。早送りのコマは最後の描画（画面効果の `post.render`）だけを省く（`renderer.render` ごと止めると、途中で走る部屋の照り返しの撮影が空になる）。音は `OfflineAudioContext` に録音して WAV にする |
+| `director.mjs` | 1コマずつ進めてスクリーンショット → ffmpeg。自動操縦（経路をなめらかに歩く）、早送り・スロー、テロップ・効果音・注目枠（`D.focus`）の API。ゲームは `3d.html?fx=3`（最高画質：画面効果・部屋の照り返し・窓の光の筋）で開く。`?v=` は毎回 `3d.html` から読む |
 | `narration.md` | ナレーション（声）の台本。語り手はお母さん（子どもに声をかける）。各場面の時間・画面・読む文・文字数 |
 | `bgm.mjs` | BGM（オリジナル曲）を Web Audio で合成して `out/bgm.wav` に書き出す。テンポの速い明るいギターロック（176 BPM・ニ長調）。既存曲のメロディ・コード進行・リフは使っていない。`out/bgm.wav` がなければ録画のときに自動で作る |
 | `episodes.mjs` | 各回の台本。テロップは `**黄色**`・`!!赤!!`・`++緑++`、改行は `\n` |
@@ -61,3 +62,22 @@ node tools/shorts/make.mjs shelf --draft    # 確認用（540×960・10fps。1�
 - 新しい回は `episodes.mjs` に台本を足すだけで作れます（経路の座標は `3d/game3d.js` の当たり判定に合わせる）。
 - 音声は「効果音＋BGM」です。ナレーション（声）は入っていないので、動画編集ソフトで重ねてください（声の区間だけ BGM を −6dB ほど下げると聞きやすい）。
 - 台本では `D.bgm(true/false)` で BGM の区間を、`D.teaser(前, 後)` で冒頭の予告に使う区間を決めます。
+- `D.focus([x0, x1, y0, y1, z0, z1], "ラベル", ok)` で、3D の箱を今のカメラで写した範囲を枠で囲みます（`ok=true` は緑。`D.focus(null)` で消す）。停電で暗い場面の見せたい物に使います（#6 の本棚）。
+
+## ゲームを更新したら
+
+1. `node tools/shorts/make.mjs all --draft` で全回を確認用に録り、経路が通るか（`[警告] until がタイムアウト` が出ないか）と、見せたい物が画面に入っているかを見る
+2. 対策の内容や文言が変わった回は、`episodes.mjs` のテロップ（`costCap`・`doneCap`・`tip`・`lesson`）と `narration.md` を直す
+3. `node tools/shorts/make.mjs all` で本番画質を録る
+4. `out/*.cues.json` の時刻で、`narration.md` の時間を直す
+
+画質は環境変数 `SHORTS_FX`（0〜3。既定 3）で変えられます。ソフトウェア描画（GPU なし）の 4 コア機で、本番画質は1本あたり約10分（1コマ 0.9〜1.1 秒）、確認用は1〜2分です。
+1本の録画は CPU を3割ほどしか使わないので、3本まで並べて録ると早く終わります（全10本で約45分）。並べるときは、先に静的サーバーを起動しておきます（どれかが終わったときにサーバーを止めてしまわないように）。
+
+```bash
+python3 -m http.server 8765 &
+node tools/shorts/make.mjs shelf glass hall high &
+node tools/shorts/make.mjs door adult-shelf adult-window &
+node tools/shorts/make.mjs adult-hall adult-high adult-door &
+wait
+```

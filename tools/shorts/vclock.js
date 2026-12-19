@@ -43,13 +43,16 @@
   let auto = realSetInterval(() => step(33.3, 0), 30);
   window.__vmanual = () => { if (auto) realClearInterval(auto); auto = null; };
   // 早送り：1コマのゲーム時間が長いときは 40ms 以下に分けて進め、最後の1回だけ描画する
+  //  画面効果（3d/post.js）があるときは、その最後の描画（post.render）だけを止める。
+  //  renderer.render ごと止めると、途中のコマで走る「部屋の照り返しの撮影」（CubeCamera）まで空になるため
   window.__vstep = (gameMs, videoMs) => {
     const n = Math.max(1, Math.ceil(gameMs / 40));
-    const r = window.__g3d && window.__g3d.renderer;
-    const render = r && r.render;
+    const g = window.__g3d;
+    const o = g && g.post && g.post.available ? g.post : g && g.renderer;
+    const render = o && o.render;
     for (let i = 0; i < n; i++) {
-      if (r && i < n - 1) r.render = () => {};
-      try { if (window.__pilotTick) window.__pilotTick(gameMs / n / 1000); step(gameMs / n, i === n - 1 ? videoMs : 0); } finally { if (r) r.render = render; }
+      if (o && i < n - 1) o.render = () => {};
+      try { if (window.__pilotTick) window.__pilotTick(gameMs / n / 1000); step(gameMs / n, i === n - 1 ? videoMs : 0); } finally { if (o) o.render = render; }
     }
   };
   window.__vtime = () => ({ gameT, videoT });

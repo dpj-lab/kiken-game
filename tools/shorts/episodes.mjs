@@ -137,10 +137,13 @@ async function adultOpening(D, ep) {
 async function prepare(D, ep, { pts, look, pitch = -0.06, rate = 1.3 }) {
   if (ep.findCap) D.cap(ep.findCap);
   if (rate > 1.5) D.speed("早送り");
+  // 途中で通るほかの対策ポイント（本棚・廊下など）の案内カードは、この回の話とまぎらわしいので隠しておく
+  await D.call(() => { document.getElementById("act").style.visibility = "hidden"; });
   await D.walk(pts, { rate, max: 12 });
   D.speed(null);
   await D.look(look[0], look[1], pitch);
   await D.until(`window.__g3d.action && window.__g3d.action.id === ${JSON.stringify(ep.measure)}`, { max: 3 });
+  await D.call(() => { document.getElementById("act").style.visibility = ""; });
   D.cap(ep.costCap);
   await D.hold(1.9);
   await D.call(() => window.__g3d.doAction());
@@ -207,7 +210,7 @@ export const EPISODES = {
     hook: "地震のあと、<br>この部屋から<em>45秒</em>で<br>逃げられる？",
     hookTag: "子ども目線 100cm で体験",
     lesson: "倒れそうな家具には<br><em>近づかない</em>",
-    tip: "本棚は**L字金具**で壁に固定。目安 1,500円",
+    tip: "本棚は**天井に突っ張る転倒防止棒**で固定。目安 1,500円",
     next: "スリッパがないと…",
     async script(D) {
       await opening(D, this);
@@ -389,18 +392,27 @@ export const EPISODES = {
     hook: "子どもが下じきに<br>なった本棚。<br><em>地震の前</em>にできることは？",
     hookTag: "おとな目線 170cm で対策",
     findCap: "#1 で倒れてきた**本棚**。\n地震の前に何ができる？",
-    costCap: "**L字金具**で壁に固定\n費用の目安 **1,500円**",
-    doneCap: "本棚の上を**壁に固定**。\nこれで倒れにくくなる",
-    lesson: "家具は<br><em>壁に固定</em>しておく",
-    tip: "**L字金具**やつっぱり棒で固定。目安 1,500円",
+    costCap: "天井に**突っ張り棒**で固定\n費用の目安 **1,500円**",
+    doneCap: "天井まで**突っ張って固定**。\n工具も壁の穴あけもいらない",
+    lesson: "家具は<br><em>固定</em>しておく",
+    tip: "工具のいらない**天井への突っ張り棒**で固定。目安 1,500円",
     next: "ガラスが飛び散らない窓",
     async script(D) {
       await adultOpening(D, this);
-      await prepare(D, this, { pts: [[-0.9, 3.9], [-1.0, 2.9]], look: [-2.4, 2.6], pitch: 0.22 });
+      // 天板の上から天井までの突っ張り棒（高さ 1.9〜2.4m）が画面の中ほどに入るよう、少し見上げる
+      await prepare(D, this, { pts: [[-0.9, 3.9], [-1.0, 2.9]], look: [-2.4, 2.6], pitch: 0.34 });
       await testStart(D);
       D.cap("あえて**本棚のすぐ横**を\n通ってみると…");
-      await D.walk([[-1.3, 3.6], [-1.3, 2.4]], { max: 6, pitch: 0.05 });
-      await safe(D, "本棚は**倒れない！**\n++固定の効果++");
+      await D.walk([[-1.3, 3.6], [-0.95, 3.35]], { max: 6, pitch: 0.05 });
+      // 本棚の全体（天井までの突っ張り棒も）が入る位置から見て、倒れずに立っているところを見せる（停電で暗いので注目枠で囲む）
+      await D.look(-2.25, 2.6, 0.2);
+      await D.hold(0.6);
+      await D.focus([-2.47, -1.97, 0, 2.4, 2.05, 3.15], "本棚", true);
+      await D.hold(0.5); // 冒頭の予告（セーフの 0.5 秒前から）にも枠が入るように
+      await safe(D, "本棚は**倒れない！**\n++突っ張り棒の効果++");
+      await D.hold(0.5);
+      await D.focus(null);
+      await D.call(() => { window.__pilot.look = null; window.__pilot.pitch = -0.06; });
       D.speed("早送り");
       await D.walk([[-0.75, 1.0], [0.0, 0.3]], { rate: 2.4, max: 8 });
       await hallToExit(D, { rate: 3 });

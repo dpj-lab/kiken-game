@@ -18,7 +18,12 @@ try { pw = require("playwright"); } catch { pw = require("/opt/node-tools/node_m
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const VCLOCK = fs.readFileSync(path.join(HERE, "vclock.js"), "utf8");
-const V = "20261207"; // 3d.html の ?v= と同じ値
+// 3d.html の ?v=（キャッシュバスター）。ゲームを更新すると変わるので、毎回 3d.html から読む
+const V = (fs.readFileSync(path.join(HERE, "../../3d.html"), "utf8").match(/3d\/game3d\.js\?v=([\w-]+)/) || [])[1];
+if (!V) throw new Error("3d.html から ?v= を読み取れませんでした");
+/* 画質：?fx=3（最高。画面効果・部屋の照り返し・窓の光の筋）。ソフトウェア描画でも高画質で録る
+ *  （指定しないとソフトウェア描画は軽い描画に落ちる）。環境変数 SHORTS_FX で変えられる */
+const FX = Math.max(0, Math.min(3, Number(process.env.SHORTS_FX ?? 3)));
 
 /** 自動操縦（iframe の中で動く）：経路の点へ、なめらかに向きを変えながら歩く */
 const PILOT = `(() => {
@@ -70,7 +75,7 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
   const dur = ep.duration || 30;
   await page.goto(`${BASE}/tools/shorts/studio.html`);
   await page.evaluate((ep) => window.S.setup(ep), { no: ep.no, series: ep.series, title: ep.title, hook: ep.hook, hookTag: ep.hookTag, lesson: ep.lesson, tip: ep.tip, next: ep.next });
-  await page.evaluate((src) => { document.getElementById("game").src = src; }, `${BASE}/3d.html?alen=${Math.ceil(dur + 20)}`);
+  await page.evaluate((src) => { document.getElementById("game").src = src; }, `${BASE}/3d.html?fx=${FX}&alen=${Math.ceil(dur + 20)}`);
   const frameEl = await page.waitForSelector("#game");
   let gf = null;
   for (let i = 0; i < 200 && !gf; i++) { gf = await frameEl.contentFrame(); if (!gf || !gf.url().includes("3d.html")) { gf = null; await page.waitForTimeout(100); } }
@@ -144,6 +149,26 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
     async walk(pts, { rate = 1, max = 20, pitch, tol = 0.12, aim = 0.55, stopOn = ["dead", "action", "exit", "clear"] } = {}) {
       await gf.evaluate(([pts, pitch, tol, aim]) => { window.__pilot.pts = pts.slice(); window.__pilot.tol = tol; window.__pilot.aim = aim; if (pitch !== undefined && pitch !== null) window.__pilot.pitch = pitch; }, [pts, pitch ?? null, tol, aim]);
       return D.until((s) => window.__pilot.pts.length === 0 || s.includes(window.__g3d.state), { rate, max, arg: stopOn });
+    },
+    /** 注目枠：3D の箱 [x0, x1, y0, y1, z0, z1] を今のカメラで画面に写した範囲を囲む（null で消す）。ok=true は緑 */
+    async focus(box, label = "", ok = false) {
+      if (!box) { ov.focus = null; return; }
+      const r = await gf.evaluate(([x0, x1, y0, y1, z0, z1]) => {
+        const cam = window.__g3d.camera;
+        cam.updateMatrixWorld();
+        const V = cam.position.constructor;
+        const el = document.getElementById("c3d").getBoundingClientRect();
+        let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+        for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) {
+          const v = new V(x, y, z).project(cam);
+          const sx = el.left + (v.x + 1) / 2 * el.width, sy = el.top + (1 - v.y) / 2 * el.height;
+          a = Math.min(a, sx); b = Math.min(b, sy); c = Math.max(c, sx); d = Math.max(d, sy);
+        }
+        // 画面の中におさめる（ラベルの分、上は少しあける）
+        a = Math.max(8, a); b = Math.max(56, b); c = Math.min(el.width - 8, c); d = Math.min(el.height - 8, d);
+        return { x: a, y: b, w: c - a, h: d - b };
+      }, box);
+      ov.focus = { ...r, label, ok, t };
     },
     look: (x, z, pitch) => gf.evaluate(([x, z, p]) => { window.__pilot.look = [x, z]; if (p !== undefined && p !== null) window.__pilot.pitch = p; }, [x, z, pitch ?? null]),
     /** ゲームの関数を呼ぶ */
