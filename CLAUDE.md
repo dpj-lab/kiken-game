@@ -39,10 +39,13 @@
 
 ```
 3d.html            画面のHTML＋UI用CSSのすべて（<style> 内）。タイトル・ストーリーカード・HUD・オーバーレイ・結果
-3d/game3d.js       本体（約3,600行）。三次元シーン・入力・ゲーム進行。下表を参照
+3d/game3d.js       本体（約4,100行）。三次元シーン・入力・ゲーム進行。下表を参照
 3d/hazards3d.js    文言データ：ITEMS / DUMMY / TIME_LIMIT / TIMEOUT / HAZARDS / MEASURES / STORY ＋ furi() / plain()
 3d/icons.js        SVGアイコン：ICONS（パス）, svg(), injectSprite(), drawIcon(Canvas用), iconTokens()
 3d/textures.js     プロシージャルテクスチャ（Canvas 生成＋memo キャッシュ）：floorMaps / wallMaps / woodMaps / fabricMaps / rugMaps / tileMaps / spineTexture / contactShadowTexture / aoStripTexture / iconMarkerTexture ほか
+3d/post.js         おうち編の画面効果（createPost）：HalfFloat・MSAA のシーン → 半解像度の SAO 環境遮蔽（奥行きを見たぼかし・アップサンプル）→ ブルーム → 合成（ACES・周辺減光・ディザ・揺れの色ずれ）。画質 0〜3（setQuality）
+3d/ouchi/          おうち編専用の見た目：textures.js（高精細テクスチャ。memo は 3d/textures.js のもの）/ geom.js（roundedBox・cushionGeo・leafGeo・pleatGeo）/
+                   envlight.js（createRoomCapture：部屋を CubeCamera で撮って PMREM ＋ 球面調和（SH）の間接光。patchEnvMaterial：箱に合わせた映り込み）/ sunbeam.js（窓の光の筋とほこり）
 3d/audio3d.js      効果音（Web Audio で合成。音声ファイルなし）：playAlarm / startRumble / playSelect / playNope / playSuccess / playHurt / playHeart ほか
 index.html, app.js, style.css, scene2d.js, data/stages.js   2D版（イラストは scene2d.js のインラインSVG。CSS・JS は ?v= 付き。テストは tests/e2e/kiken2d.mjs）
 README.md          遊び方・仕様の説明（利用者向け）
@@ -74,7 +77,8 @@ tools/             update-sw.mjs（sw.js の更新。--check で確認）/ make-
 | 区分 | 主な定義 | メモ |
 |---|---|---|
 | 設定 | `EYE`（adult 1.58 / child 0.92）, `PR`, `STEP_Z`, `GENKAN_Y`, `LQ`, `SPEED` | `?lq` は低画質（テスト用）、`?speed=N` は演出の倍速 |
-| 描画 | renderer 設定, `M`（共有マテリアル）, PMREM 環境マップ（`ENV_MATS` だけに適用） | 影は `shadowDirty` と `renderer.shadowMap.autoUpdate=false` で必要なときだけ更新 |
+| 描画 | `GL_PROBE`（使い捨ての WebGL で float 描画の可否・ソフトウェア描画を判定）, renderer 設定, `post`・`fxLevel`・`FX_PR`・`governQuality`（画質の自動調整）, `M`（共有マテリアル）, PMREM 環境マップ（`ENV_MATS` だけに適用） | 影は `shadowDirty` と `renderer.shadowMap.autoUpdate=false` で必要なときだけ更新 |
+| 照り返し | `GI`（createRoomCapture）, `PROBE_AT`（living / hall / genkan の撮影位置と箱）, `captureRoom()`, `updateGI()`, `envPending`・`envKey` | 撮影は `resetWorld()` の3フレーム後。対策の組み合わせが前と同じなら撮り直さない。SH は `L.probe`（LightProbe）に、プレイヤーの位置と明るさで混ぜて入れる |
 | 形状ヘルパー | `B`, `BB`, `cyl`, `plane`, `floorPlane`, `ceilingPlane`, `baseboard`, `lightSwitch`, `leverHandle`, `worldUV` | 箱は「底面基準」で置く。UV は 1m＝テクスチャ1枚 |
 | 建物 | `buildShell` → `buildLiving` → `buildHallway` → `buildGenkan` → `buildDetails`（接地影・壁際AO・廻り縁）→ `buildLights` | `R` にシーン内の参照、`L` にライトを入れる |
 | 世界状態 | `world = { part, measures }`, `has(id)`, `isQuake()`, `isPractice()` | part：0＝れんしゅう / 1＝子ども編 / 2＝おとな編 / 3＝検証ラン |
@@ -90,7 +94,7 @@ tools/             update-sw.mjs（sw.js の更新。--check で確認）/ make-
 | 進行 | `startPart`, `showStory`, `startPlay`, `showClear`, `showResult`, `tryStartTest`, `goPart3` | 記録は localStorage の `kiken3d-rpg-v1` |
 | 入力 | 移動パッド（`joy`）, キー（`keys`）, `touches`（pointerId ごと）, `endPointer`, `updateHover`, `turnAround`, `setFuri` | |
 | ループ | `loop()`（トゥイーン → 落下物 → タイマー → 移動 → 危険判定 → UI → 描画） | 覆う画面（クリア・結果）の表示中は描画しない |
-| テスト用フック | `window.__g3d`（state, teleport, lookAt, screenOf, pick, elapsed, eq, world, mapColors など） | 自動テストが使う。名前を変えるときはテストも直す |
+| テスト用フック | `window.__g3d`（state, teleport, lookAt, screenOf, pick, elapsed, eq, world, mapColors, fx, setFx, post, giSH, PROBE_AT, captureRoom など） | 自動テストが使う。名前を変えるときはテストも直す |
 
 ---
 
@@ -139,7 +143,7 @@ tools/             update-sw.mjs（sw.js の更新。--check で確認）/ make-
   - **公開ファイル（HTML・JS・CSS・アイコン・manifest）を変えたら、最後に `node tools/update-sw.mjs` を実行する。** `sw.js` の保存一覧と VERSION（中身のハッシュ）が更新され、利用者の端末で新しい版に入れ替わる。忘れると `pwa.mjs` が失敗する。
   - Service Worker のキャッシュ方針：HTML はネットワーク優先（4秒で保存版）、`?v=` 付きと Three.js は保存版優先、フォントは保存版＋裏で更新。だから **`?v=` を上げずに JS を変えると、オフライン対応済みの端末には届かない**（今まで以上に `?v=` の更新が必須）。
   - 手元のサーバー（localhost）と自動テスト（webdriver）では、`?sw=1` のときだけ Service Worker を登録する。`?sw=0` で解除と保存内容の削除。
-  - 現在の値は `?v=20261207`（完全避難チャレンジ編の追加時に、おうち編・通学路編・保育室編・完全避難チャレンジ編・共通CSSのすべてをこの値にそろえた）。次に JS / 共通CSS を触るときは、全ファイルの値を新しくそろえること。
+  - 現在の値は `?v=20261219`（おうち編のグラフィック強化時に、おうち編・通学路編・保育室編・完全避難チャレンジ編・共通CSS・講師用ガイドのすべてをこの値にそろえた。72時間シミュレーション（`sim/bcp72/`）は別管理）。次に JS / 共通CSS を触るときは、全ファイルの値を新しくそろえること。
 - **ふりがな**
   - 画面にON/OFFスイッチを置く（タイトル・各カードの右上、HUDの右上）。**初期値は OFF** で、`html:not(.furi-on) rt, rp { display: none !important }` で確実に隠す。設定は localStorage の `kiken3d-furi` に保存する。
   - ON のときは本文の行間を 2.05（`--lh`）にして、ルビが上下の行に触れないようにする（必要なら見出し直下に余白を足す）。
@@ -191,11 +195,14 @@ tools/             update-sw.mjs（sw.js の更新。--check で確認）/ make-
 
 - **Three.js の設定**
   - `antialias: true`、`setPixelRatio(min(devicePixelRatio, 2))`（`?lq` のときは 0.5）
+  - **おうち編の例外（2026-12）**：画面効果（`3d/post.js`）を使うときは、シーンを HalfFloat・MSAA 4x のバッファに描くので、キャンバスは `antialias: false`（同じ大きさのバッファを二重に持たない）。解像度の上限は画質ごと（`FX_PR`：0=1 / 1=1.25 / 2=1.5 / 3=2）。画質0でも画面効果の経路（色の仕上げとアンチエイリアス）で描き、環境遮蔽・ブルームだけ省く。
+  - **ソフトウェア描画（SwiftShader・llvmpipe など。GPU が無効の PC・仮想デスクトップ）**では、自動で従来の軽い描画（画面効果・照り返しの撮影・光の筋なし、`antialias: true`、影 1024²）にする。`?fx=0〜3` を付けたときだけ判定をやめてその画質に固定する（自動テストで高画質を確かめるときは `?fx=3`）。
   - `outputColorSpace = SRGBColorSpace`、`toneMapping = ACESFilmicToneMapping`、`shadowMap.type = PCFSoftShadowMap`、シャドウマップは 1024²
   - **PMREM の環境マップは、映り込みが見える素材（ガラス・金属・床・木部・陶器）にだけ適用する。**`scene.environment` を全体にかけると重い。
 - **照明**
   - 窓からの寒色寄りの自然光（平行光源＋半球光）と、天井の暖色照明（スポット＋補助光＋光るシェード）を組み合わせる。
   - 停電時は環境光と天井の照り返しも落とし、懐中電灯・センサーライトが映えるようにする。
+  - おうち編の間接光は、部屋を撮影した SH（`L.probe`）で入れる。撮影が終わるまでは半球光で代わりをし、`giMix` で切り替える（半球光と天井の発光を弱める）。照明の明るさを変えたら `updateGI()` の重みも見直す。
 - **質感**
   - 単色のブロックは避け、Canvas で作る高精細テクスチャ（カラー＋バンプ）を使う。テクスチャは `memo()` でキャッシュし、起動時に1回だけ生成する。キャッシュ済みのものは `userData.cached` が付き、`disposeTree` で破棄しない。
   - 建築のディテール（巾木・廻り縁・ドア枠・スイッチ・照明器具・カーテン）と陰影（接地影・壁際の簡易AO）で本物らしさを出す。
@@ -314,3 +321,6 @@ export default {
 - [ ] 画面中央のカード類が `pointer-events: none` になっているか
 - [ ] `.btn` などの汎用ルールが、個別のボタンの指定を上書きしていないか
 - [ ] 3D演出が強すぎて文字が読めなくなっていないか（煙・赤いフラッシュの上でも、カードの文字は読めること）
+- [ ] HalfFloat のバッファに NaN・Inf が入っていないか（金属でツヤの強い素材は点光源の反射が半精度の上限を超えて Inf になり、ブルームや SH を通して画面全体が真っ黒になった。`patchEnvMaterial` の出力の上限・ブルームと合成の `isnan` ガード・SH 読み出しの上限を外さない。鏡は roughness 0.06 以上）
+- [ ] おうち編の高画質の見た目は、ソフトウェア描画の既定では出ない。見た目・コンソールの確認は `?fx=3` でも行ったか（`ouchi-regression.mjs` が確認する）
+- [ ] 大きな Canvas テクスチャを増やしていないか（GPU のメモリ。2048² は床など主役だけ。家具の木は 1024×512）
