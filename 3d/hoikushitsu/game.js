@@ -549,12 +549,20 @@ const MEASURE_FX = {
     R.exitBoxes.visible = false;
     await pop(R.keepClear, animate);
   },
-  // 3) 絵本棚・ロッカーをL字金具で固定、角の割れたいすを撤去
+  // 3) 絵本棚・ロッカーを天井への突っ張り棒（工具不要）で固定、角の割れたいすを撤去
   async shelf(animate) {
     if (animate) SND.playClick();
     await vanish(R.brokenChair, animate);
-    await pop(R.brackets, animate);
-    if (animate) SND.playClick();
+    R.antiTip.visible = true;
+    if (!animate) return;
+    for (const { p, up } of R.antiTipPoles) { p.scale.setScalar(0.001); up.position.y = -0.16; }
+    // 1本ずつ立てて、つまみを回しながら天井まで伸ばす
+    for (const { p, up, knob } of R.antiTipPoles) {
+      SND.playTap(0.25);
+      await tween(0.25, (k) => p.scale.setScalar(Math.max(0.001, k)), ease.out);
+      await tween(0.45, (k) => { up.position.y = -0.16 * (1 - k); knob.rotation.y = k * Math.PI * 3; }, ease.out);
+      SND.playClick();
+    }
   },
   // 4) 重いケースを下段へ、消毒液・ハサミを鍵付きの高所の棚へ
   async high(animate) {

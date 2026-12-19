@@ -578,13 +578,31 @@ export function buildWorld(c) {
   // ロッカーの上の荷物（子どもの作品の箱）
   B(0.4, 0.22, 0.5, M.cardboard[0], 0, 1.25, -0.8, lk);
   B(0.4, 0.18, 0.45, M.cardboard[1], 0, 1.25, 0.3, lk);
-  // L字金具（是正後）
-  R.brackets = group();
-  for (const [x, z] of [[-4.55, -2.2], [-4.55, -1.0], [-4.45, -5.1], [-4.45, -3.1]]) {
-    BB(M.metal, -5.0, x + 0.02, x > -4.5 ? 1.25 : 1.55, (x > -4.5 ? 1.25 : 1.55) + 0.02, z - 0.04, z + 0.04, R.brackets);
-    BB(M.metal, -4.99, -4.97, (x > -4.5 ? 1.25 : 1.55), (x > -4.5 ? 1.25 : 1.55) + 0.16, z - 0.04, z + 0.04, R.brackets);
+  // 天井に突っ張る転倒防止棒（是正後）。工具も壁の穴あけもいらない。絵本棚・ロッカーの奥（壁側）に2本ずつ立てる
+  // 壁の薬品棚（z -3.6〜-2.8）と、上に置いた箱・ぬいぐるみをよけた位置。伸びる動きは game.js の MEASURE_FX.shelf
+  R.antiTip = group();
+  R.antiTipPoles = [];
+  {
+    const body = std({ color: 0xd3cdc1, roughness: 0.45 }); // 外筒（アイボリーの樹脂）
+    const inner = std({ color: 0xe9e9e6, roughness: 0.22, metalness: 0.55 }); // 内筒（白い金属）
+    const pad = std({ color: 0x8b8781, roughness: 0.9 }); // 天板・天井に当たる滑り止め
+    const grip = std({ color: 0x9c968c, roughness: 0.6 }); // 回して伸ばすつまみ
+    for (const [z, top] of [[-2.45, 1.55], [-0.75, 1.55], [-5.35, 1.25], [-4.33, 1.25]]) {
+      const len = ROOM_H - top; // 天板から天井まで
+      const lo = len * 0.55; // 外筒の長さ
+      const p = group(-4.87, top, z, R.antiTip);
+      B(0.08, 0.008, 0.08, pad, 0, 0, 0, p, { cast: false });
+      B(0.075, 0.016, 0.075, body, 0, 0.008, 0, p, { cast: false });
+      cyl(0.021, 0.021, lo, body, 0, 0.024, 0, p, 18, { cast: false });
+      const knob = cyl(0.028, 0.028, 0.04, grip, 0, 0.004 + lo, 0, p, 12, { cast: false });
+      const up = group(0, 0, 0, p);
+      cyl(0.0145, 0.0145, len - 0.048 - lo, inner, 0, 0.024 + lo, 0, up, 14, { cast: false });
+      B(0.075, 0.016, 0.075, body, 0, len - 0.024, 0, up, { cast: false });
+      B(0.08, 0.008, 0.08, pad, 0, len - 0.008, 0, up, { cast: false });
+      R.antiTipPoles.push({ p, up, knob });
+    }
   }
-  R.brackets.visible = shelfFixed;
+  R.antiTip.visible = shelfFixed;
   // 角の割れたいす（破損備品）
   R.brokenChair = shelfFixed ? null : kidChair(-3.4, -1.6, 0.5, scene, true);
   if (R.brokenChair) {

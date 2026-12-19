@@ -84,7 +84,7 @@ tools/             update-sw.mjs（sw.js の更新。--check で確認）/ make-
 | 世界状態 | `world = { part, measures }`, `has(id)`, `isQuake()`, `isPractice()` | part：0＝れんしゅう / 1＝子ども編 / 2＝おとな編 / 3＝検証ラン |
 | 当たり判定 | `AREAS`（歩ける範囲）, `FURN`（家具）, `blockedBy()`, `walkable()` | 移動は X / Z を別々に判定（壁ずり） |
 | 進行状態 | `state`（title / partintro / intro / play / action / dead / exit / clear / confirm）, `gen`, `elapsed`, `held`, `attempt`, `run` | `gen` は `resetWorld()` のたびに増える。古い async 処理は `if (g !== gen) return` で止める |
-| 事前対策 | `MEASURE_FX[id](animate)`, `MPOINT`, `updateMarkers` | 第2部はアニメ付き、第3部は `animate=false` で即反映。対策済みの場所では案内カード（`#act`）を出さず、✓ のマークは約2秒見せてから消す（片づけた場所に表示が残らないように。進み具合はミニマップと上部の「対策済み n/5」で見せる。通学路編・保育室編の第2部も同じ）。本棚の対策は天井に突っ張る工具不要の転倒防止棒（`R.antiTip`。ユーザー指定。L字金具に戻さない） |
+| 事前対策 | `MEASURE_FX[id](animate)`, `MPOINT`, `updateMarkers` | 第2部はアニメ付き、第3部は `animate=false` で即反映。対策済みの場所では案内カード（`#act`）を出さず、✓ のマークは約2秒見せてから消す（片づけた場所に表示が残らないように。進み具合はミニマップと上部の「対策済み n/5」で見せる。通学路編・保育室編の第2部も同じ）。本棚の対策は天井に突っ張る工具不要の転倒防止棒（`R.antiTip`。ユーザー指定。L字金具に戻さない。保育室編の絵本棚・ロッカーの是正も同じ突っ張り棒で、`R.antiTip`・`R.antiTipPoles`） |
 | 直接タップ | `TAP_RANGE`, `buildTapTargets()`, `addProxy()`, `actionFor()`, `targetDistance()`, `pickTarget()`, `handleTap()`, `updateTapRings()` | 透明なヒットボックスは `proxyMat({visible:false})`。壁による遮へいは `shellCount` で判定 |
 | 世界の再構築 | `resetWorld()` | シーンの子を破棄（`disposeTree`、キャッシュ済みテクスチャは破棄しない）→ 再構築 → 状態リセット |
 | UI | `toast`, `guide`, `layoutVars`（上部UIの実高さを CSS 変数へ）, ミニマップ（`drawMinimap`）, `updateExitDir`, `showHints`, `renderHUD`, `showPlayUI` | ルビ入りの文は `<span>` で包んでから flex に入れる |

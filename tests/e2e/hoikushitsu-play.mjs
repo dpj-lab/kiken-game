@@ -292,7 +292,7 @@ const vis = await g(page, () => {
   return {
     curtain: Q.curtains[0].material === window.__g3d.M.curtainFR && Q.frLabels.visible,
     exit: !Q.exitBoxes.visible && Q.keepClear.visible,
-    shelf: Q.brackets.visible && !Q.brokenChair.visible,
+    shelf: Q.antiTip.visible && Q.antiTipPoles.length === 4 && Q.antiTipPoles.every((t) => Math.abs(t.up.position.y) < 1e-6 && t.p.scale.x > 0.99) && !Q.brokenChair.visible,
     high: Q.cabinetItems.visible && !Q.bottles.visible && Q.cases[0].position.y < 0.1,
     window: Q.film.visible && Q.stoppers.visible && Q.panes[0].material === window.__g3d.M.glassFilm,
     nap: Q.cordShort.visible && !Q.cordLong.visible && !Q.futons.visible && Q.partitionBody.scale.y < 0.6,
