@@ -43,6 +43,26 @@ R.ok("第1部：本棚に近づくとゲームオーバー", (await page.evaluat
 await page.click("#btn-retry");
 await waitState(page, "play", 60000);
 R.ok("第1部：1タップでリトライ", true);
+// 床の危険は「真上を通ろうとしたときだけ」アウト（横を通った・足が少しかかっただけならセーフ）
+await page.evaluate(() => window.__g3d.teleport(-0.32, 2.7));
+let side = await walkTo(page, -0.32, 0.5, { stopOn: ["dead"] });
+R.ok("第1部：散らばったガラスのきわ（ふちから15cm未満）を通ってもセーフ", !!side.reached && (await page.evaluate(() => window.__g3d.state)) === "play", JSON.stringify(side));
+await page.evaluate(() => window.__g3d.teleport(-0.5, -5.6));
+side = await walkTo(page, -0.5, -6.35, { stopOn: ["dead"] });
+await page.waitForTimeout(300);
+const gk = await page.evaluate(() => ({ st: window.__g3d.state, act: window.__g3d.action && window.__g3d.action.type }));
+R.ok("第1部：玄関の荷物のない側はセーフ（ドアを開けるには「どかす」が必要）", !!side.reached && gk.st === "play" && gk.act === "clear", JSON.stringify({ ...side, ...gk }));
+await walkTo(page, 0.3, -6.3, { stopOn: ["dead"] });
+await page.waitForSelector("#gameover:not([hidden])", { timeout: 30000 });
+R.ok("第1部：倒れた傘立ての上を通ろうとするとゲームオーバー", (await page.evaluate(() => document.getElementById("gameover").dataset.hazard)) === "door");
+await page.click("#btn-retry");
+await waitState(page, "play", 60000);
+await page.evaluate(() => window.__g3d.teleport(1.0, 3.0));
+await walkTo(page, 1.0, 1.4, { stopOn: ["dead"] });
+await page.waitForSelector("#gameover:not([hidden])", { timeout: 30000 });
+R.ok("第1部：スリッパなしでガラス片の上を通るとゲームオーバー", (await page.evaluate(() => document.getElementById("gameover").dataset.hazard)) === "glass");
+await page.click("#btn-retry");
+await waitState(page, "play", 60000);
 // スリッパを直接タップで拾う
 await page.evaluate(() => { const G = window.__g3d; G.teleport(1.2, 4.6); });
 await page.waitForTimeout(200);

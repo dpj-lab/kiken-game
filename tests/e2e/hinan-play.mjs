@@ -307,6 +307,14 @@ await walkTo(page, -0.6, -5.8, { stopOn: ["trip"], maxMs: 20000 }); // 1回ぶ�
 await page.waitForFunction(() => window.__g3d.state === "play", null, { timeout: 60000 });
 const tp = await g(page, () => ({ trips: window.__g3d.attempt.trips, el: window.__g3d.elapsed, hud: document.getElementById("hud-trips").textContent }));
 R.ok("つまずき：植木鉢にぶつかると −2.5秒・HUDのつまずき回数", tp.trips === 1 && tp.hud === "1" && tp.el - e0 > 2.5, `${(tp.el - e0).toFixed(1)}s`);
+// 真正面から乗り越えようとしたときだけ：ふちをかすめる・角に少し引っかかるのはセーフ
+for (const [name, at, to] of [["ふちをかすめて横へ", [0.5, -4.0], [-0.6, -6.0]], ["角に少し引っかかる（まわりこむ）", [-0.15, -3.8], [-0.15, -6.0]]]) {
+  await page.waitForFunction(() => window.__g3d.state === "play", null, { timeout: 15000 }).catch(() => {});
+  await g(page, ([x, z]) => { const G = window.__g3d; G.teleport(x, z); G.R.tripCool = {}; }, at);
+  const n0 = await g(page, () => window.__g3d.attempt.trips);
+  const r = await walkTo(page, ...to, { stopOn: ["trip", "dead"], maxMs: 15000 });
+  R.ok(`つまずき：植木鉢の${name}のはセーフ`, !!r.reached && (await g(page, () => window.__g3d.attempt.trips)) === n0, JSON.stringify(r));
+}
 // 懐中電灯なし：真っ暗
 await walk(page, [[0.35, -4.0], [0, -11.0], [0.45, -12.6], [0.45, -13.2]]); // 植木鉢をよけて階段へ
 await page.waitForTimeout(700);

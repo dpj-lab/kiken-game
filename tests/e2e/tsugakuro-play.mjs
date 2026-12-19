@@ -144,6 +144,22 @@ for (const [kind, loss, o] of trips) {
   R.ok(`つまずき「${kind}」：ケガではなくタイムロス（−${loss}秒）`, sawTrip && t1.n === t0.n + 1 && lost >= loss - 0.05 && (await state(page)) === "play", `経過+${lost.toFixed(2)}s / 表示「${txt.trim()}」`);
 }
 R.ok("つまずき：HUD のつまずき回数", (await page.textContent("#hud-trips")).trim() === "3");
+// 倒れた自転車のふちをかすめる・角に少し引っかかる：つまずかずに、すべるように横を通れる
+for (const [name, at, to] of [["ふちをかすめて横へ", [-1.5, -1.4], [0.1, -2.9]], ["角に少し引っかかる（まわりこむ）", [-0.2, -1.2], [-0.2, -3.0]]]) {
+  await page.waitForFunction(() => window.__g3d.state === "play", null, { timeout: 15000 }).catch(() => {});
+  await page.evaluate(([x, z]) => { const G = window.__g3d; G.teleport(x, z); G.elapsed = 1; G.R.tripCool = {}; }, at);
+  const n0 = await g(page, () => window.__g3d.attempt.trips);
+  const r = await walkTo(page, ...to, { stopOn: ["trip", "dead"], maxMs: 15000 });
+  R.ok(`つまずき：自転車の${name}のはセーフ`, !!r.reached && (await g(page, () => window.__g3d.attempt.trips)) === n0, JSON.stringify(r));
+}
+// 側溝のフタ：ふちを踏んだだけではつまずかない（真上を通ったときだけ）
+await page.waitForFunction(() => window.__g3d.state === "play", null, { timeout: 15000 }).catch(() => {});
+await page.evaluate(() => { const G = window.__g3d; G.teleport(-1.45, -10.6); G.elapsed = 1; });
+{
+  const n0 = await g(page, () => window.__g3d.attempt.trips);
+  const r = await walkTo(page, -1.45, -12.8, { stopOn: ["trip", "dead"], maxMs: 15000 });
+  R.ok("つまずき：側溝のフタのふち（真上でない）を通るのはセーフ", !!r.reached && (await g(page, () => window.__g3d.attempt.trips)) === n0, JSON.stringify(r));
+}
 
 /* ---------- ルート計測（ロボット操作） ---------- */
 const times = {};

@@ -8,7 +8,7 @@
 import {
   THREE, $, params, SPEED, LQ, IS_TOUCH, LOW_POWER, EYE, createRenderer, renderScaler, precompile,
   ease, tweens, tween, wait, anim, stepTweens, anyMovingTween, fallers, setFallScene, drop, updateFallers,
-  shapes, disposeTree, lookAngles, angleDelta, createShaker, ringCanvasTexture,
+  shapes, disposeTree, lookAngles, angleDelta, createShaker, ringCanvasTexture, headOn, slideAround, onTop,
 } from "../core/engine.js?v=20261221";
 import { createInput } from "../core/input.js?v=20261221";
 import { createUI, makeFuri, plain, yen, arrowFor, createMinimap } from "../core/ui.js?v=20261221";
@@ -915,7 +915,7 @@ function checkHazards() {
   $("head-guard").hidden = !(eq.helmet && x > Z.eaves.x1 - 1.2 && x < Z.eaves.x2 + 0.8);
   // 足元の段差（踏むと転ぶ）
   W.STEP_TRAPS.forEach((t, i) => {
-    const on = x >= t[0] && x <= t[1] && z >= t[2] && z <= t[3];
+    const on = onTop(t, x, z, W.STEP_INSET); // 真上を通ったときだけ（ふちを踏んだだけではセーフ）
     if (on && !R.stepOn[i]) { R.stepOn[i] = true; trip(t[4]); }
     else if (!on && R.stepOn[i] && state === "play") R.stepOn[i] = false;
   });
@@ -1519,18 +1519,27 @@ function updateMovement(dt) {
   const z0 = player.z;
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.04));
   for (let i = 0; i < steps; i++) {
+    const px = player.x;
+    const pz = player.z;
     const bx = blockedBy(player.x + dx / steps, player.z);
     if (!bx) player.x += dx / steps;
     const bz = blockedBy(player.x, player.z + dz / steps);
     if (!bz) player.z += dz / steps;
     const hit = (bx && bx.trip != null && bx) || (bz && bz.trip != null && bz);
-    if (hit && isQuake()) {
+    if (!hit) continue;
+    const o = W.TRIP_OBST[hit.trip];
+    // 倒れた物に真正面から乗り越えようとしたときだけ つまずく。かすめた・横をすり抜けるときはセーフ
+    if (isQuake() && headOn(o, px, pz, dx, dz)) {
       const cool = R.tripCool[hit.trip] || -1;
       if (elapsed > cool) {
         R.tripCool[hit.trip] = elapsed + 2.5;
-        trip(W.TRIP_OBST[hit.trip][4]);
+        trip(o[4]);
         return;
       }
+    } else if (player.x === px && player.z === pz) {
+      // 角に引っかかって止まった：角をまわりこむ
+      const to = slideAround(o, px, pz, dx / steps, dz / steps, blockedBy);
+      if (to) [player.x, player.z] = to;
     }
   }
   const moved = Math.hypot(player.x - x0, player.z - z0);

@@ -8,7 +8,7 @@
 import {
   THREE, $, params, SPEED, LQ, IS_TOUCH, LOW_POWER, EYE, createRenderer, renderScaler, precompile,
   ease, tweens, tween, wait, stepTweens, anyMovingTween, fallers, setFallScene, drop, updateFallers,
-  shapes, disposeTree, lookAngles, angleDelta, createShaker, ringCanvasTexture,
+  shapes, disposeTree, lookAngles, angleDelta, createShaker, ringCanvasTexture, headOn, slideAround, onTop,
 } from "../core/engine.js?v=20261221";
 import { createInput } from "../core/input.js?v=20261221";
 import { createUI, makeFuri, plain, arrowFor, createMinimap } from "../core/ui.js?v=20261221";
@@ -597,6 +597,8 @@ function startPlay() {
 const inRect = (r, x, z) => x >= r.x1 && x <= r.x2 && z >= r.z1 && z <= r.z2;
 const inZone = (z, x, zz) => (Array.isArray(z) ? z.some((r) => inRect(r, x, zz)) : z.r ? dist2(x, zz, z.x, z.z) < z.r : inRect(z, x, zz));
 const Zn = () => def().zones;
+/** 中心が範囲のふちから d 以上内側にあるか（範囲のつなぎ目は内側として扱う）：床の物は真上を通ったときだけ */
+const deepIn = (zone, x, z, d) => [[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]].every(([a, b]) => inZone(zone, x + a, z + b));
 const cyc = () => CYCLE[world.area];
 const cycleDanger = () => (cyc() ? cycT % cyc().cycle < cyc().danger : false);
 function checkHazards() {
@@ -607,7 +609,7 @@ function checkHazards() {
   const once = (key, fn) => { if (!R.noted[key]) { R.noted[key] = true; fn(); } };
   if (a === 1) {
     if (inZone(zs.shelf, x, z)) return die("shelf");
-    if (inZone(zs.glass1, x, z)) {
+    if (deepIn(zs.glass1, x, z, W.GLASS_INSET)) {
       if (!eq.shoes) return die("glass1");
       once("glass1", () => { SND.playCrunch(); toast("[[i:shoe]]<span>ジャリッ…{運動|うんどう}ぐつでガラスの{上|うえ}を{安全|あんぜん}に{通過|つうか}！</span>", true, 2400); });
     }
@@ -622,7 +624,7 @@ function checkHazards() {
     if (inZone(zs.rubble, x, z)) once("rubble", () => toast(eq.shoes ? "[[i:shoe]]<span>{運動|うんどう}ぐつで、がれきの{上|うえ}もスイスイ{進|すす}める！</span>" : "[[i:blocks]]<span>がれきで{足|あし}が{取|と}られて{遅|おそ}くなる…</span>", !!eq.shoes, 2400));
     else if (inZone(zs.dust, x, z)) once("dust", () => toast(eq.towel ? "[[i:towel]]<span>タオルで{口|くち}と{鼻|はな}を{守|まも}って、{砂|すな}ぼこりの{中|なか}を{進|すす}む！</span>" : "[[i:smoke]]<span>{砂|すな}ぼこりで{息|いき}がしにくい…{遅|おそ}くなる</span>", !!eq.towel, 2400));
   } else if (a === 4) {
-    if (inZone(zs.glass4, x, z)) {
+    if (deepIn(zs.glass4, x, z, W.GLASS_INSET)) {
       if (!eq.shoes) return die("glass4");
       once("glass4", () => { SND.playCrunch(); toast("[[i:shoe]]<span>{運動|うんどう}ぐつでガラスの{上|うえ}を{一直線|いっちょくせん}！</span>", true, 2400); });
     }
@@ -636,7 +638,7 @@ function checkHazards() {
   $("head-guard").hidden = !(eq.helmet && ((a === 3 && z < -27.5 && z > -33) || (a === 4 && z < -18 && z > -25)));
   // 足元の段差（踏むと つまずく）
   def().steps.forEach((t, i) => {
-    const on = x >= t[0] && x <= t[1] && z >= t[2] && z <= t[3];
+    const on = onTop(t, x, z, W.STEP_INSET); // 真上を通ったときだけ（ふちを踏んだだけではセーフ）
     if (on && !R.stepOn[i]) { R.stepOn[i] = true; trip(t[4]); }
     else if (!on && R.stepOn[i] && state === "play") R.stepOn[i] = false;
   });
@@ -1238,16 +1240,27 @@ function updateMovement(dt) {
   for (const k in R.tripCool) if (R.tripCool[k] && !nearRect(def().trips[k], x0, z0, PR + 0.35)) R.tripCool[k] = false;
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.04));
   for (let i = 0; i < steps; i++) {
+    const px = player.x;
+    const pz = player.z;
     const bx = blockedBy(player.x + dx / steps, player.z);
     if (!bx) player.x += dx / steps;
     const bz = blockedBy(player.x, player.z + dz / steps);
     if (!bz) player.z += dz / steps;
     const hit = (bx && bx.trip != null && bx) || (bz && bz.trip != null && bz);
-    if (hit && !world.practice && !R.tripCool[hit.trip]) {
-      // 一度つまずいた物は、いったん離れるまで再びつまずかない（押しつけたままの連続つまずきを防ぐ）
-      R.tripCool[hit.trip] = true;
-      trip(def().trips[hit.trip][4]);
-      return;
+    if (hit) {
+      const o = def().trips[hit.trip];
+      // 真正面から乗り越えようとしたときだけ つまずく。かすめた・横をすり抜けるときはセーフ
+      if (!world.practice && !R.tripCool[hit.trip] && headOn(o, px, pz, dx, dz)) {
+        // 一度つまずいた物は、いったん離れるまで再びつまずかない（押しつけたままの連続つまずきを防ぐ）
+        R.tripCool[hit.trip] = true;
+        trip(o[4]);
+        return;
+      }
+      if (player.x === px && player.z === pz) {
+        // 角に引っかかって止まった：角をまわりこむ
+        const to = slideAround(o, px, pz, dx / steps, dz / steps, blockedBy);
+        if (to) [player.x, player.z] = to;
+      }
     }
     // 停電で開かない自動ドアに突っ込んだ
     if (world.area === 2 && !unlocked && bz && dz < 0 && player.z < def().autoDoorZ + 0.12 && Math.abs(player.x) < 1.15) {

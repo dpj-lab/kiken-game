@@ -8,7 +8,7 @@
 import {
   THREE, $, params, SPEED, LQ, IS_TOUCH, LOW_POWER, EYE, createRenderer, renderScaler, precompile,
   ease, tweens, tween, wait, anim, stepTweens, anyMovingTween, fallers, setFallScene, drop, updateFallers,
-  shapes, disposeTree, lookAngles, angleDelta, createShaker, ringCanvasTexture,
+  shapes, disposeTree, lookAngles, angleDelta, createShaker, ringCanvasTexture, headOn, slideAround, onTop,
 } from "../core/engine.js?v=20261221";
 import { createInput } from "../core/input.js?v=20261221";
 import { createUI, makeFuri, plain, yen, arrowFor, createMinimap } from "../core/ui.js?v=20261221";
@@ -849,12 +849,22 @@ const BOX_CYCLE = 3.6;
 const BOX_DANGER = 1.4;
 const boxDanger = () => boxT % BOX_CYCLE < BOX_DANGER;
 const wagonHit = (x, z) => Math.abs(x - R.wagonX) < WAGON.hw + PR && Math.abs(z - WAGON.z) < WAGON.hd + PR;
+/** 床の危険は、真上を通ろうとしたときだけ（横を通った・足が少しかかっただけならセーフ） */
+const glassRect = [Z.glass.x1, Z.glass.x2, Z.glass.z1, Z.glass.z2];
+const onGlass = (x, z) => onTop(glassRect, x, z, W.GLASS_INSET);
+const onPile = (x, z) => W.EXIT_PILE.some((b) => W.onBox(b, x, z, W.PILE_MARGIN));
+function inHazard(id, x, z) {
+  if (id === "spill") return W.onSpill(x, z);
+  if (id === "glass") return onGlass(x, z);
+  if (id === "exit") return onPile(x, z);
+  return inRect(Z[id], x, z);
+}
 function checkHazards() {
   const { x, z } = player;
   for (const id of ["fire", "shelf", "spill", "glass", "wagon", "box", "exit"]) {
     if (!hazardActive(id)) continue;
     if (id === "wagon") { if (wagonHit(x, z)) { die(id); return; } continue; }
-    if (!inRect(Z[id], x, z)) continue;
+    if (!inHazard(id, x, z)) continue;
     if (id === "box" && !boxDanger()) continue; // 揺れが止んだすきなら通れる
     die(id);
     return;
@@ -865,7 +875,7 @@ function checkHazards() {
     hoodGuard();
   }
   // うわばきでガラスの上を通る
-  if (hazardOn("glass") && eq.uwabaki && !R.glassNoted && inRect(Z.glass, x, z)) {
+  if (hazardOn("glass") && eq.uwabaki && !R.glassNoted && onGlass(x, z)) {
     R.glassNoted = true;
     SND.playCrunch();
     toast("[[i:shoe]]<span>ジャリッ… うわばきをはいているので、ガラスの{上|うえ}も{歩|ある}けた！</span>", true, 2600);
@@ -874,7 +884,7 @@ function checkHazards() {
   // 床の小物（踏むと転ぶ）
   if (!has("toys")) {
     W.STEP_TRAPS.forEach((t, i) => {
-      const on = x >= t[0] && x <= t[1] && z >= t[2] && z <= t[3];
+      const on = onTop(t, x, z, W.STEP_INSET); // 真上を通ったときだけ（ふちを踏んだだけではセーフ）
       if (on && !R.stepOn[i]) { R.stepOn[i] = true; trip(t[4]); }
       else if (!on && R.stepOn[i] && state === "play") R.stepOn[i] = false;
     });
@@ -1057,7 +1067,7 @@ function findAction() {
       if (d < 1.05 && (!best || d < best.d)) best = { type: id === "dummy" ? "dummy" : "item", id, d };
     }
     if (best) return best;
-    if (hazardActive("exit") && z < -10.1 && x > 8.4 && x < Z.exit.x1) return { type: "clear" };
+    if (hazardActive("exit") && z < -10.1 && x > 8.4 && x < Z.exit.x1 + 0.5) return { type: "clear" }; // 荷物の手前（荷物の上はアウト）
     return null;
   }
   if (world.part !== 2) return null;
@@ -1517,18 +1527,27 @@ function updateMovement(dt) {
   const z0 = player.z;
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.04));
   for (let i = 0; i < steps; i++) {
+    const px = player.x;
+    const pz = player.z;
     const bx = blockedBy(player.x + dx / steps, player.z);
     if (!bx) player.x += dx / steps;
     const bz = blockedBy(player.x, player.z + dz / steps);
     if (!bz) player.z += dz / steps;
     const hit = (bx && bx.trip != null && bx) || (bz && bz.trip != null && bz);
-    if (hit && isQuake()) {
+    if (!hit) continue;
+    const o = W.TRIP_OBST[hit.trip];
+    // 布団・ヒモを真正面から乗り越えようとしたときだけ つまずく。かすめた・横をすり抜けるときはセーフ
+    if (isQuake() && headOn(o, px, pz, dx, dz)) {
       const cool = R.tripCool[hit.trip] || -1;
       if (elapsed > cool) {
         R.tripCool[hit.trip] = elapsed + 2.5;
-        trip(W.TRIP_OBST[hit.trip][4]);
+        trip(o[4]);
         return;
       }
+    } else if (player.x === px && player.z === pz) {
+      // 角に引っかかって止まった：角をまわりこむ
+      const to = slideAround(o, px, pz, dx / steps, dz / steps, blockedBy);
+      if (to) [player.x, player.z] = to;
     }
   }
   const moved = Math.hypot(player.x - x0, player.z - z0);
@@ -1852,7 +1871,7 @@ window.__g3d = {
   get fireLevel() { return fireLevel; },
   mapPixel(x, z) { const d = Math.min(2, window.devicePixelRatio || 1); const p = minimap.ctx.getImageData(Math.round(minimap.mx(x) * d), Math.round(minimap.mz(z) * d), 1, 1).data; return [p[0], p[1], p[2], p[3]]; },
   teleport(x, z) { player.x = x; player.z = z; },
-  walkable, blockedBy, loadRec: rec.load, markers, hazardActive, hazardOn,
+  walkable, blockedBy, loadRec: rec.load, markers, hazardActive, hazardOn, inHazard,
 };
 $("loading").classList.add("is-done");
 setTimeout(() => ($("loading").hidden = true), 500);
