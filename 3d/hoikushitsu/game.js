@@ -9,16 +9,16 @@ import {
   THREE, $, params, SPEED, LQ, IS_TOUCH, LOW_POWER, EYE, createRenderer, renderScaler, precompile,
   ease, tweens, tween, wait, anim, stepTweens, anyMovingTween, fallers, setFallScene, drop, updateFallers,
   shapes, disposeTree, lookAngles, angleDelta, createShaker, ringCanvasTexture,
-} from "../core/engine.js?v=20261220";
-import { createInput } from "../core/input.js?v=20261220";
-import { createUI, makeFuri, plain, yen, arrowFor, createMinimap } from "../core/ui.js?v=20261220";
-import { recStore, costSummary, renderStory, renderGameOver, fmtSec as fmtSecRaw } from "../core/flow.js?v=20261220";
-import { gateOnLoad, tryUnlock } from "../core/lock.js?v=20261220";
-import * as SND from "../audio3d.js?v=20261220";
-import { svg, injectSprite, iconTokens, drawIcon } from "../icons.js?v=20261220";
-import * as TX from "../textures.js?v=20261220";
-import { ITEMS, DUMMY, TIME_LIMIT, TIMEOUT, HAZARDS, TRIPS, MEASURES, STORY } from "./data.js?v=20261220";
-import * as W from "./world.js?v=20261220";
+} from "../core/engine.js?v=20261221";
+import { createInput } from "../core/input.js?v=20261221";
+import { createUI, makeFuri, plain, yen, arrowFor, createMinimap } from "../core/ui.js?v=20261221";
+import { recStore, costSummary, renderStory, renderGameOver, fmtSec as fmtSecRaw } from "../core/flow.js?v=20261221";
+import { gateOnLoad, tryUnlock } from "../core/lock.js?v=20261221";
+import * as SND from "../audio3d.js?v=20261221";
+import { svg, injectSprite, iconTokens, drawIcon } from "../icons.js?v=20261221";
+import * as TX from "../textures.js?v=20261221";
+import { ITEMS, DUMMY, TIME_LIMIT, TIMEOUT, HAZARDS, TRIPS, MEASURES, STORY } from "./data.js?v=20261221";
+import * as W from "./world.js?v=20261221";
 
 const STAGE_ID = "hoikushitsu";
 injectSprite();
@@ -225,8 +225,27 @@ function updateMarkers(t) {
     if (m.kind === "item") m.sprite.visible = m.follow.visible && (m.id === "dummy" ? !attempt.dummy : !eq[m.id]) && (state === "play" || state === "action" || state === "trip");
     if (m.kind === "measure") {
       const done = has(m.id);
-      m.sprite.material.map = done ? getTex("ok", TX.okMarkerTexture) : getTex("clip", () => TX.iconMarkerTexture("clipboard", "rgba(228, 111, 46, 0.95)"));
-      m.sprite.scale.setScalar(done ? 0.2 : m.size + Math.sin(t * 4) * 0.03);
+      const sp = m.sprite;
+      // 目に近いときは小さく（見かけの大きさの上限）。真正面で画面をふさがないように
+      const cap = sp.position.distanceTo(camera.position) * 0.11;
+      if (!done) {
+        m.doneAt = null;
+        sp.visible = true;
+        sp.material.opacity = 1;
+        sp.material.map = getTex("clip", () => TX.iconMarkerTexture("clipboard", "rgba(228, 111, 46, 0.95)"));
+        sp.scale.setScalar(Math.min(cap, m.size + Math.sin(t * 4) * 0.03));
+      } else {
+        // 是正済み：✓ を約2秒見せてから消す（その場所に ✓ が浮いたまま残らないように。進み具合はミニマップと上の表示で分かる）
+        // 数え始めは、是正の動きが終わってから
+        const acting = state === "action" && curAction && curAction.type === "measure" && curAction.id === m.id;
+        if (m.doneAt == null || acting) m.doneAt = state === "play" || acting ? t : t - 10;
+        const age = t - m.doneAt;
+        const fade = age < 2 ? 1 : Math.max(0, 1 - (age - 2) / 0.6);
+        sp.material.map = getTex("ok", TX.okMarkerTexture);
+        sp.material.opacity = fade;
+        sp.visible = fade > 0.01;
+        sp.scale.setScalar(Math.min(cap, 0.2));
+      }
     }
   }
 }
@@ -1036,6 +1055,7 @@ function findAction() {
   if (world.part !== 2) return null;
   let best = null;
   for (const m of MEASURES) {
+    if (has(m.id)) continue; // 是正済みの場所では案内カードを出さない（押せないボタンが出たまま残らないように）
     const p = W.MPOINT[m.id];
     for (const [ax, az] of p.at) {
       const d = dist2(x, z, ax, az);
@@ -1047,7 +1067,7 @@ function findAction() {
 function setBtn(el, html) { el.innerHTML = html; }
 function updateAction() {
   const a = findAction();
-  const key = a ? `${a.type}:${a.id || ""}:${a.type === "measure" ? has(a.id) : ""}` : "";
+  const key = a ? `${a.type}:${a.id || ""}` : "";
   curAction = a; // キーが同じでも常に最新にする（拾った直後の古い対象を残さない）
   if (key === lastAction) return;
   lastAction = key;
@@ -1073,7 +1093,6 @@ function updateAction() {
     btn.classList.add("is-clear");
   } else {
     const m = MEASURES.find((mm) => mm.id === a.id);
-    const done = has(a.id);
     info.hidden = false;
     $("act-badge").innerHTML = `${svg("clipboard")}<span>${m.badge}</span>`;
     $("act-place").innerHTML = `${svg(m.icon)}<span>${furi(m.place)}</span>`;
@@ -1083,14 +1102,8 @@ function updateAction() {
       ? furi("[[i:yen]]<span>{費用|ひよう}の{目安|めやす} <b>0{円|えん}</b></span> <span class=\"tag-zero\">{今日|きょう}からできる</span>")
       : furi(`[[i:yen]]<span>{費用|ひよう}の{目安|めやす} <b>${yen(m.cost)}{円|えん}</b>${note}</span>`);
     $("act-desc").innerHTML = furi(m.comment);
-    if (done) {
-      setBtn(btn, `${svg("check")}是正済み`);
-      btn.disabled = true;
-      btn.classList.add("is-done");
-    } else {
-      setBtn(btn, `${svg("wrench")}是正する`);
-      btn.classList.add("is-measure");
-    }
+    setBtn(btn, `${svg("wrench")}是正する`);
+    btn.classList.add("is-measure");
   }
 }
 const gaugeOpts = (g) => ({ moveActive: () => input.moveActive(), alive: () => g === gen && state === "action" });
@@ -1831,7 +1844,7 @@ window.__g3d = {
   get fireLevel() { return fireLevel; },
   mapPixel(x, z) { const d = Math.min(2, window.devicePixelRatio || 1); const p = minimap.ctx.getImageData(Math.round(minimap.mx(x) * d), Math.round(minimap.mz(z) * d), 1, 1).data; return [p[0], p[1], p[2], p[3]]; },
   teleport(x, z) { player.x = x; player.z = z; },
-  walkable, blockedBy, loadRec: rec.load, hazardActive, hazardOn,
+  walkable, blockedBy, loadRec: rec.load, markers, hazardActive, hazardOn,
 };
 $("loading").classList.add("is-done");
 setTimeout(() => ($("loading").hidden = true), 500);

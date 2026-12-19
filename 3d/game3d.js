@@ -6,15 +6,15 @@
  * Three.js（CDN / ES Modules）・ビルド不要
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TX from "./textures.js?v=20261220";
-import * as SND from "./audio3d.js?v=20261220";
-import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261220";
-import { svg, injectSprite, drawIcon } from "./icons.js?v=20261220";
-import { createPost } from "./post.js?v=20261220";
-import * as OX from "./ouchi/textures.js?v=20261220";
-import { roundedBox, cushionGeo, leafGeo, pleatGeo } from "./ouchi/geom.js?v=20261220";
-import { createRoomCapture, patchEnvMaterial } from "./ouchi/envlight.js?v=20261220";
-import { createSunbeam } from "./ouchi/sunbeam.js?v=20261220";
+import * as TX from "./textures.js?v=20261221";
+import * as SND from "./audio3d.js?v=20261221";
+import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261221";
+import { svg, injectSprite, drawIcon } from "./icons.js?v=20261221";
+import { createPost } from "./post.js?v=20261221";
+import * as OX from "./ouchi/textures.js?v=20261221";
+import { roundedBox, cushionGeo, leafGeo, pleatGeo } from "./ouchi/geom.js?v=20261221";
+import { createRoomCapture, patchEnvMaterial } from "./ouchi/envlight.js?v=20261221";
+import { createSunbeam } from "./ouchi/sunbeam.js?v=20261221";
 
 injectSprite();
 
