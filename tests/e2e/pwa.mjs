@@ -235,13 +235,27 @@ const stagesSrc = fs.readFileSync(path.join(ROOT, "3d/stages/index.js"), "utf8")
   await ctx.close();
 }
 
+/* ---- 事業サイトは d-prep.com へ移った：company.html は #contact などの位置を引き継いで移すだけ ---- */
+{
+  const ctx = await newCtx();
+  await ctx.route(/^https:\/\/d-prep\.com\//, (r) => r.fulfill({ status: 200, contentType: "text/html", body: "<!DOCTYPE html><title>d-prep</title>" }));
+  const page = await ctx.newPage();
+  watch(page, errs);
+  await page.goto(`${BASE}/company.html#contact`);
+  await page.waitForURL(/^https:\/\/d-prep\.com\//, { timeout: 10000 }).catch(() => {});
+  R.ok("company.html：https://d-prep.com/ へ移す（#contact を引き継ぐ）", page.url() === "https://d-prep.com/#contact", page.url());
+  const terms = fs.readFileSync(path.join(ROOT, "terms.html"), "utf8");
+  R.ok("利用規約：事業サイトへのリンクは d-prep.com を指す", !terms.includes('href="company.html') && terms.includes('href="https://d-prep.com/#contact"'));
+  await ctx.close();
+}
+
 /* ---- 5) 画面サイズごとの崩れ（ガイド・404） ---- */
 const SIZES = { ...VIEWPORTS, iphone: devices["iPhone 13"], iphoneL: devices["iPhone 13 landscape"] };
 for (const [name, vp] of Object.entries(SIZES)) {
   const ctx = await newCtx(vp.userAgent ? { ...vp } : { viewport: { width: vp.width, height: vp.height }, isMobile: !!vp.isMobile, hasTouch: !!vp.hasTouch });
   const page = await ctx.newPage();
   watch(page, errs);
-  for (const file of ["guide.html", "about.html", "company.html", "terms.html", "404.html"]) {
+  for (const file of ["guide.html", "about.html", "terms.html", "404.html"]) {
     await page.goto(`${BASE}/${file}`);
     await page.waitForTimeout(300);
     const m = await page.evaluate(() => {
