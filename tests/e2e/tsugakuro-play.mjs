@@ -293,9 +293,9 @@ await page.waitForFunction(() => !document.getElementById("gauge").hidden, null,
 R.ok("直接タップ：近いと円ゲージで拾い始める", await page.isVisible("#gauge"));
 // 移動するとゲージ中止
 await page.keyboard.down("w");
-await page.waitForTimeout(500);
+await page.waitForFunction(() => window.__g3d.state !== "action", null, { timeout: 15000 }).catch(() => {}); // 描画が遅くても、動いたと判定されるまで押し続ける
 await page.keyboard.up("w");
-await waitState(page, "play", 5000);
+await waitState(page, "play", 15000);
 R.ok("ゲージ中止：動くと「動いたので中止しました」", (await page.textContent("#toast3d")).includes("中止") && !(await g(page, () => window.__g3d.eq.towel)));
 // ふりかえる
 const y0 = await g(page, () => window.__g3d.player.yaw);
