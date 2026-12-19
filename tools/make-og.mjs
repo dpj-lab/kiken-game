@@ -28,7 +28,8 @@ const PAGES = [
   {
     id: "ouchi", eyebrow: "3D 防災学習教材", title: "地震からにげろ！", stage: "おうち編",
     rows: ["子ども目線で避難する", "おとな目線で事前に対策", "対策の効果をたしかめる"],
-    shot: { url: "3d.html?part=2", setup: "window.__g3d.startPlay()" },
+    // 画面効果・部屋の照り返しを入れた最高画質で撮る（撮影環境はソフトウェア描画なので ?fx=3 で固定。照り返しの撮影が終わるまで待つ）
+    shot: { url: "3d.html?part=2&fx=3", setup: "window.__g3d.startPlay()", until: "window.__g3d.giSH.living && window.__g3d.giSH.genkan", wait: 4000 },
   },
   {
     id: "tsugakuro", eyebrow: "3D 防災学習教材", title: "地震からにげろ！", stage: "通学路編",
@@ -106,6 +107,7 @@ for (const p of PAGES) {
       await page.goto(`${BASE}/${p.shot.url}`);
       await page.waitForFunction(() => window.__g3dReady, null, { timeout: 180000 });
       await page.evaluate(p.shot.setup);
+      if (p.shot.until) await page.waitForFunction(p.shot.until, null, { timeout: 180000 });
       await page.addStyleTag({ content: "body > *:not(#stage){visibility:hidden !important} #stage > *:not(#c3d){visibility:hidden !important}" });
       await page.waitForTimeout(p.shot.wait || 6000);
       await page.locator("#c3d").screenshot({ path: file });

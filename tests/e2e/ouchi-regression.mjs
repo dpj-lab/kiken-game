@@ -15,10 +15,10 @@ await page.goto(URL);
 await waitReady(page, 90000);
 R.ok("起動・タイトル表示", (await page.evaluate(() => window.__g3d.state)) === "title", `${Date.now() - t0}ms`);
 const v = await page.evaluate(() => [...document.scripts].map((s) => s.src).filter(Boolean).join(" "));
-R.ok("JS は ?v=20261207 で読み込み", v.includes("game3d.js?v=20261207"), v);
-const mods = await page.evaluate(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => /\/3d\/[a-z0-9]+\.js/.test(n)));
+R.ok("JS は ?v=20261219 で読み込み", v.includes("game3d.js?v=20261219"), v);
+const mods = await page.evaluate(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => /\/3d\/([a-z0-9]+\/)?[a-z0-9]+\.js/.test(n)));
 const dup = mods.map((n) => n.replace(/\?.*$/, "")).filter((n, i, a) => a.indexOf(n) !== i);
-R.ok("モジュールの二重読み込みなし・すべて同じ ?v=", dup.length === 0 && mods.every((n) => n.includes("?v=20261207")), mods.map((n) => n.split("/").pop()).join(", "));
+R.ok("モジュールの二重読み込みなし・すべて同じ ?v=", dup.length === 0 && mods.every((n) => n.includes("?v=20261219")), mods.map((n) => n.split("/").pop()).join(", "));
 
 // れんしゅう
 await page.click("#btn-part0");
@@ -93,6 +93,55 @@ await waitState(page, "partintro", 90000);
 R.ok("?part=2 で第2部から直接開始", (await page.evaluate(() => window.__g3d.world.part)) === 2);
 
 R.ok("コンソールのエラー・警告 0件", page.__errors.length === 0, page.__errors.slice(0, 3).join(" / "));
+
+// 高画質（画面効果・部屋の照り返し・光の筋）。ソフトウェア描画では自動で軽い描画になるので ?fx=3 で固定して確かめる
+{
+  const hq = await newPage(browser, { width: 1280, height: 720 });
+  await hq.goto(`${BASE}/3d.html?speed=2&fx=3&part=2`);
+  await waitReady(hq, 120000);
+  await waitState(hq, "partintro", 120000);
+  await hq.waitForFunction(() => window.__g3d.giSH.living && window.__g3d.giSH.hall && window.__g3d.giSH.genkan, null, { timeout: 120000 });
+  const info = await hq.evaluate(() => {
+    const G = window.__g3d;
+    const sh = ["living", "hall", "genkan"].flatMap((k) => G.giSH[k].coefficients.flatMap((c) => [c.x, c.y, c.z]));
+    return { fx: G.fx, post: !!G.post.available, finite: sh.every(Number.isFinite), env: ["living", "hall", "genkan"].every((k) => !!G.PROBE_AT[k].env), aa: G.renderer.getContextAttributes().antialias };
+  });
+  R.ok("高画質：画面効果あり（fx=3）・キャンバスの二重のアンチエイリアスなし", info.fx === 3 && info.post && info.aa === false, JSON.stringify(info));
+  R.ok("高画質：部屋の照り返しを3か所で撮影（数値が有限）", info.finite && info.env);
+  await hq.evaluate(() => window.__g3d.startPlay());
+  await waitState(hq, "play");
+  // 描いた直後の画面の明るさ（真っ黒・真っ白になっていない）
+  const lum = await hq.evaluate(() => new Promise((res) => requestAnimationFrame(() => {
+    const src = document.getElementById("c3d");
+    const c = document.createElement("canvas");
+    c.width = 160; c.height = 90;
+    const x = c.getContext("2d");
+    x.drawImage(src, 0, 0, 160, 90);
+    const d = x.getImageData(0, 0, 160, 90).data;
+    let s = 0, s2 = 0;
+    for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 3; s += l; s2 += l * l; }
+    const n = d.length / 4;
+    res({ mean: +(s / n).toFixed(1), sd: +Math.sqrt(s2 / n - (s / n) ** 2).toFixed(1) });
+  })));
+  R.ok("高画質：画面が正しく描けている（平均の明るさ 40〜230・濃淡あり）", lum.mean > 40 && lum.mean < 230 && lum.sd > 8, JSON.stringify(lum));
+  R.ok("高画質：コンソールのエラー・警告 0件", hq.__errors.length === 0, hq.__errors.slice(0, 3).join(" / "));
+  await hq.context().close();
+}
+// GPU を使わないソフトウェア描画では、自動で軽い描画（画面効果・撮影なし）になる
+{
+  const sw = await newPage(browser, { width: 1280, height: 720 });
+  await sw.goto(`${BASE}/3d.html?speed=2`);
+  await waitReady(sw, 120000);
+  const info = await sw.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    return { software: /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name), post: !!window.__g3d.post.available, aa: window.__g3d.renderer.getContextAttributes().antialias };
+  });
+  R.ok("ソフトウェア描画なら軽い描画・GPU ありなら画面効果", info.software ? !info.post && info.aa : info.post, JSON.stringify(info));
+  R.ok("既定の画質：コンソールのエラー・警告 0件", sw.__errors.length === 0, sw.__errors.slice(0, 3).join(" / "));
+  await sw.context().close();
+}
 await browser.close();
 stopServer();
 const sum = R.summary();

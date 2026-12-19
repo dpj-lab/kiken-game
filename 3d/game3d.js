@@ -6,10 +6,15 @@
  * Three.js（CDN / ES Modules）・ビルド不要
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TX from "./textures.js?v=20261207";
-import * as SND from "./audio3d.js?v=20261207";
-import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261207";
-import { svg, injectSprite, drawIcon } from "./icons.js?v=20261207";
+import * as TX from "./textures.js?v=20261219";
+import * as SND from "./audio3d.js?v=20261219";
+import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261219";
+import { svg, injectSprite, drawIcon } from "./icons.js?v=20261219";
+import { createPost } from "./post.js?v=20261219";
+import * as OX from "./ouchi/textures.js?v=20261219";
+import { roundedBox, cushionGeo, leafGeo, pleatGeo } from "./ouchi/geom.js?v=20261219";
+import { createRoomCapture, patchEnvMaterial } from "./ouchi/envlight.js?v=20261219";
+import { createSunbeam } from "./ouchi/sunbeam.js?v=20261219";
 
 injectSprite();
 
@@ -17,26 +22,61 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const SPEED = Math.min(10, Math.max(0.2, parseFloat(params.get("speed")) || 1)); // テスト用の時間倍率
 const IS_TOUCH = matchMedia("(pointer: coarse)").matches;
-const LOW_POWER = IS_TOUCH || Math.min(screen.width, screen.height) < 700;
+const LQ = params.has("lq"); // テスト用：低画質（影なし・低解像度・画面効果なし）
+/* 画質（0〜3）：3=最高（PC）／2=高（タブレット・スマホ）／1=中（環境遮蔽なし）／0=低（色の仕上げだけ。解像度も下げる）
+ *  ?fx=0〜3 で固定できる（確認・テスト用）。指定がなければ、プレイ中の fps を見て自動で下げる（上げはしない） */
+const FX_FORCED = params.has("fx") ? Math.max(0, Math.min(3, parseInt(params.get("fx"), 10) || 0)) : null;
+/* GPU の下調べ（使い捨ての小さな WebGL で調べてすぐ閉じる）
+ *  float：画面効果（3d/post.js）に必要な、半精度の浮動小数のバッファに描けるか
+ *  software：GPU を使わないソフトウェア描画か（GPU が使えない学校の PC・仮想デスクトップなど）。
+ *    この場合は従来どおりの軽い描画にする（画面効果・部屋の照り返しの撮影・光の筋なし。?fx= を付けたときだけ使う） */
+const GL_PROBE = (() => {
+  const r = { float: false, software: false };
+  try {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    if (!gl) return r;
+    r.float = !!(gl.getExtension("EXT_color_buffer_float") || gl.getExtension("EXT_color_buffer_half_float"));
+    const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || "");
+    r.software = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch { /* 調べられないときは GPU ありとして扱う */ }
+  return r;
+})();
+const SOFTWARE_GL = GL_PROBE.software && FX_FORCED === null;
+const LOW_POWER = IS_TOUCH || Math.min(screen.width, screen.height) < 700 || SOFTWARE_GL;
 
 const EYE = { adult: 1.58, child: 0.92 }; // 目の高さ（身長170cm／100cm相当）
 const STEP_Z = -5.0; // 上がり框（玄関の段差）
 const GENKAN_Y = -0.2;
 const PR = 0.2; // プレイヤーの当たり判定の半径
+// 外光（太陽）の位置と向き。窓の光の筋もこの向きで作る
+const SUN_FROM = [7, 3.4, 0.6];
+const SUN_AT = [0, 0, 1.9];
 
 /* ---------------------------------------------------------
  * レンダラー・シーン
  * --------------------------------------------------------- */
 const canvas = $("c3d");
 let renderer;
+/* 画面効果を使うときは、画面効果の側で縁のギザギザを消す（MSAA）ので、キャンバス自体のアンチエイリアスは切る
+ *  （同じ大きさのバッファを二重に持たない。iPad などでメモリを節約） */
+const FLOAT_RT = !LQ && !SOFTWARE_GL && GL_PROBE.float;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !FLOAT_RT, powerPreference: "high-performance" });
 } catch (e) {
   window.__g3dFail?.("お使いの端末・ブラウザでは3D表示（WebGL）が使えないようです。2D版をお楽しみください。");
   throw e;
 }
-const LQ = params.has("lq"); // テスト用：低画質（影なし・低解像度）
-renderer.setPixelRatio(LQ ? 0.5 : Math.min(window.devicePixelRatio || 1, 2));
+let post = { available: false };
+if (FLOAT_RT) {
+  try { post = createPost(renderer); } catch (e) { post = { available: false }; }
+}
+let fxLevel = !post.available ? 0 : FX_FORCED ?? (LOW_POWER ? 2 : 3);
+const FX_PR = [1, 1.25, 1.5, 2]; // 画質ごとの解像度の上限（端末の devicePixelRatio まで）
+const basePR = () => (LQ ? 0.5 : Math.min(window.devicePixelRatio || 1, post.available ? FX_PR[fxLevel] : 2));
+if (post.available) post.setQuality(fxLevel);
+renderer.setPixelRatio(basePR());
 renderer.shadowMap.enabled = !LQ;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // 影は「何かが動いているとき」だけ描き直す（歩いているだけなら影は変わらない）
@@ -60,39 +100,44 @@ scene.add(camera);
  * マテリアル
  * --------------------------------------------------------- */
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0, ...o });
+const FLOOR_MAPS = OX.oakFloorMaps();
 const M = {
-  wall: std({ ...TX.wallMaps(), bumpScale: 0.5, roughness: 0.93 }),
-  wallHall: std({ ...TX.wallMaps([236, 229, 216]), bumpScale: 0.5, roughness: 0.93 }),
+  // 壁・天井：白いビニールクロス（細かな石目のエンボス）
+  wall: std({ ...OX.clothWallMaps([238, 235, 228], 11), bumpScale: 0.35, roughness: 0.9 }),
+  wallHall: std({ ...OX.clothWallMaps([236, 232, 224], 12), bumpScale: 0.35, roughness: 0.9 }),
   // 天井：床・壁からの照り返しを少しの自己発光で表現（停電時は消える）
-  ceiling: std({ ...TX.wallMaps([245, 243, 238]), bumpScale: 0.25, roughness: 0.96, emissive: 0x5a544b, emissiveIntensity: 1 }),
-  baseboard: std({ color: 0x6b4a33, roughness: 0.6 }),
-  trim: std({ ...TX.woodMaps(32, 70, 4), bumpScale: 0.6, roughness: 0.55 }),
-  woodLight: std({ ...TX.woodMaps(34, 64, 5), bumpScale: 0.8, roughness: 0.55 }),
-  woodMid: std({ ...TX.woodMaps(26, 46, 6), bumpScale: 0.8, roughness: 0.5 }),
-  woodDark: std({ ...TX.woodMaps(20, 30, 7), bumpScale: 0.8, roughness: 0.45 }),
-  white: std({ color: 0xf3efe8, roughness: 0.5 }),
-  ceramic: std({ color: 0xf7f3ea, roughness: 0.25 }),
-  black: std({ color: 0x15161a, roughness: 0.45 }),
-  screen: std({ color: 0x0b0d12, roughness: 0.12, metalness: 0.4 }),
-  metal: std({ color: 0xb9b6ae, roughness: 0.3, metalness: 0.85 }),
-  darkMetal: std({ color: 0x4a4845, roughness: 0.35, metalness: 0.8 }),
-  alu: std({ color: 0xa39a8c, roughness: 0.4, metalness: 0.6 }),
+  ceiling: std({ ...OX.clothWallMaps([246, 244, 240], 21), bumpScale: 0.22, roughness: 0.95, emissive: 0x5a544b, emissiveIntensity: 1 }),
+  baseboard: std({ color: 0xefebe4, roughness: 0.42 }),
+  // 木部：ナチュラルオーク（建具・枠）／オーク（ローテーブル・靴箱）／チーク寄りの中間色（本棚）／ウォールナット（テレビ台・額）
+  trim: std({ ...OX.panelWoodMaps({ hue: 35, sat: 28, light: 70, seed: 3 }), bumpScale: 0.35, roughness: 0.5 }),
+  woodLight: std({ ...OX.panelWoodMaps({ hue: 34, sat: 34, light: 64, seed: 5 }), bumpScale: 0.45, roughness: 0.48 }),
+  woodMid: std({ ...OX.panelWoodMaps({ hue: 29, sat: 40, light: 50, seed: 7 }), bumpScale: 0.45, roughness: 0.45 }),
+  woodDark: std({ ...OX.panelWoodMaps({ hue: 24, sat: 30, light: 31, seed: 9 }), bumpScale: 0.45, roughness: 0.4 }),
+  white: std({ color: 0xf3efe8, roughness: 0.45 }),
+  ceramic: std({ color: 0xf4f0e8, roughness: 0.2 }),
+  black: std({ color: 0x17181b, roughness: 0.5 }),
+  screen: std({ color: 0x040507, roughness: 0.05, metalness: 0.2 }),
+  metal: std({ color: 0xc8c6c0, roughness: 0.26, metalness: 0.9 }),
+  darkMetal: std({ color: 0x3d3c3a, roughness: 0.35, metalness: 0.85 }),
+  alu: std({ color: 0xb9b7b1, roughness: 0.3, metalness: 0.8 }),
   glass: new THREE.MeshStandardMaterial({
-    color: 0xd6e8ef, roughness: 0.03, metalness: 0.55, transparent: true, opacity: 0.2, depthWrite: false, envMapIntensity: 1.6,
+    color: 0xd6e8ef, roughness: 0.02, metalness: 0.6, transparent: true, opacity: 0.16, depthWrite: false, envMapIntensity: 1.6,
   }),
-  sofa: std({ ...TX.fabricMaps("#7d8f86", 6), bumpScale: 1.2, roughness: 0.95 }),
-  sofaDark: std({ ...TX.fabricMaps("#66776f", 6), bumpScale: 1.2, roughness: 0.95 }),
-  cushion: std({ ...TX.fabricMaps("#d9b38c", 5), bumpScale: 1.2, roughness: 0.95 }),
-  curtain: std({ ...TX.fabricMaps("#ddcfb3", 3), bumpScale: 0.8, roughness: 0.95, side: THREE.DoubleSide }),
-  rug: std({ ...TX.rugMaps(), bumpScale: 1.5, roughness: 1 }),
-  floor: std({ map: TX.floorMaps().map, bumpMap: TX.floorMaps().bumpMap, bumpScale: 0.9, roughness: 0.55, metalness: 0 }),
+  // 布：リネン調の平織り（ソファはグレージュ、クッションは砂色）
+  sofa: std({ ...OX.linenMaps("#a59e93", 3, 9), bumpScale: 0.7, roughness: 0.96 }),
+  sofaDark: std({ ...OX.linenMaps("#8f887e", 3, 10), bumpScale: 0.7, roughness: 0.96 }),
+  cushion: std({ ...OX.linenMaps("#d6a66b", 4, 11), bumpScale: 0.7, roughness: 0.95 }),
+  curtain: std({ ...OX.linenMaps("#d3c6ae", 2.5, 12), bumpScale: 0.5, roughness: 0.95, side: THREE.DoubleSide }),
+  rug: std({ ...OX.rugPileMaps(), bumpScale: 1.4, roughness: 1 }),
+  floor: std({ ...FLOOR_MAPS, bumpScale: 0.7, roughness: 0.36, metalness: 0 }),
   pages: std({ color: 0xefe6d2, roughness: 0.9 }),
   leaf: std({ color: 0x4f7a4a, roughness: 0.8, side: THREE.DoubleSide }),
-  pot: std({ color: 0xc4b6a2, roughness: 0.7 }),
+  leafTex: std({ map: OX.leafTexture(), roughness: 0.35, side: THREE.DoubleSide }),
+  pot: std({ color: 0xd9d4cb, roughness: 0.55 }),
   tile: std({ map: TX.tileMaps().map, bumpMap: TX.tileMaps().bumpMap, bumpScale: 1.2, roughness: 0.7 }),
-  door: std({ ...TX.woodMaps(24, 36, 9), bumpScale: 0.7, roughness: 0.42 }),
-  roomDoor: std({ ...TX.woodMaps(33, 72, 10), bumpScale: 0.6, roughness: 0.5 }),
-  coffee: std({ color: 0x3b2314, roughness: 0.2 }),
+  door: std({ ...OX.panelWoodMaps({ hue: 26, sat: 34, light: 36, seed: 13 }), bumpScale: 0.4, roughness: 0.42 }),
+  roomDoor: std({ ...OX.panelWoodMaps({ hue: 35, sat: 26, light: 72, seed: 15 }), bumpScale: 0.35, roughness: 0.48 }),
+  coffee: std({ color: 0x3b2314, roughness: 0.15 }),
   lampOn: new THREE.MeshStandardMaterial({ color: 0xfff4e0, emissive: 0xffe2b0, emissiveIntensity: 1.6 }),
   shadeFabric: std({ color: 0xe9dcc4, roughness: 0.9, side: THREE.DoubleSide, emissive: 0x3a2a10, emissiveIntensity: 0.5 }),
   shard: new THREE.MeshStandardMaterial({
@@ -102,17 +147,13 @@ const M = {
   frosted: new THREE.MeshStandardMaterial({ map: TX.frostedTexture(), emissive: 0xffe8c2, emissiveIntensity: 0.28, roughness: 0.4 }),
   plasticClear: new THREE.MeshStandardMaterial({ color: 0xe9eef0, roughness: 0.3, transparent: true, opacity: 0.8 }),
   rubber: std({ color: 0x2c2c2c, roughness: 0.9 }),
+  plastic: std({ color: 0xf4f3ef, roughness: 0.32 }),
+  fabricBlack: std({ ...OX.linenMaps("#2a2b2e", 6, 31), bumpScale: 0.6, roughness: 0.95 }),
 };
-// 廊下の床：板の向きを90°回転（画像はキャッシュを共有）
+// 廊下の床：同じフローリング（板はどちらも奥行き方向）。リビングの床だけ映り込みを部屋の形に合わせるので別のマテリアル
 M.floorHall = M.floor.clone();
-for (const k of ["map", "bumpMap"]) {
-  const t = M.floor[k].clone();
-  t.center.set(0.5, 0.5);
-  t.rotation = Math.PI / 2;
-  t.userData = { cached: true };
-  t.needsUpdate = true;
-  M.floorHall[k] = t;
-}
+// 玄関の鏡：玄関で撮った映り込みを、玄関の箱に合わせて映す
+M.mirror = new THREE.MeshStandardMaterial({ color: 0xe8edf0, metalness: 1, roughness: 0.06 });
 M.contact = new THREE.MeshBasicMaterial({ map: TX.contactShadowTexture(), transparent: true, depthWrite: false, opacity: 0.55, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
 M.ao = new THREE.MeshBasicMaterial({ map: TX.aoStripTexture(), transparent: true, depthWrite: false, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 
@@ -121,6 +162,7 @@ M.ao = new THREE.MeshBasicMaterial({ map: TX.aoStripTexture(), transparent: true
  * --------------------------------------------------------- */
 const ENV_BASE = 0.55;
 const ENV_MATS = [];
+let ENV_SYN = null; // 作りものの環境（撮影前・撮影中に使う）
 (function makeEnvironment() {
   const pm = new THREE.PMREMGenerator(renderer);
   const es = new THREE.Scene();
@@ -143,11 +185,12 @@ const ENV_MATS = [];
   // 映り込みが見える素材（ガラス・金属・床・木部・陶器など）にだけ環境マップを使う。
   // マットな壁・天井・布は半球光で十分なので、描画負荷を抑えるために対象外にする。
   const env = pm.fromScene(es, 0.04).texture;
+  ENV_SYN = env;
   pm.dispose();
   const list = [
     [M.glass, 1.6], [M.metal, 1.0], [M.darkMetal, 0.9], [M.alu, 1.0], [M.screen, 1.2], [M.ceramic, 0.8], [M.white, 0.5],
     [M.floor, 0.7], [M.floorHall, 0.7], [M.tile, 0.5], [M.woodLight, 0.6], [M.woodMid, 0.6], [M.woodDark, 0.7], [M.trim, 0.5],
-    [M.door, 0.7], [M.roomDoor, 0.6], [M.plasticClear, 0.8], [M.black, 0.6],
+    [M.door, 0.7], [M.roomDoor, 0.6], [M.plasticClear, 0.8], [M.black, 0.6], [M.mirror, 1.1],
   ];
   for (const [m, k] of list) {
     m.envMap = env;
@@ -155,7 +198,99 @@ const ENV_MATS = [];
     m.userData.envBase = m.envMapIntensity;
   }
   ENV_MATS.push(...list.map(([m]) => m));
+  // 廊下・玄関の素材は廊下で撮った映り込みを使う
+  for (const m of [M.floorHall, M.roomDoor]) m.userData.envArea = "hall";
+  for (const m of [M.tile, M.door, M.mirror]) m.userData.envArea = "genkan";
 })();
+
+/* ---------------------------------------------------------
+ * 部屋の映り込みと照り返し（組み上がった部屋をキューブで撮影）
+ *   リビングと廊下の2か所で撮り、映り込み（床・木部・金属・ガラス）と
+ *   照り返しの光（壁・天井・布）に使う。低画質（?lq）では使わない
+ * --------------------------------------------------------- */
+let GI = { available: false };
+if (!LQ && !SOFTWARE_GL) {
+  try { GI = createRoomCapture(renderer); } catch { GI = { available: false }; }
+}
+const PROBE_AT = {
+  living: { pos: new THREE.Vector3(0, 1.2, 3.0), min: new THREE.Vector3(-2.4, 0, 0), max: new THREE.Vector3(2.4, 2.4, 6), env: null },
+  hall: { pos: new THREE.Vector3(0, 1.2, -2.5), min: new THREE.Vector3(-0.65, 0, -5), max: new THREE.Vector3(0.65, 2.4, 0), env: null },
+  genkan: { pos: new THREE.Vector3(0.05, 1.15, -5.75), min: new THREE.Vector3(-0.95, GENKAN_Y, -6.6), max: new THREE.Vector3(0.95, 2.4, -5.0), env: null },
+};
+if (GI.available) {
+  for (const m of ENV_MATS) {
+    if (m === M.floor) patchEnvMaterial(m, PROBE_AT.living);
+    else if (m === M.floorHall) patchEnvMaterial(m, PROBE_AT.hall);
+    else if (m === M.tile || m === M.mirror) patchEnvMaterial(m, PROBE_AT.genkan);
+    else patchEnvMaterial(m);
+  }
+}
+const giSH = { living: null, hall: null, genkan: null };
+let giMix = 0; // 照り返しが届いたら 0→1 へなめらかに
+let envPending = 0; // 撮影までのフレーム数（0=撮らない）。起動を遅らせないよう、最初の数フレームを描いてから撮る
+let envKey = ""; // 前に撮ったときの部屋の状態（同じならリトライでも撮り直さない）
+const GI_K = 1.1; // 1回の照り返し＋α（多重反射の分）
+function captureRoom() {
+  if (!GI.available) return;
+  // 目印（スプライト）は映さない。撮影中は作りものの環境と照り返しなしで写す（撮るたびに明るさが変わらないように）
+  const hidden = [];
+  scene.traverse((o) => {
+    if ((o.isSprite || o.isPoints || o.userData.noCapture) && o.visible) {
+      hidden.push(o);
+      o.visible = false;
+    }
+  });
+  for (const m of ENV_MATS) m.envMap = ENV_SYN;
+  const pI = L.probe ? L.probe.intensity : 0;
+  if (L.probe) L.probe.intensity = 0;
+  renderer.shadowMap.needsUpdate = true;
+  for (const key of ["living", "hall", "genkan"]) {
+    const p = PROBE_AT[key];
+    const res = GI.capture(scene, p.pos, p.env);
+    p.env = res.env;
+    res.sh.then((sh) => {
+      if (!sh) return;
+      // 床の色の照り返しが強すぎると天井がオレンジに見えるので、色みを半分ほどに抑える
+      for (const c of sh.coefficients) {
+        const y = 0.2126 * c.x + 0.7152 * c.y + 0.0722 * c.z;
+        c.set(y + (c.x - y) * 0.5, y + (c.y - y) * 0.5, y + (c.z - y) * 0.5);
+      }
+      giSH[key] = sh;
+    });
+  }
+  for (const o of hidden) o.visible = true;
+  if (L.probe) L.probe.intensity = pI;
+  for (const m of ENV_MATS) m.envMap = PROBE_AT[m.userData.envArea || "living"].env.texture;
+  renderer.setRenderTarget(null);
+}
+const smooth01 = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** 照り返しの光：いる場所（リビング／廊下）と、照明・外光の明るさに合わせる */
+function updateGI(realDt) {
+  if (!L.probe || !giSH.living || !giSH.hall || !giSH.genkan) return;
+  if (giMix < 1) {
+    giMix = Math.min(1, giMix + realDt * 1.6);
+    applyLights();
+  }
+  const sunK = L.sun.intensity / L.base.sun;
+  const fl = 0.56 * lightLevel.living + 0.32 * sunK + 0.12 * lightLevel.hemi;
+  // 廊下はせまく白いので照り返しが強く出る。少し控えめに
+  const fh = 0.65 * (0.62 * Math.max(lightLevel.hall, lightLevel.genkan * 0.6) + 0.14 * sunK + 0.24 * lightLevel.hemi);
+  const fg = 0.65 * (0.6 * lightLevel.genkan + 0.1 * sunK + 0.3 * lightLevel.hemi);
+  const t = smooth01(0.6, -1.0, player.z);
+  const t2 = smooth01(-4.2, -5.2, player.z);
+  const a = GI_K * fl * (1 - t);
+  const b = GI_K * fh * t * (1 - t2);
+  const c = GI_K * fg * t2;
+  const co = L.probe.sh.coefficients;
+  const cl = giSH.living.coefficients;
+  const ch = giSH.hall.coefficients;
+  const cg = giSH.genkan.coefficients;
+  for (let j = 0; j < 9; j++) co[j].copy(cl[j]).multiplyScalar(a).addScaledVector(ch[j], b).addScaledVector(cg[j], c);
+  L.probe.intensity = giMix;
+}
 
 const bookPalette = [0x7a3b2e, 0x2f4f6f, 0xb8902a, 0x4c6b4a, 0xd8cfc0, 0x6f4f78, 0xa6582f, 0x30343a, 0x8e2f3a, 0x5f7f99, 0xe1d3b1, 0x3f5f5a];
 const bookMats = bookPalette.map((c) => std({ color: c, roughness: 0.72 }));
@@ -231,6 +366,7 @@ function ceilingPlane(x1, x2, z1, z2, y) {
   const m = floorPlane(x1, x2, z1, z2, y, M.ceiling, 1.5);
   m.rotation.x = Math.PI / 2;
   m.receiveShadow = false;
+  m.castShadow = true; // 外光が天井を抜けて奥の壁に当たらないように
   return m;
 }
 
@@ -239,11 +375,18 @@ function baseboard(x1, x2, z1, z2, y = 0) {
   return BB(M.baseboard, x1, x2, y, y + 0.07, z1, z2, scene, { cast: false });
 }
 
-/** 壁スイッチ */
+/** 壁スイッチ（ワイドスイッチ2連のプレート） */
 function lightSwitch(x, y, z, rotY) {
   const g = new THREE.Group();
-  B(0.07, 0.11, 0.012, M.white, 0, -0.055, 0, g, { cast: false });
-  B(0.03, 0.05, 0.01, std({ color: 0xe6e0d4 }), 0, -0.025, 0.008, g, { cast: false });
+  const plate = new THREE.Mesh(roundedBox(0.075, 0.125, 0.008, 0.004), M.plastic);
+  plate.position.set(0, -0.0625, 0.004);
+  g.add(plate);
+  for (const sx of [-0.0165, 0.0165]) {
+    const k = new THREE.Mesh(roundedBox(0.03, 0.095, 0.007, 0.003), M.plastic);
+    k.position.set(sx, -0.0625, 0.01);
+    k.rotation.x = sx < 0 ? 0.04 : -0.04;
+    g.add(k);
+  }
   g.position.set(x, y, z);
   g.rotation.y = rotY;
   scene.add(g);
@@ -278,14 +421,42 @@ const has = (id) => world.measures.has(id);
 const isQuake = () => world.part === 1 || world.part === 3; // 0=れんしゅう（地震なし）
 const isPractice = () => world.part === 0;
 
+/** 角の丸い箱を置く（底面基準：y は底の高さ） */
+function RB(w, h, d, r, mat, x, y, z, parent = scene, { cast = true, receive = true, seg = r < 0.015 ? 1 : 2 } = {}) {
+  const m = new THREE.Mesh(roundedBox(w, h, d, r, seg), mat);
+  m.position.set(x, y + h / 2, z);
+  m.castShadow = cast;
+  m.receiveShadow = receive;
+  parent.add(m);
+  return m;
+}
+/** 回転体（ろくろ）：[半径, 高さ] の列 */
+function lathe(pts, mat, segs = 32, parent = null) {
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segs), mat);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  if (parent) parent.add(m);
+  return m;
+}
+/** 壁のコンセント（2口）。rotY は壁の向き */
+function outlet(x, y, z, rotY) {
+  const g = new THREE.Group();
+  RB(0.07, 0.12, 0.008, 0.004, M.plastic, 0, -0.06, 0, g, { cast: false });
+  for (const sy of [-0.028, 0.028]) {
+    for (const sx of [-0.008, 0.008]) B(0.003, 0.012, 0.004, M.black, sx, sy - 0.006, 0.005, g, { cast: false, receive: false });
+  }
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  scene.add(g);
+}
+
 function buildShell() {
-  // 床
-  floorPlane(-2.4, 2.4, 0, 6, 0, M.floor, 1.25);
-  // 廊下は板の向きを90°回転（テクスチャはキャッシュを共有し、回転だけ別にする）
-  floorPlane(-0.65, 0.65, STEP_Z, 0.05, 0, M.floorHall, 1.25);
+  // 床（リビングと廊下は同じフローリング。板は奥行き方向）
+  floorPlane(-2.4, 2.4, 0, 6, 0, M.floor, 2.4);
+  floorPlane(-0.65, 0.65, STEP_Z, 0.05, 0, M.floorHall, 2.4);
   floorPlane(-0.95, 0.95, -6.6, STEP_Z, GENKAN_Y, M.tile, 0.9);
-  // 上がり框（段差の木）
-  BB(M.woodMid, -0.95, 0.95, GENKAN_Y, 0.004, STEP_Z - 0.06, STEP_Z + 0.04);
+  // 上がり框（段差の木。角を丸める）
+  RB(1.9, 0.204, 0.1, 0.008, M.woodMid, 0, GENKAN_Y, STEP_Z - 0.01, scene, { cast: false });
 
   // 天井
   ceilingPlane(-2.4, 2.4, 0, 6, 2.4);
@@ -318,56 +489,83 @@ function buildShell() {
   BB(WH, 0.45, 1.05, GENKAN_Y, 2.4, -6.7, -6.6);
   BB(WH, -0.45, 0.45, 1.85, 2.4, -6.7, -6.6);
 
-  // 巾木
-  baseboard(-2.4, -2.388, 0, 6);
-  baseboard(-2.4, 2.4, 5.988, 6);
-  baseboard(2.388, 2.4, 2.4, 6);
-  baseboard(2.388, 2.4, 0, 0.6);
-  baseboard(-2.4, -0.65, 0, 0.012);
-  baseboard(0.65, 2.4, 0, 0.012);
-  baseboard(-0.65, -0.638, STEP_Z, 0);
-  baseboard(0.638, 0.65, STEP_Z, 0);
-  baseboard(-0.95, -0.938, -6.6, STEP_Z, GENKAN_Y);
-  baseboard(0.938, 0.95, -6.6, STEP_Z, GENKAN_Y);
+  // 巾木（白・高さ6cm）
+  const bb = (x1, x2, z1, z2, y = 0) => BB(M.baseboard, x1, x2, y, y + 0.06, z1, z2, scene, { cast: false });
+  bb(-2.4, -2.39, 0, 6);
+  bb(-2.4, 2.4, 5.99, 6);
+  bb(2.39, 2.4, 2.4, 6);
+  bb(2.39, 2.4, 0, 0.6);
+  bb(2.39, 2.4, 0.6, 2.4);
+  bb(-2.4, -0.65, 0, 0.01);
+  bb(0.65, 2.4, 0, 0.01);
+  bb(-0.65, -0.64, STEP_Z, 0);
+  bb(0.64, 0.65, STEP_Z, 0);
+  bb(-0.95, -0.94, -6.6, STEP_Z, GENKAN_Y);
+  bb(0.94, 0.95, -6.6, STEP_Z, GENKAN_Y);
 
-  // リビング → 廊下 の入口枠
-  BB(M.trim, -0.7, -0.62, 0, 2.08, -0.12, 0.02);
-  BB(M.trim, 0.62, 0.7, 0, 2.08, -0.12, 0.02);
-  BB(M.trim, -0.7, 0.7, 2.02, 2.08, -0.12, 0.02);
-  // 廻り縁（天井との境目）
-  BB(M.trim, -2.4, 2.4, 2.37, 2.4, 0, 0.025, scene, { cast: false });
-  BB(M.trim, -2.4, -2.375, 2.37, 2.4, 0, 6, scene, { cast: false });
-  BB(M.trim, 2.375, 2.4, 2.37, 2.4, 0, 6, scene, { cast: false });
+  // リビング → 廊下 の入口枠（角を丸めたオークの枠）
+  RB(0.08, 2.08, 0.14, 0.006, M.trim, -0.66, 0, -0.05, scene);
+  RB(0.08, 2.08, 0.14, 0.006, M.trim, 0.66, 0, -0.05, scene);
+  RB(1.4, 0.06, 0.14, 0.006, M.trim, 0, 2.02, -0.05, scene);
+  // 廻り縁（天井との境目・細い白）
+  BB(M.baseboard, -2.4, 2.4, 2.385, 2.4, 0, 0.015, scene, { cast: false });
+  BB(M.baseboard, -2.4, -2.385, 2.385, 2.4, 0, 6, scene, { cast: false });
+  BB(M.baseboard, 2.385, 2.4, 2.385, 2.4, 0, 6, scene, { cast: false });
 
-  lightSwitch(0.82, 1.25, 0.012, 0);
-  lightSwitch(-0.638, 1.25, -0.4, Math.PI / 2);
+  lightSwitch(0.84, 1.25, 0.01, 0);
+  lightSwitch(-0.64, 1.25, -0.4, Math.PI / 2);
 }
 
 function buildLiving() {
-  // ---- ラグ・ローテーブル・マグカップ ----
-  const rug = floorPlane(-0.2, 1.8, 3.7, 5.1, 0.006, M.rug, 2);
-  rug.material = M.rug;
+  // ---- ラグ（ウールのパイル・薄手） ----
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.4), M.rug);
+  rug.rotation.x = -Math.PI / 2;
+  rug.position.set(0.8, 0.006, 4.4);
+  rug.receiveShadow = true;
+  scene.add(rug);
+  RB(2.0, 0.0055, 1.4, 0.003, std({ color: 0xcfc6b6, roughness: 1 }), 0.8, 0, 4.4, scene, { cast: false });
+
+  // ---- ローテーブル（オーク・丸い脚） ----
   const table = new THREE.Group();
   table.position.set(0.8, 0, 4.4);
   scene.add(table);
-  B(0.95, 0.045, 0.55, M.woodLight, 0, 0.34, 0, table);
-  B(0.85, 0.02, 0.45, M.woodLight, 0, 0.1, 0, table);
-  for (const [lx, lz] of [[-0.42, -0.22], [0.42, -0.22], [-0.42, 0.22], [0.42, 0.22]]) {
-    B(0.045, 0.34, 0.045, M.woodMid, lx, 0, lz, table);
+  RB(0.95, 0.036, 0.55, 0.012, M.woodLight, 0, 0.349, 0, table);
+  RB(0.84, 0.018, 0.44, 0.006, M.woodLight, 0, 0.1, 0, table);
+  for (const [lx, lz] of [[-0.41, -0.21], [0.41, -0.21], [-0.41, 0.21], [0.41, 0.21]]) {
+    cyl(0.02, 0.015, 0.349, M.woodLight, lx, 0, lz, table, 16);
   }
-  // 雑誌とリモコン
-  B(0.22, 0.01, 0.3, std({ color: 0x8aa7b8 }), -0.2, 0.385, 0.05, table).rotation.y = 0.2;
-  B(0.05, 0.02, 0.17, M.black, 0.15, 0.385, 0.12, table).rotation.y = -0.4;
-  // マグ
+  // 雑誌（2冊）とリモコン
+  const mag1 = RB(0.21, 0.006, 0.28, 0.002, std({ color: 0x8aa7b8, roughness: 0.5 }), -0.3, 0.385, 0.12, table);
+  mag1.rotation.y = 0.18;
+  const mag2 = RB(0.2, 0.005, 0.27, 0.002, std({ color: 0xe9e2d4, roughness: 0.5 }), -0.29, 0.391, 0.13, table);
+  mag2.rotation.y = 0.05;
+  const remote = RB(0.045, 0.018, 0.17, 0.008, M.black, 0.15, 0.385, 0.12, table);
+  remote.rotation.y = -0.4;
+  // 小さな多肉植物
+  const succ = new THREE.Group();
+  lathe([[0, 0], [0.04, 0], [0.045, 0.06], [0.04, 0.06], [0.036, 0.012], [0, 0.012]], M.ceramic, 24, succ);
+  cyl(0.038, 0.038, 0.005, std({ color: 0x4a3a2a, roughness: 1 }), 0, 0.05, 0, succ, 16, { cast: false });
+  const sLeaf = std({ color: 0x7fa37a, roughness: 0.6 });
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4;
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), sLeaf);
+    l.scale.set(0.8, 0.6, 1.6);
+    l.position.set(Math.cos(a) * 0.016 * (1 + (i % 3) * 0.4), 0.062 + (i % 3) * 0.006, Math.sin(a) * 0.016 * (1 + (i % 3) * 0.4));
+    l.rotation.set(0.6, -a, 0);
+    succ.add(l);
+  }
+  succ.position.set(0.3, 0.385, 0.14);
+  table.add(succ);
+  // マグ（コーヒー入り）
   const mug = new THREE.Group();
-  cyl(0.04, 0.036, 0.09, M.ceramic, 0, 0, 0, mug, 20);
-  const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.036, 20), M.coffee);
+  lathe([[0, 0], [0.032, 0], [0.036, 0.004], [0.039, 0.09], [0.036, 0.09], [0.034, 0.012], [0, 0.012]], M.ceramic, 32, mug);
+  const coffee = new THREE.Mesh(new THREE.CircleGeometry(0.035, 24), M.coffee);
   coffee.rotation.x = -Math.PI / 2;
-  coffee.position.y = 0.08;
+  coffee.position.y = 0.075;
   mug.add(coffee);
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.007, 8, 16, Math.PI), M.ceramic);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.025, 0.006, 10, 20, Math.PI), M.ceramic);
   handle.rotation.z = -Math.PI / 2;
-  handle.position.set(0.04, 0.045, 0);
+  handle.position.set(0.039, 0.045, 0);
   handle.castShadow = true;
   mug.add(handle);
   mug.position.set(1.15, 0.385, 4.28);
@@ -375,80 +573,134 @@ function buildLiving() {
   R.mug = mug;
   // 誘惑ダミー：お気に入りのゲーム機（光る画面で目立つ）
   const gm = new THREE.Group();
-  B(0.2, 0.025, 0.09, std({ color: 0xe8e8ee, roughness: 0.35 }), 0, 0, 0, gm);
-  const gscr = new THREE.Mesh(new THREE.PlaneGeometry(0.085, 0.06), new THREE.MeshBasicMaterial({ color: 0x7fd3ff }));
+  const gBody = new THREE.Mesh(roundedBox(0.2, 0.022, 0.09, 0.01, 3), std({ color: 0xeceef2, roughness: 0.28 }));
+  gBody.position.y = 0.011;
+  gBody.castShadow = true;
+  gm.add(gBody);
+  const gscr = new THREE.Mesh(new THREE.PlaneGeometry(0.088, 0.058), new THREE.MeshBasicMaterial({ map: OX.handheldScreenTexture(), color: new THREE.Color(1.6, 1.6, 1.6) }));
   gscr.rotation.x = -Math.PI / 2;
-  gscr.position.y = 0.027;
+  gscr.position.y = 0.0225;
   gm.add(gscr);
-  for (const sx of [-0.075, 0.075]) cyl(0.012, 0.012, 0.006, std({ color: sx < 0 ? 0x3a7bd5 : 0xe0533d }), sx, 0.025, 0, gm, 10);
+  const bez = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.068), std({ color: 0x1b1c20, roughness: 0.2 }));
+  bez.rotation.x = -Math.PI / 2;
+  bez.position.y = 0.0222;
+  gm.add(bez);
+  const btnMats = [0x3a7bd5, 0xe0533d, 0xf2b630, 0x4caf6d].map((c) => std({ color: c, roughness: 0.3 }));
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    cyl(0.0055, 0.0055, 0.004, btnMats[i], 0.074 + Math.cos(a) * 0.011, 0.022, Math.sin(a) * 0.011, gm, 10, { cast: false });
+  }
+  B(0.022, 0.004, 0.007, M.black, -0.074, 0.022, 0, gm, { cast: false });
+  B(0.007, 0.004, 0.022, M.black, -0.074, 0.022, 0, gm, { cast: false });
   gm.position.set(0.55, 0.385, 4.3);
   gm.rotation.y = 0.35;
   scene.add(gm);
   R.dummy = gm;
 
-  // ---- ソファ（奥の壁ぎわ） ----
+  // ---- ソファ（奥の壁ぎわ・リネン調の3人掛け） ----
   const sofa = new THREE.Group();
   sofa.position.set(0.7, 0, 5.62);
   scene.add(sofa);
-  B(2.1, 0.3, 0.78, M.sofaDark, 0, 0.08, 0, sofa);
-  B(2.1, 0.5, 0.2, M.sofaDark, 0, 0.38, 0.29, sofa);
-  for (const sx of [-0.5, 0.5]) {
-    B(0.98, 0.14, 0.58, M.sofa, sx, 0.38, -0.08, sofa);
-    const back = B(0.96, 0.42, 0.16, M.sofa, sx, 0.5, 0.16, sofa);
-    back.rotation.x = -0.12;
+  for (const [lx, lz] of [[-0.96, -0.31], [0.96, -0.31], [-0.96, 0.31], [0.96, 0.31]]) {
+    cyl(0.018, 0.013, 0.12, M.woodDark, lx, 0, lz, sofa, 12);
   }
-  for (const ax of [-1.12, 1.12]) B(0.18, 0.56, 0.8, M.sofaDark, ax, 0.08, 0, sofa);
-  for (const [lx, lz] of [[-1.1, -0.33], [1.1, -0.33], [-1.1, 0.33], [1.1, 0.33]]) {
-    cyl(0.022, 0.018, 0.08, M.woodDark, lx, 0, lz, sofa, 10);
+  RB(2.1, 0.2, 0.78, 0.035, M.sofaDark, 0, 0.12, 0, sofa);
+  for (const ax of [-0.965, 0.965]) RB(0.17, 0.5, 0.78, 0.06, M.sofaDark, ax, 0.12, 0, sofa, { seg: 3 });
+  RB(1.78, 0.5, 0.18, 0.05, M.sofaDark, 0, 0.3, 0.3, sofa, { seg: 3 });
+  for (const sx of [-0.44, 0.44]) {
+    const seat = new THREE.Mesh(cushionGeo(0.87, 0.12, 0.6, 0.05, 0.25), M.sofa);
+    seat.position.set(sx, 0.38, -0.08);
+    seat.castShadow = seat.receiveShadow = true;
+    sofa.add(seat);
+    const back = new THREE.Mesh(cushionGeo(0.86, 0.15, 0.46, 0.06, 0.35), M.sofa);
+    back.rotation.x = Math.PI / 2 + 0.2;
+    back.position.set(sx, 0.69, 0.13);
+    back.castShadow = back.receiveShadow = true;
+    sofa.add(back);
   }
-  // クッション（装備アイテム：頭を守る）
+  // 飾りのクッション（からし色・紺）
+  const pMats = [std({ ...OX.linenMaps("#c39a45", 5, 21), bumpScale: 0.6, roughness: 0.95 }), std({ ...OX.linenMaps("#34445e", 5, 22), bumpScale: 0.6, roughness: 0.95 })];
+  [[-0.66, 0.3, 0], [0.66, -0.28, 1]].forEach(([px, yaw, mi]) => {
+    const p = new THREE.Mesh(cushionGeo(0.42, 0.08, 0.42, 0.04, 1.1, 3), pMats[mi]);
+    p.rotation.set(Math.PI / 2 + 0.42, yaw, 0, "YXZ");
+    p.position.set(px, 0.67, -0.02);
+    p.castShadow = p.receiveShadow = true;
+    sofa.add(p);
+  });
+
+  // クッション（装備アイテム：頭を守る）。部屋の奥（ソファの向こうの角）の床
   const cushion = new THREE.Group();
-  const pillow = B(0.4, 0.36, 0.13, M.cushion, 0, -0.18, 0, cushion);
-  pillow.rotation.set(-0.25, 0.3, 0.12);
-  cushion.position.set(2.08, 0.25, 5.62); // 部屋の奥（ソファの向こうの角）の床
-  pillow.rotation.set(-1.2, 0.5, 0.1);
+  const pillow = new THREE.Mesh(cushionGeo(0.42, 0.09, 0.4, 0.04, 1.0, 3), M.cushion);
+  pillow.position.y = -0.165;
+  pillow.rotation.set(0.08, 0.5, 0.05);
+  pillow.castShadow = pillow.receiveShadow = true;
+  cushion.add(pillow);
+  cushion.position.set(2.08, 0.25, 5.62);
   scene.add(cushion);
   R.cushion = cushion;
 
-  // ---- テレビ台とテレビ（左の壁ぎわ） ----
+  // ---- テレビ台（ウォールナット・引き出し2つ） ----
   const tvb = new THREE.Group();
   tvb.position.set(-2.16, 0, 4.6);
   scene.add(tvb);
-  B(0.42, 0.42, 1.6, M.woodMid, 0, 0.04, 0, tvb);
-  B(0.38, 0.04, 1.56, M.black, 0, 0, 0, tvb, { cast: false });
+  RB(0.34, 0.05, 1.5, 0.004, M.black, -0.01, 0, 0, tvb, { cast: false });
+  RB(0.42, 0.41, 1.6, 0.012, M.woodDark, 0, 0.05, 0, tvb);
   for (const dz of [-0.4, 0.4]) {
-    B(0.012, 0.3, 0.74, M.woodLight, 0.213, 0.1, dz, tvb);
-    B(0.02, 0.018, 0.16, M.darkMetal, 0.225, 0.33, dz, tvb);
+    RB(0.016, 0.3, 0.774, 0.004, M.woodDark, 0.212, 0.075, dz, tvb);
+    // 手かけの溝（上端の影）
+    B(0.006, 0.012, 0.7, M.black, 0.219, 0.36, dz, tvb, { cast: false });
   }
+  // サウンドバー
+  RB(0.09, 0.065, 0.8, 0.025, M.fabricBlack, 0.1, 0.46, 0, tvb);
+  // 写真立てと小さな花瓶（テレビの奥側）
+  const tvPhoto = new THREE.Group();
+  RB(0.015, 0.15, 0.11, 0.003, M.woodLight, 0, 0, 0, tvPhoto);
+  const tpp = plane(0.085, 0.12, std({ map: TX.pictureTexture(8), roughness: 0.5 }), tvPhoto);
+  tpp.rotation.y = Math.PI / 2;
+  tpp.position.set(0.008, 0.075, 0);
+  tvPhoto.position.set(0.08, 0.46, 0.7);
+  tvPhoto.rotation.z = -0.08;
+  tvb.add(tvPhoto);
+  const bud = lathe([[0, 0], [0.035, 0], [0.042, 0.05], [0.025, 0.12], [0.014, 0.16], [0.018, 0.17], [0, 0.17]], std({ color: 0x9fb4ad, roughness: 0.25 }), 24, tvb);
+  bud.position.set(-0.1, 0.46, 0.68);
+  // 懐中電灯（装備アイテム：テレビ台の上）
+  const fl = new THREE.Group();
+  const yellow = std({ color: 0xf2b630, roughness: 0.38 });
+  cyl(0.024, 0.024, 0.15, yellow, 0, -0.1, 0, fl, 24);
+  for (const gy of [-0.07, -0.045, -0.02]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0245, 0.0035, 8, 24), M.rubber);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = gy;
+    fl.add(ring);
+  }
+  lathe([[0.024, 0.05], [0.026, 0.06], [0.038, 0.12], [0.039, 0.135], [0.034, 0.138], [0, 0.138]], std({ color: 0x2a2b2e, roughness: 0.4, metalness: 0.3 }), 32, fl);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.032, 24), new THREE.MeshStandardMaterial({ color: 0xfff6cc, emissive: 0xfff0b0, emissiveIntensity: 0.9, roughness: 0.1 }));
+  lens.rotation.x = -Math.PI / 2;
+  lens.position.y = 0.139;
+  fl.add(lens);
+  cyl(0.024, 0.022, 0.012, M.rubber, 0, -0.112, 0, fl, 20);
+  B(0.012, 0.006, 0.02, M.rubber, 0, 0.0, 0.0225, fl, { cast: false });
+  fl.rotation.x = Math.PI / 2;
+  fl.rotation.z = 0.3;
+  fl.position.set(-2.1, 0.485, 3.98);
+  scene.add(fl);
+  R.flashlight = fl;
+
+  // ---- テレビ（薄型・センタースタンド） ----
   const tv = new THREE.Group();
   tv.position.set(-2.16, 0.46, 4.6);
   scene.add(tv);
-  B(0.18, 0.012, 0.32, M.black, 0, 0, 0, tv);
-  B(0.04, 0.1, 0.06, M.black, 0, 0.012, 0, tv);
-  const bezel = B(0.045, 0.66, 1.14, M.black, 0, 0.1, 0, tv);
+  RB(0.2, 0.008, 0.3, 0.004, M.darkMetal, -0.02, 0, 0, tv);
+  RB(0.03, 0.12, 0.06, 0.008, M.darkMetal, -0.04, 0.008, 0, tv);
+  RB(0.05, 0.34, 0.6, 0.02, M.black, -0.045, 0.12, 0, tv);
+  const bezel = RB(0.028, 0.655, 1.14, 0.006, M.black, 0, 0.1, 0, tv);
   bezel.name = "bezel";
-  const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.6), M.screen);
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.124, 0.639), M.screen);
   scr.rotation.y = Math.PI / 2;
-  scr.position.set(0.024, 0.43, 0);
+  scr.position.set(0.0145, 0.4275, 0);
   tv.add(scr);
-  B(0.03, 0.012, 0.012, std({ color: 0x46c0ff, emissive: 0x46c0ff, emissiveIntensity: 1 }), 0.024, 0.11, 0.5, tv, { cast: false });
+  B(0.004, 0.004, 0.012, std({ color: 0xff5a3c, emissive: 0xff5a3c, emissiveIntensity: 2 }), 0.015, 0.104, 0.5, tv, { cast: false });
   R.tv = tv;
-  // スピーカーと小物
-  B(0.1, 0.22, 0.1, M.black, 0, 0.46, 5.32 - 4.6, tvb);
-  // 懐中電灯（装備アイテム：テレビ台の上）
-  const fl = new THREE.Group();
-  const flBody = cyl(0.026, 0.026, 0.2, std({ color: 0xf2b630, roughness: 0.4 }), 0, -0.1, 0, fl, 16);
-  flBody.rotation.x = 0;
-  cyl(0.04, 0.03, 0.06, M.black, 0, 0.1, 0, fl, 16);
-  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.036, 16), new THREE.MeshStandardMaterial({ color: 0xfff6cc, emissive: 0xfff0b0, emissiveIntensity: 0.6 }));
-  lens.rotation.x = -Math.PI / 2;
-  lens.position.y = 0.161;
-  fl.add(lens);
-  fl.rotation.x = Math.PI / 2;
-  fl.rotation.z = 0.3;
-  fl.position.set(-2.1, 0.5, 3.98);
-  scene.add(fl);
-  R.flashlight = fl;
 
   // ---- 本棚（ハザード1） ----
   const pivot = new THREE.Group();
@@ -460,19 +712,26 @@ function buildLiving() {
   const SH = 1.9;
   const SD = 0.32;
   // 本棚は +x 向き。ローカル x は -SD..0
-  BB(M.woodMid, -SD, 0, 0, SH, -SW / 2, -SW / 2 + 0.022, shelf);
-  BB(M.woodMid, -SD, 0, 0, SH, SW / 2 - 0.022, SW / 2, shelf);
-  BB(M.woodMid, -SD, 0, SH - 0.024, SH, -SW / 2, SW / 2, shelf);
+  RB(SD, SH, 0.022, 0.004, M.woodMid, -SD / 2, 0, -SW / 2 + 0.011, shelf);
+  RB(SD, SH, 0.022, 0.004, M.woodMid, -SD / 2, 0, SW / 2 - 0.011, shelf);
+  RB(SD, 0.024, SW, 0.004, M.woodMid, -SD / 2, SH - 0.024, 0, shelf);
   BB(M.woodMid, -SD, -SD + 0.008, 0, SH, -SW / 2, SW / 2, shelf);
-  BB(M.woodDark, -SD, -0.012, 0, 0.07, -SW / 2 + 0.022, SW / 2 - 0.022, shelf);
+  RB(SD - 0.03, 0.07, SW - 0.044, 0.003, M.woodMid, -SD / 2 - 0.015, 0, 0, shelf);
   const shelfYs = [0.07, 0.43, 0.79, 1.15, 1.51];
-  shelfYs.forEach((y) => BB(M.woodMid, -SD + 0.008, -0.005, y, y + 0.022, -SW / 2 + 0.022, SW / 2 - 0.022, shelf));
+  shelfYs.forEach((y) => RB(SD - 0.013, 0.022, SW - 0.044, 0.003, M.woodMid, -SD / 2 - 0.001, y, 0, shelf));
   R.books = [];
   let seed = 3;
   const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
   shelfYs.forEach((y, row) => {
     let z = -SW / 2 + 0.03;
     const end = SW / 2 - 0.03;
+    // いちばん下の段は、左に布の収納ボックスを2つ
+    if (row === 0) {
+      for (let k = 0; k < 2; k++) {
+        RB(0.26, 0.3, 0.19, 0.02, k ? M.sofaDark : M.curtain, -0.16, y + 0.022, z + 0.095, shelf, { seg: 2 });
+        z += 0.2;
+      }
+    }
     while (z < end - 0.03) {
       if (rnd() < 0.08 && row > 0) { z += 0.06; continue; }
       const t = 0.022 + rnd() * 0.035;
@@ -490,64 +749,104 @@ function buildLiving() {
       z += t + 0.003;
     }
   });
-  // 一番上に箱と置物
-  B(0.25, 0.18, 0.34, std({ map: TX.cardboardTexture(4) }), -0.16, SH, -0.15, shelf);
-  cyl(0.05, 0.05, 0.16, M.ceramic, -0.15, SH, 0.25, shelf, 16);
+  // 一番上にふた付きの収納箱と陶器の花瓶
+  RB(0.25, 0.16, 0.34, 0.012, M.sofa, -0.16, SH, -0.15, shelf);
+  RB(0.255, 0.03, 0.345, 0.01, M.sofaDark, -0.16, SH + 0.15, -0.15, shelf);
+  const vaseTop = lathe([[0, 0], [0.045, 0], [0.06, 0.06], [0.05, 0.13], [0.03, 0.17], [0.034, 0.18], [0, 0.18]], M.ceramic, 28, shelf);
+  vaseTop.position.set(-0.15, SH, 0.25);
   R.shelfPivot = pivot;
 
-  // ---- 窓（右の壁、ハザード2） ----
+  // ---- 窓（右の壁、ハザード2）：アルミの引き違い窓＋網戸 ----
   const win = new THREE.Group();
   scene.add(win);
   R.glassMat = M.glass.clone(); // 飛散防止フィルムで色が変わる
   R.win = win;
   const wx = 2.42;
-  BB(M.alu, wx - 0.05, wx + 0.03, 0.33, 0.37, 0.58, 2.42, win); // 下枠
-  BB(M.alu, wx - 0.05, wx + 0.03, 2.08, 2.12, 0.58, 2.42, win); // 上枠
-  BB(M.alu, wx - 0.05, wx + 0.03, 0.33, 2.12, 0.58, 0.62, win);
-  BB(M.alu, wx - 0.05, wx + 0.03, 0.33, 2.12, 2.38, 2.42, win);
+  // 窓枠（外枠）
+  BB(M.alu, wx - 0.05, wx + 0.06, 0.33, 0.37, 0.58, 2.42, win);
+  BB(M.alu, wx - 0.05, wx + 0.06, 2.08, 2.12, 0.58, 2.42, win);
+  BB(M.alu, wx - 0.05, wx + 0.06, 0.33, 2.12, 0.58, 0.62, win);
+  BB(M.alu, wx - 0.05, wx + 0.06, 0.33, 2.12, 2.38, 2.42, win);
+  // レール（下枠の溝）
+  for (const rx of [wx - 0.02, wx + 0.02, wx + 0.05]) BB(M.darkMetal, rx - 0.003, rx + 0.003, 0.37, 0.377, 0.62, 2.38, win, { cast: false });
   // 2枚の引き違い窓
   for (const [z1, z2, off] of [[0.62, 1.55, -0.02], [1.45, 2.38, 0.02]]) {
     const xx = wx + off;
-    BB(M.alu, xx - 0.02, xx + 0.02, 0.37, 0.41, z1, z2, win);
-    BB(M.alu, xx - 0.02, xx + 0.02, 2.04, 2.08, z1, z2, win);
-    BB(M.alu, xx - 0.02, xx + 0.02, 0.37, 2.08, z1, z1 + 0.04, win);
-    BB(M.alu, xx - 0.02, xx + 0.02, 0.37, 2.08, z2 - 0.04, z2, win);
-    const g = plane(z2 - z1 - 0.08, 1.63, R.glassMat, win);
+    BB(M.alu, xx - 0.016, xx + 0.016, 0.37, 0.42, z1, z2, win);
+    BB(M.alu, xx - 0.016, xx + 0.016, 2.03, 2.08, z1, z2, win);
+    BB(M.alu, xx - 0.016, xx + 0.016, 0.37, 2.08, z1, z1 + 0.045, win);
+    BB(M.alu, xx - 0.016, xx + 0.016, 0.37, 2.08, z2 - 0.045, z2, win);
+    const g = plane(z2 - z1 - 0.09, 1.61, R.glassMat, win);
     g.rotation.y = -Math.PI / 2;
     g.position.set(xx, 1.225, (z1 + z2) / 2);
     g.receiveShadow = false;
   }
+  // 網戸（外側のレール・左の窓の前）
+  const screenMat = new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.8, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+  const sz1 = 0.64;
+  const sz2 = 1.52;
+  BB(M.darkMetal, wx + 0.04, wx + 0.06, 0.38, 0.41, sz1, sz2, win);
+  BB(M.darkMetal, wx + 0.04, wx + 0.06, 2.04, 2.07, sz1, sz2, win);
+  BB(M.darkMetal, wx + 0.04, wx + 0.06, 0.38, 2.07, sz1, sz1 + 0.025, win);
+  BB(M.darkMetal, wx + 0.04, wx + 0.06, 0.38, 2.07, sz2 - 0.025, sz2, win);
+  const net = plane(sz2 - sz1 - 0.05, 1.63, screenMat, win);
+  net.rotation.y = -Math.PI / 2;
+  net.position.set(wx + 0.05, 1.225, (sz1 + sz2) / 2);
+  net.receiveShadow = false;
   // クレセント錠
-  B(0.03, 0.05, 0.03, M.metal, wx - 0.04, 1.2, 1.5, win);
+  RB(0.02, 0.06, 0.03, 0.006, M.metal, wx - 0.045, 1.17, 1.5, win);
+  const crescent = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.004, 8, 16, Math.PI), M.metal);
+  crescent.rotation.y = Math.PI / 2;
+  crescent.position.set(wx - 0.05, 1.2, 1.5);
+  win.add(crescent);
+  // 窓台（内側の白い板）
+  RB(0.11, 0.025, 1.9, 0.006, M.baseboard, 2.345, 0.335, 1.5, win, { cast: false });
   // ヒビ
   const crack = plane(0.93, 1.63, new THREE.MeshBasicMaterial({ map: TX.crackTexture(), transparent: true, opacity: 0, depthWrite: false }), win);
   crack.rotation.y = -Math.PI / 2;
   crack.position.set(wx - 0.035, 1.225, 1.0);
   R.crack = crack;
-  // 外の景色
-  const outside = plane(9, 4.2, new THREE.MeshBasicMaterial({ map: TX.outsideTexture(), fog: false }));
-  outside.rotation.y = -Math.PI / 2;
-  outside.position.set(6, 1.4, 1.5);
-  R.outsideWin = outside;
-  // カーテンレールとカーテン
-  BB(M.alu, wx - 0.12, wx - 0.08, 2.16, 2.2, 0.3, 2.7);
-  // ドレープ（ひだ）が下にいくほど深くなるカーテン
-  const curtainGeo = new THREE.PlaneGeometry(0.46, 1.95, 48, 10);
-  const pos = curtainGeo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const v = 1 - (pos.getY(i) + 0.975) / 1.95; // 上0 → 下1
-    pos.setZ(i, Math.sin(x * 42) * (0.022 + 0.026 * v) + Math.sin(x * 13 + 1) * 0.006);
-    pos.setX(i, x * (1 + 0.08 * v));
-  }
-  curtainGeo.computeVertexNormals();
-  for (const cz of [0.42, 2.58]) {
-    const c = new THREE.Mesh(curtainGeo, M.curtain);
+  // カーテンボックスとカーテン（ドレープ＋レース）
+  RB(0.16, 0.12, 2.8, 0.006, M.baseboard, 2.32, 2.2, 1.5, scene, { cast: false });
+  const lace = new THREE.MeshStandardMaterial({ color: 0xfbfaf6, roughness: 0.9, transparent: true, opacity: 0.62, alphaMap: OX.laceTexture(), side: THREE.DoubleSide, depthWrite: false, emissive: 0x9a9890, emissiveIntensity: 0.35 });
+  for (const [cz, w] of [[0.6, 0.34], [2.4, 0.34]]) {
+    const c = new THREE.Mesh(pleatGeo(w, 2.0, 5, 0.03, cz), lace);
     c.rotation.y = -Math.PI / 2;
-    c.position.set(wx - 0.1, 1.17, cz);
+    c.position.set(2.31, 1.19, cz);
+    c.renderOrder = 2;
+    scene.add(c);
+  }
+  for (const [cz, sd] of [[0.38, 1], [2.62, 2]]) {
+    const c = new THREE.Mesh(pleatGeo(0.5, 2.08, 4, 0.05, sd), M.curtain);
+    c.rotation.y = -Math.PI / 2;
+    c.position.set(2.25, 1.14, cz);
     c.castShadow = true;
     c.receiveShadow = true;
     scene.add(c);
+  }
+
+  // ---- 窓から差しこむ光の筋と、光の中に舞うほこり（日だまりと同じ形） ----
+  if (!LQ && post.available) {
+    const toSun = new THREE.Vector3(...SUN_FROM).sub(new THREE.Vector3(...SUN_AT)).normalize();
+    const winX = wx;
+    // 上の階のベランダ（先端 x=4.05・下端 y=2.55）の影で、窓の上のほうには日が入らない
+    const yCut = 2.55 - (4.05 - winX) * (toSun.y / toSun.x);
+    const win = [0.42, Math.min(2.03, yCut), 0.665, 2.335];
+    const box = new THREE.Box3();
+    const v = new THREE.Vector3();
+    for (const y of [win[0], win[1]]) {
+      for (const z of [win[2], win[3]]) {
+        box.expandByPoint(v.set(winX, y, z));
+        box.expandByPoint(v.set(winX, y, z).addScaledVector(toSun, -y / toSun.y));
+      }
+    }
+    box.min.y = 0.004;
+    box.max.x = Math.min(box.max.x, 2.395);
+    box.expandByVector(new THREE.Vector3(0.04, 0, 0.04));
+    box.max.x = Math.min(box.max.x, 2.395);
+    R.sunbeam = createSunbeam({ toSun, winX, win, mull: [1.5, 0.05], box, steps: LOW_POWER ? 8 : 14, dust: LOW_POWER ? 90 : 170, strength: 0.42 });
+    R.sunbeam.group.traverse((o) => { o.userData.noCapture = true; });
+    scene.add(R.sunbeam.group);
   }
 
   // ---- ガラス片（揺れで出現） ----
@@ -586,106 +885,236 @@ function buildLiving() {
     sp.push(t.x, 0.02, t.z);
   }
   sparkGeo.setAttribute("position", new THREE.Float32BufferAttribute(sp, 3));
-  const sparkTex = (() => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 64;
-    const x = c.getContext("2d");
-    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, "rgba(255,255,255,1)");
-    g.addColorStop(0.25, "rgba(200,235,255,0.7)");
-    g.addColorStop(1, "rgba(200,235,255,0)");
-    x.fillStyle = g;
-    x.fillRect(0, 0, 64, 64);
-    return new THREE.CanvasTexture(c);
-  })();
   R.sparkle = new THREE.Points(sparkGeo, new THREE.PointsMaterial({
-    size: 0.07, map: sparkTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0,
+    size: 0.11, map: OX.glintTexture(), color: new THREE.Color(1.4, 1.6, 1.8), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0,
   }));
   scene.add(R.sparkle);
 
-  // ---- スリッパ ----
+  // ---- スリッパ（窓ぎわの奥） ----
   const slippers = new THREE.Group();
-  const sMat = std({ color: 0x9c6b8e, roughness: 0.9 });
+  const sMat = std({ ...OX.linenMaps("#a8708e", 8, 41), bumpScale: 0.8, roughness: 0.95 });
+  const soleMat = std({ color: 0xe8dccb, roughness: 0.8 });
   for (const sx of [-0.07, 0.07]) {
-    const sole = B(0.1, 0.025, 0.26, std({ color: 0xe8dccb }), sx, 0, 0, slippers);
-    sole.rotation.y = sx * 0.6;
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 16, 1, true, -Math.PI / 2, Math.PI), sMat);
+    const s = new THREE.Group();
+    const sole = new THREE.Mesh(roundedBox(0.1, 0.022, 0.26, 0.01, 2), soleMat);
+    sole.scale.set(1, 1, 1);
+    sole.position.y = 0.011;
+    sole.castShadow = sole.receiveShadow = true;
+    s.add(sole);
+    const inner = new THREE.Mesh(roundedBox(0.09, 0.008, 0.24, 0.008, 2), sMat);
+    inner.position.y = 0.024;
+    s.add(inner);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.12, 20, 1, true, -Math.PI / 2, Math.PI), sMat);
+    top.material.side = THREE.DoubleSide;
     top.rotation.set(Math.PI / 2, 0, 0);
-    top.position.set(sx, 0.025, -0.06);
+    top.position.set(0, 0.022, -0.055);
     top.castShadow = true;
-    slippers.add(top);
+    s.add(top);
+    s.position.x = sx;
+    s.rotation.y = sx * 0.6;
+    slippers.add(s);
   }
-  slippers.position.set(2.12, 0, 2.85); // 窓ぎわの奥
+  slippers.position.set(2.12, 0, 2.85);
   slippers.rotation.y = 0.5;
   scene.add(slippers);
   R.slippers = slippers;
 
-  // ---- 天井照明（リビング） ----
+  // ---- 天井照明（LED シーリングライト） ----
   const ceilLamp = new THREE.Group();
-  cyl(0.3, 0.3, 0.03, M.white, 0, 0, 0, ceilLamp, 32, { cast: false });
-  const diffuser = new THREE.Mesh(new THREE.SphereGeometry(0.29, 32, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), M.lampOn.clone());
-  diffuser.scale.y = 0.18;
-  ceilLamp.add(diffuser);
-  ceilLamp.position.set(0, 2.37, 3);
+  const lampBottom = new THREE.MeshStandardMaterial({ color: 0xfff6e6, emissive: 0xfff1d8, emissiveMap: OX.ledCoverTexture(), emissiveIntensity: 1.6, roughness: 0.6 });
+  const lampSide = std({ color: 0xf6f3ee, roughness: 0.5, emissive: 0x6a6052, emissiveIntensity: 0.6 });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.3, 0.075, 64), [lampSide, lampSide, lampBottom]);
+  disc.position.y = -0.0375;
+  ceilLamp.add(disc);
+  ceilLamp.position.set(0, 2.4, 3);
   scene.add(ceilLamp);
-  R.livingLampMat = diffuser.material;
+  R.livingLampMat = lampBottom;
+  R.livingLampSide = lampSide;
 
-  // ---- 観葉植物 ----
+  // ---- 観葉植物（ゴムの木・陶器の鉢） ----
   const plant = new THREE.Group();
   plant.position.set(-2.0, 0, 0.45);
   scene.add(plant);
-  cyl(0.15, 0.12, 0.34, M.pot, 0, 0, 0, plant, 20);
-  cyl(0.14, 0.14, 0.01, std({ color: 0x3a2a1c }), 0, 0.32, 0, plant, 20, { cast: false });
-  const leafGeo = new THREE.SphereGeometry(0.09, 10, 6);
-  leafGeo.scale(0.45, 0.08, 1.4);
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    const l = new THREE.Mesh(leafGeo, M.leaf);
-    const hgt = 0.45 + (i % 4) * 0.12;
-    l.position.set(Math.cos(a) * 0.12, hgt, Math.sin(a) * 0.12);
-    l.rotation.set(0.5 + (i % 3) * 0.2, -a + Math.PI / 2, 0);
-    l.castShadow = true;
-    plant.add(l);
-    cyl(0.005, 0.006, hgt - 0.32, M.leaf, Math.cos(a) * 0.06, 0.32, Math.sin(a) * 0.06, plant, 4);
+  lathe([[0, 0], [0.12, 0], [0.135, 0.02], [0.155, 0.36], [0.165, 0.37], [0.15, 0.37], [0.14, 0.34], [0, 0.34]], M.pot, 40, plant);
+  cyl(0.142, 0.142, 0.01, std({ color: 0x3a2a1c, roughness: 1 }), 0, 0.32, 0, plant, 24, { cast: false });
+  const trunkMat = std({ color: 0x6b5a44, roughness: 0.8 });
+  const stems = [[0.02, 0.01, 1.05, 0.05], [-0.03, 0.02, 0.85, -0.12], [0.01, -0.03, 1.25, 0.1]];
+  let li = 0;
+  for (const [sx, sz, h, lean] of stems) {
+    const stem = cyl(0.008, 0.012, h - 0.33, trunkMat, sx, 0.33, sz, plant, 8);
+    stem.rotation.z = lean * 0.3;
+    const n = Math.round((h - 0.45) / 0.08);
+    for (let k = 0; k < n; k++) {
+      const y = 0.45 + k * 0.08 + (li % 2) * 0.02;
+      const a = li * 2.39996;
+      li++;
+      const L2 = 0.2 + (k / n) * 0.05;
+      const leaf = new THREE.Mesh(leafGeo(L2, L2 * 0.48, 0.25, 0.05), M.leafTex);
+      leaf.position.set(sx + Math.sin(lean * 0.3) * (y - 0.33), y, sz);
+      leaf.rotation.set(0, a, 0, "YXZ");
+      leaf.rotateX(-0.75 - (k % 3) * 0.15);
+      leaf.castShadow = true;
+      plant.add(leaf);
+    }
   }
 
   // ---- 壁時計（前の壁） ----
   const clock = new THREE.Group();
-  const face = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.03, 32), M.woodMid);
-  face.rotation.x = Math.PI / 2;
-  clock.add(face);
-  const dial = new THREE.Mesh(new THREE.CircleGeometry(0.14, 32), M.white);
-  dial.position.z = 0.016;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.014, 12, 48), M.woodMid);
+  rim.position.z = 0.012;
+  rim.castShadow = true;
+  clock.add(rim);
+  const back = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.02, 48), M.woodMid);
+  back.rotation.x = Math.PI / 2;
+  clock.add(back);
+  const dial = new THREE.Mesh(new THREE.CircleGeometry(0.146, 48), std({ map: OX.clockFaceTexture(), roughness: 0.5 }));
+  dial.position.z = 0.0105;
   clock.add(dial);
-  for (let i = 0; i < 12; i++) {
-    const t = new THREE.Mesh(new THREE.BoxGeometry(0.008, i % 3 === 0 ? 0.03 : 0.015, 0.002), M.black);
-    const a = (i / 12) * Math.PI * 2;
-    t.position.set(Math.sin(a) * 0.12, Math.cos(a) * 0.12, 0.018);
-    t.rotation.z = -a;
-    clock.add(t);
-  }
-  const hh = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.07, 0.003), M.black);
-  hh.geometry.translate(0, 0.035, 0);
-  hh.rotation.z = -2.1;
-  hh.position.z = 0.02;
-  const mh = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.11, 0.003), M.black);
-  mh.geometry.translate(0, 0.055, 0);
-  mh.rotation.z = 0.6;
-  mh.position.z = 0.022;
-  clock.add(hh, mh);
+  const glassC = new THREE.Mesh(new THREE.CircleGeometry(0.15, 48), M.glass);
+  glassC.position.z = 0.024;
+  clock.add(glassC);
+  const hand = (w, l, z, rot, mat) => {
+    const h = new THREE.Mesh(new THREE.BoxGeometry(w, l, 0.002), mat);
+    h.geometry.translate(0, l / 2 - 0.015, 0);
+    h.rotation.z = rot;
+    h.position.z = z;
+    clock.add(h);
+    return h;
+  };
+  hand(0.009, 0.08, 0.014, -2.1, M.black);
+  hand(0.006, 0.12, 0.016, 0.6, M.black);
+  hand(0.002, 0.13, 0.018, 2.4, std({ color: 0xc0392b }));
+  cyl(0.008, 0.008, 0.006, M.black, 0, 0, 0, clock, 12).rotation.x = Math.PI / 2;
   clock.position.set(-1.5, 1.85, 0.02);
   scene.add(clock);
   R.clock = clock;
 
-  // ---- 額縁（右の壁） ----
+  // ---- 額縁（右の壁）：細い木の額・白いマット・版画 ----
   const frame = new THREE.Group();
-  B(0.03, 0.45, 0.6, M.woodDark, 0, -0.225, 0, frame);
-  const pic = plane(0.52, 0.37, std({ map: TX.pictureTexture(2), roughness: 0.5 }), frame);
+  RB(0.025, 0.47, 0.62, 0.004, M.woodDark, 0, -0.47, 0, frame);
+  const mat = plane(0.56, 0.41, std({ color: 0xf5f2ea, roughness: 0.8 }), frame);
+  mat.rotation.y = -Math.PI / 2;
+  mat.position.set(-0.0128, -0.235, 0);
+  const pic = plane(0.42, 0.295, std({ map: OX.artPrintTexture(1), roughness: 0.6 }), frame);
   pic.rotation.y = -Math.PI / 2;
-  pic.position.x = -0.016;
+  pic.position.set(-0.0132, -0.235, 0);
+  const fg = plane(0.56, 0.41, M.glass, frame);
+  fg.rotation.y = -Math.PI / 2;
+  fg.position.set(-0.014, -0.235, 0);
   frame.position.set(2.385, 1.55, 4.3);
   scene.add(frame);
   R.frame = frame;
+
+  // ---- エアコン（前の壁の上・右寄り） ----
+  const ac = new THREE.Group();
+  RB(0.82, 0.29, 0.23, 0.045, M.plastic, 0, 0, 0, ac, { seg: 3 });
+  B(0.7, 0.012, 0.004, M.darkMetal, 0, 0.035, 0.114, ac, { cast: false });
+  const flap = RB(0.72, 0.035, 0.05, 0.012, std({ color: 0xe9e8e3, roughness: 0.3 }), 0, 0.01, 0.1, ac, { cast: false });
+  flap.rotation.x = 0.25;
+  for (let i = 0; i < 9; i++) B(0.66, 0.004, 0.004, std({ color: 0xd8d6d0, roughness: 0.4 }), 0, 0.2 + i * 0.008, 0.112, ac, { cast: false, receive: false });
+  B(0.035, 0.006, 0.003, std({ color: 0x5fd48a, emissive: 0x5fd48a, emissiveIntensity: 1.2 }), 0.3, 0.08, 0.116, ac, { cast: false });
+  ac.position.set(1.42, 1.98, 0.12);
+  scene.add(ac);
+  // 配管カバー（エアコンの右から天井近くを通って窓側の壁へ）
+  RB(0.57, 0.06, 0.08, 0.015, M.plastic, 2.115, 2.14, 0.05, scene, { cast: false });
+  // インターホン（廊下の入口の右）
+  const ip = new THREE.Group();
+  RB(0.13, 0.19, 0.03, 0.012, M.plastic, 0, 0, 0, ip, { cast: false });
+  const ipScr = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.065), std({ color: 0x0d0f12, roughness: 0.1 }));
+  ipScr.position.set(0, 0.125, 0.0155);
+  ip.add(ipScr);
+  for (let i = 0; i < 3; i++) RB(0.025, 0.012, 0.006, 0.004, std({ color: 0xdedbd4, roughness: 0.4 }), -0.033 + i * 0.033, 0.05, 0.016, ip, { cast: false });
+  ip.position.set(1.12, 1.3, 0.015);
+  scene.add(ip);
+  // コンセント
+  outlet(1.9, 0.3, 0.004, 0);
+  outlet(2.396, 0.3, 3.4, -Math.PI / 2);
+  outlet(-1.3, 0.3, 5.996, Math.PI);
+  outlet(-2.396, 0.3, 1.6, Math.PI / 2);
+}
+
+/* ---------------------------------------------------------
+ * 窓の外：ベランダ（手すり・隔て板・室外機・物干し）と街のパノラマ
+ *   外は停電と関係なく昼の明るさ（自己発光をすこし足す）
+ * --------------------------------------------------------- */
+function buildOutside() {
+  const conc = std({ ...OX.concreteMaps(176), bumpScale: 0.6, roughness: 0.92, emissive: 0x47443f, emissiveIntensity: 1 });
+  const concDark = std({ ...OX.concreteMaps(150), bumpScale: 0.6, roughness: 0.92, emissive: 0x3a3834, emissiveIntensity: 1 });
+  const extAlu = std({ color: 0xc9c7c1, roughness: 0.35, metalness: 0.7, emissive: 0x3a3a38, emissiveIntensity: 1 });
+  const BY = -0.15; // ベランダの床（部屋より15cm低い）
+  // 床・手すり壁・上の階のベランダ（天井）・袖壁
+  BB(conc, 2.5, 3.97, BY - 0.2, BY, -0.8, 3.8, scene, { cast: false });
+  BB(concDark, 3.82, 3.97, BY, BY + 0.45, -0.8, 3.8);
+  BB(conc, 2.5, 4.05, 2.55, 2.8, -0.8, 3.8);
+  BB(conc, 2.5, 3.97, BY, 2.55, -0.95, -0.8);
+  // 外壁（窓のまわり。部屋の壁の外側）
+  const extWall = std({ ...OX.concreteMaps(198), bumpScale: 0.4, roughness: 0.9, emissive: 0x4a4843, emissiveIntensity: 1 });
+  BB(extWall, 2.5, 2.52, BY, 2.55, -0.8, 0.6, scene, { cast: false });
+  BB(extWall, 2.5, 2.52, BY, 2.55, 2.4, 3.8, scene, { cast: false });
+  BB(extWall, 2.5, 2.52, BY, 0.35, 0.6, 2.4, scene, { cast: false });
+  BB(extWall, 2.5, 2.52, 2.1, 2.55, 0.6, 2.4, scene, { cast: false });
+  // アルミの手すり（たて格子。床に縞の影を落とす）
+  BB(extAlu, 3.84, 3.95, 1.0, 1.05, -0.8, 3.8);
+  BB(extAlu, 3.86, 3.93, BY + 0.45, BY + 0.48, -0.8, 3.8);
+  const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.02, 0.52, 0.02), extAlu, 42);
+  const mtx = new THREE.Matrix4();
+  for (let i = 0; i < 42; i++) {
+    mtx.makeTranslation(3.895, BY + 0.48 + 0.26, -0.75 + i * 0.109);
+    bars.setMatrixAt(i, mtx);
+  }
+  bars.castShadow = true;
+  scene.add(bars);
+  // 隔て板（非常時は破って隣へ避難できる板）
+  const part = new THREE.Group();
+  BB(extAlu, 2.55, 3.8, BY + 0.05, BY + 0.09, 3.7, 3.76, part);
+  BB(extAlu, 2.55, 3.8, BY + 1.85, BY + 1.89, 3.7, 3.76, part);
+  BB(extAlu, 2.55, 2.59, BY + 0.05, BY + 1.89, 3.7, 3.76, part);
+  BB(extAlu, 3.76, 3.8, BY + 0.05, BY + 1.89, 3.7, 3.76, part);
+  const board = plane(1.17, 1.76, std({ map: OX.partitionTexture(), roughness: 0.8, emissive: 0xffffff, emissiveMap: OX.partitionTexture(), emissiveIntensity: 0.28 }), part);
+  board.rotation.y = Math.PI;
+  board.position.set(3.175, BY + 0.97, 3.725);
+  scene.add(part);
+  // 室外機（左の奥）
+  const unit = new THREE.Group();
+  const unitMat = std({ color: 0xe4e0d6, roughness: 0.6, emissive: 0x3e3c38, emissiveIntensity: 1 });
+  RB(0.3, 0.56, 0.78, 0.01, unitMat, 0, 0, 0, unit);
+  const fan = new THREE.Mesh(new THREE.CircleGeometry(0.2, 32), std({ color: 0x2b2c2e, roughness: 0.8 }));
+  fan.position.set(0, 0.29, 0.391);
+  unit.add(fan);
+  for (let i = 0; i < 6; i++) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.04 + i * 0.03, 0.003, 4, 32), extAlu);
+    ring.position.set(0, 0.29, 0.393);
+    unit.add(ring);
+  }
+  RB(0.32, 0.04, 0.6, 0.005, extAlu, 0, -0.04, 0, unit);
+  unit.position.set(3.6, BY + 0.04, -0.32);
+  scene.add(unit);
+  // 物干し金物と竿（上の階の床から吊る）
+  for (const hz of [0.2, 2.9]) {
+    BB(extAlu, 3.28, 3.31, 2.15, 2.55, hz - 0.015, hz + 0.015);
+    BB(extAlu, 3.28, 3.31, 2.12, 2.15, hz - 0.08, hz + 0.08);
+  }
+  const pole = cyl(0.016, 0.016, 2.95, std({ color: 0x9fb7c9, roughness: 0.3, metalness: 0.5, emissive: 0x2b3238, emissiveIntensity: 1 }), 3.295, 2.1, 1.55, scene, 16);
+  pole.rotation.x = Math.PI / 2;
+  pole.position.set(3.295, 2.13, 1.55);
+  // 鉢植え（ベランダの右手）
+  const bp = new THREE.Group();
+  lathe([[0, 0], [0.11, 0], [0.14, 0.26], [0, 0.26]], std({ color: 0xb46b45, roughness: 0.8, emissive: 0x3a2418, emissiveIntensity: 1 }), 24, bp);
+  const bush = std({ color: 0x4f7e45, roughness: 0.8, emissive: 0x1a2a16, emissiveIntensity: 1 });
+  for (let i = 0; i < 6; i++) {
+    const s = new THREE.Mesh(new THREE.IcosahedronGeometry(0.11, 1), bush);
+    s.position.set(Math.cos(i) * 0.07, 0.36 + (i % 3) * 0.06, Math.sin(i * 1.7) * 0.07);
+    s.castShadow = true;
+    bp.add(s);
+  }
+  bp.position.set(3.55, BY, 3.35);
+  scene.add(bp);
+  // 街のパノラマ（地平線は y≒1.3）
+  const pano = new THREE.Mesh(new THREE.PlaneGeometry(76, 38), new THREE.MeshBasicMaterial({ map: OX.skyPanorama(), color: new THREE.Color(1.55, 1.55, 1.55), fog: false }));
+  pano.rotation.y = -Math.PI / 2;
+  pano.position.set(27, 1.3 + 0.05 * 38, 1.5);
+  scene.add(pano);
+  R.outsideWin = pano;
 }
 
 function roomDoor(x, z, side) {
@@ -695,13 +1124,21 @@ function roomDoor(x, z, side) {
   g.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
   scene.add(g);
   // ローカル：+z が廊下側、x が幅方向
-  BB(M.trim, -0.42, -0.38, 0, 2.05, -0.01, 0.025, g);
-  BB(M.trim, 0.38, 0.42, 0, 2.05, -0.01, 0.025, g);
-  BB(M.trim, -0.42, 0.42, 2.01, 2.05, -0.01, 0.025, g);
-  BB(M.roomDoor, -0.38, 0.38, 0, 2.01, -0.01, 0.012, g);
-  // パネル装飾
-  BB(M.trim, -0.3, 0.3, 1.1, 1.85, 0.012, 0.018, g, { cast: false });
-  BB(M.trim, -0.3, 0.3, 0.15, 0.9, 0.012, 0.018, g, { cast: false });
+  // 枠（角を丸めた木の額縁）と扉
+  RB(0.045, 2.05, 0.04, 0.006, M.trim, -0.4, 0, 0.007, g);
+  RB(0.045, 2.05, 0.04, 0.006, M.trim, 0.4, 0, 0.007, g);
+  RB(0.845, 0.045, 0.04, 0.006, M.trim, 0, 2.005, 0.007, g);
+  RB(0.758, 2.008, 0.035, 0.004, M.roomDoor, 0, 0, -0.006, g);
+  // 框戸の溝（細い目地）と、上下のパネル
+  for (const [y1, y2] of [[1.1, 1.85], [0.15, 0.9]]) {
+    RB(0.6, y2 - y1, 0.008, 0.003, M.roomDoor, 0, y1, 0.013, g, { cast: false });
+    BB(M.woodDark, -0.302, 0.302, y1 - 0.004, y1, 0.0115, 0.0125, g, { cast: false });
+    BB(M.woodDark, -0.302, 0.302, y2, y2 + 0.004, 0.0115, 0.0125, g, { cast: false });
+    BB(M.woodDark, -0.304, -0.3, y1 - 0.004, y2 + 0.004, 0.0115, 0.0125, g, { cast: false });
+    BB(M.woodDark, 0.3, 0.304, y1 - 0.004, y2 + 0.004, 0.0115, 0.0125, g, { cast: false });
+  }
+  // 丁番
+  for (const hy of [0.25, 1.75]) RB(0.012, 0.1, 0.03, 0.003, M.metal, -0.383, hy, 0.002, g, { cast: false });
   leverHandle(g, 0.3, 0.95, 0.018, 1);
 }
 
@@ -731,6 +1168,13 @@ function buildHallway() {
   boxB.rotation.y = 0.08;
   const boxC = B(0.42, 0.3, 0.36, cb[2], 0.38, 0, -3.0);
   boxC.rotation.y = -0.06;
+  // ガムテープ（上面の合わせ目から側面へ）。箱といっしょに動くように子にする
+  const tape = std({ color: 0xc19a5e, roughness: 0.32 });
+  for (const [bx, w, h, d] of [[boxA, 0.46, 0.36, 0.42], [boxB, 0.38, 0.28, 0.34], [boxC, 0.42, 0.3, 0.36]]) {
+    B(0.055, 0.002, d + 0.004, tape, 0, h / 2, 0, bx, { cast: false });
+    for (const sz of [-1, 1]) B(0.055, 0.09, 0.002, tape, 0, h / 2 - 0.09, sz * (d / 2 + 0.001), bx, { cast: false });
+    void w;
+  }
   // 紙袋
   const bag = new THREE.Group();
   B(0.28, 0.32, 0.14, std({ color: 0xb08a5a, roughness: 0.95 }), 0, 0, 0, bag);
@@ -828,7 +1272,7 @@ function buildGenkan() {
   // ---- 壁掛けの鏡 ----
   const mirror = new THREE.Group();
   B(0.03, 0.75, 0.5, M.woodDark, 0, -0.75, 0, mirror);
-  const glass = plane(0.44, 0.69, std({ color: 0x8c9ea6, roughness: 0.12, metalness: 0.35, emissive: 0x1c2428 }), mirror);
+  const glass = plane(0.44, 0.69, GI.available ? M.mirror : std({ color: 0x8c9ea6, roughness: 0.12, metalness: 0.35, emissive: 0x1c2428 }), mirror);
   glass.rotation.y = Math.PI / 2;
   glass.position.set(0.016, -0.375, 0);
   // 吊りひも
@@ -1075,14 +1519,14 @@ function buildLights() {
   L.living.shadow.camera.far = 8;
   scene.add(L.living, L.living.target);
 
-  L.sun = new THREE.DirectionalLight(0xe8f0ff, 1.9);
-  L.sun.position.set(7, 3.4, 0.6);
-  L.sun.target.position.set(0, 0, 1.9);
+  L.sun = new THREE.DirectionalLight(0xfff1de, 5.2);
+  L.sun.position.set(...SUN_FROM);
+  L.sun.target.position.set(...SUN_AT);
   L.sun.castShadow = true;
-  L.sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(L.sun.shadow.camera, { left: -3.5, right: 3.5, top: 3, bottom: -3, near: 2, far: 14 });
-  L.sun.shadow.bias = -0.0006;
-  L.sun.shadow.normalBias = 0.03;
+  L.sun.shadow.mapSize.setScalar(LOW_POWER ? 1024 : 2048);
+  fitSunShadow(L.sun);
+  L.sun.shadow.bias = -0.0005;
+  L.sun.shadow.normalBias = 0.025;
   scene.add(L.sun, L.sun.target);
 
   // 天井・壁上部を照らす補助光（照明器具からの拡散光）
@@ -1127,7 +1571,28 @@ function buildLights() {
     return pl;
   });
 
-  L.base = { hemi: 0.6, living: 30, sun: 1.9, hall: 16, genkan: 3.2 };
+  // 照り返しの光（部屋を撮影してから中身が入る）
+  if (GI.available) {
+    L.probe = new THREE.LightProbe(undefined, 0);
+    scene.add(L.probe);
+  }
+
+  L.base = { hemi: 0.6, living: 30, sun: 5.2, hall: 16, genkan: 3.2 };
+}
+
+/** 外光の影の範囲を家全体（ベランダ〜玄関）に合わせる。範囲の外は影にならず、廊下の壁まで日が当たって見えてしまうため */
+function fitSunShadow(sun) {
+  const cam = sun.shadow.camera;
+  const look = new THREE.OrthographicCamera(); // 影のカメラと同じ向きの決め方（-z が光の向き）
+  look.position.copy(sun.position);
+  look.lookAt(sun.target.position);
+  look.updateMatrixWorld(true);
+  const inv = look.matrixWorld.clone().invert();
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  for (const x of [-2.6, 4.4]) for (const y of [-0.3, 2.9]) for (const z of [-6.8, 6.2]) box.expandByPoint(v.set(x, y, z).applyMatrix4(inv));
+  Object.assign(cam, { left: box.min.x, right: box.max.x, bottom: box.min.y, top: box.max.y, near: Math.max(0.1, -box.max.z - 0.5), far: -box.min.z + 0.5 });
+  cam.updateProjectionMatrix();
 }
 
 /** 明るさ（0〜1）を照明に反映 */
@@ -1135,14 +1600,15 @@ const lightLevel = { living: 1, hall: 1, genkan: 1, hemi: 1 };
 function applyLights() {
   L.living.intensity = L.base.living * lightLevel.living;
   L.livingFill.intensity = 4.2 * lightLevel.living;
-  M.ceiling.emissiveIntensity = Math.max(lightLevel.living, lightLevel.hall) * 0.9;
+  M.ceiling.emissiveIntensity = Math.max(lightLevel.living, lightLevel.hall) * 0.9 * (1 - 0.75 * giMix);
   // 停電時は環境光（映り込み）も落とし、懐中電灯・センサーライトが映えるように
   const envK = 0.12 + 0.88 * Math.min(1, lightLevel.hemi);
   for (const m of ENV_MATS) m.envMapIntensity = m.userData.envBase * envK;
   L.hallFill.intensity = 1.6 * lightLevel.hall;
   L.hall.intensity = L.base.hall * lightLevel.hall;
   L.genkan.intensity = L.base.genkan * lightLevel.genkan;
-  L.hemi.intensity = L.base.hemi * lightLevel.hemi;
+  // 照り返しの光が入ったら、半球光と天井の自己発光は控えめにする
+  L.hemi.intensity = L.base.hemi * lightLevel.hemi * (1 - 0.6 * giMix);
   R.livingLampMat.emissiveIntensity = 1.6 * lightLevel.living;
   R.livingLampMat.color.setScalar(0.35 + 0.65 * lightLevel.living);
   R.hallLampMat.emissiveIntensity = 1.6 * lightLevel.hall;
@@ -1743,7 +2209,7 @@ function updateTapRings(t) {
 const SHARED_MATS = new Set([...Object.values(M), ...bookMats, ...spineMats]);
 function disposeTree(o) {
   o.traverse((c) => {
-    if (c.geometry) c.geometry.dispose();
+    if (c.geometry && !c.geometry.userData.shared) c.geometry.dispose();
     const mats = c.material ? (Array.isArray(c.material) ? c.material : [c.material]) : [];
     for (const m of mats) {
       if (SHARED_MATS.has(m)) continue;
@@ -1786,11 +2252,15 @@ function resetWorld() {
   shellCount = scene.children.length; // ここまでが建物（壁・床・天井）
   void before;
   buildLiving();
+  buildOutside();
   buildHallway();
   buildGenkan();
   buildDetails();
   buildLights();
   applyLights();
+  // 部屋の映り込み・照り返しを撮影（対策の状態が前と同じなら撮り直さない）
+  const key = [...world.measures].sort().join(",");
+  if (key !== envKey || !PROBE_AT.living.env) envPending = 3;
   // 小さな物は影を落とさない（シャドウ計算の負荷を減らす）
   scene.traverse((o) => {
     if (!o.isMesh || !o.castShadow) return;
@@ -3345,11 +3815,12 @@ $("cf-go").addEventListener("click", () => { $("confirm").hidden = true; goPart3
 $("cf-back").addEventListener("click", () => { $("confirm").hidden = true; state = "play"; });
 $("btn-again").addEventListener("click", showTitle);
 
-function showTitle() {
+function showTitle({ rebuild = true } = {}) {
   hideOverlays();
   world.part = 1;
   world.measures = new Set();
-  resetWorld();
+  // 起動直後は、すでにタイトル用の世界（第1部・対策なし）を作ってあるので作り直さない
+  if (rebuild) resetWorld();
   state = "title";
   showPlayUI(false);
   $("intro").hidden = false;
@@ -3360,13 +3831,42 @@ function showTitle() {
  * リサイズ・ループ
  * --------------------------------------------------------- */
 /** ぼかした背景として見せている間（タイトル・案内カード）は解像度を下げて描画負荷を抑える */
-const BASE_PR = LQ ? 0.5 : Math.min(window.devicePixelRatio || 1, 2);
 let renderScale = 1;
-function setRenderScale(k) {
-  if (k === renderScale) return;
+function setRenderScale(k, force = false) {
+  if (k === renderScale && !force) return;
   renderScale = k;
-  renderer.setPixelRatio(BASE_PR * k);
+  renderer.setPixelRatio(basePR() * k);
   renderer.setSize(window.innerWidth, window.innerHeight, false);
+}
+/** 画質を変える（自動調整・?fx=） */
+function setFx(level) {
+  if (!post.available) return;
+  fxLevel = Math.max(0, Math.min(3, level));
+  post.setQuality(fxLevel);
+  setRenderScale(renderScale, true);
+}
+/* プレイ中の実際のフレーム時間を見て、重いときは画質を1段ずつ下げる（iPad・スマホでもなめらかに） */
+const perfWatch = { t: 0, frames: [], hold: 1.0 };
+function governQuality(rawDt) {
+  if (FX_FORCED !== null || fxLevel === 0 || state !== "play" || document.hidden) {
+    perfWatch.frames.length = 0;
+    perfWatch.t = 0;
+    perfWatch.hold = 1.0;
+    return;
+  }
+  if (perfWatch.hold > 0) { perfWatch.hold -= rawDt; return; }
+  perfWatch.frames.push(Math.min(rawDt, 0.5));
+  perfWatch.t += rawDt;
+  if (perfWatch.t < 1.2 || perfWatch.frames.length < 5) return;
+  const s = perfWatch.frames.slice().sort((a, b) => a - b);
+  const med = s[s.length >> 1];
+  perfWatch.frames.length = 0;
+  perfWatch.t = 0;
+  if (med > 1 / 38) {
+    // とても重い（15fps 未満）ときは2段まとめて下げる
+    setFx(fxLevel - (med > 1 / 15 ? 2 : 1));
+    perfWatch.hold = 0.8;
+  }
 }
 function resize() {
   const w = window.innerWidth;
@@ -3384,7 +3884,13 @@ window.addEventListener("orientationchange", () => setTimeout(resize, 200));
 const clock = new THREE.Clock();
 let titleSpin = 0;
 let lastSec = -1;
+let lastFrameAt = performance.now();
+const _dbs = new THREE.Vector2();
 function loop() {
+  const now = performance.now();
+  const rawDt = (now - lastFrameAt) / 1000;
+  governQuality(rawDt);
+  lastFrameAt = now;
   const dt = Math.min(0.05, clock.getDelta()) * SPEED * timeScale;
   for (let i = tweens.length - 1; i >= 0; i--) {
     const tw = tweens[i];
@@ -3430,7 +3936,18 @@ function loop() {
   const tt = performance.now() / 1000;
   updateMarkers(tt);
   updateTapRings(tt);
-  if (R.sparkle && R.sparkle.material.opacity > 0) R.sparkle.material.size = 0.05 + Math.abs(Math.sin(tt * 3)) * 0.05;
+  if (R.sparkle && R.sparkle.material.opacity > 0) R.sparkle.material.size = 0.08 + Math.abs(Math.sin(tt * 3)) * 0.07;
+  if (envPending > 0 && --envPending === 0) {
+    envKey = [...world.measures].sort().join(",");
+    captureRoom();
+  }
+  updateGI(Math.min(0.1, rawDt));
+  if (R.sunbeam) {
+    renderer.getDrawingBufferSize(_dbs);
+    // 光の筋は画質「高」以上（画面効果ありのとき）だけ
+    const k = L.sun && fxLevel >= 2 ? L.sun.intensity / L.base.sun : 0;
+    R.sunbeam.update(now / 1000, k, _dbs.y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)));
+  }
   // 不透明なクリア／結果画面で3Dが完全に隠れている間は描画しない
   const covered = !$("clear0").hidden || !$("clear1").hidden || !$("result").hidden;
   setRenderScale(state === "title" || state === "partintro" ? 0.6 : 1);
@@ -3443,7 +3960,13 @@ function loop() {
     renderer.shadowMap.needsUpdate = true;
     if (!moving) shadowDirty--;
   }
-  renderer.render(scene, camera);
+  if (post.available) {
+    // 画質0でも画面効果の経路で描く（色の仕上げ・アンチエイリアスは共通。環境遮蔽・ブルームだけ省く）
+    post.shake = shake;
+    post.render(scene, camera);
+  } else {
+    renderer.render(scene, camera);
+  }
   requestAnimationFrame(loop);
 }
 
@@ -3548,10 +4071,13 @@ function updateHeadCycle(dt) {
 resetWorld();
 resize();
 // シェーダーを先にまとめてコンパイル（対応GPUでは並列で行われ、最初の操作時のカクつきを防ぐ）
+// 画面効果を使うときはシーンを描く先（線形・トーンマップなし）と同じ条件でコンパイルする
 try {
+  if (post.available) renderer.setRenderTarget(post.target);
   if (renderer.extensions.has("KHR_parallel_shader_compile")) await renderer.compileAsync(scene, camera);
   else renderer.compile(scene, camera);
 } catch { /* 非対応環境はそのまま */ }
+renderer.setRenderTarget(null);
 loop();
 window.__g3dReady = true;
 // テスト・デバッグ用
@@ -3571,6 +4097,7 @@ window.__g3d = {
   get injuries() { return run.injuries; },
   teleport(x, z) { player.x = x; player.z = z; },
   walkable, loadRec,
+  get fx() { return fxLevel; }, setFx, post, giSH, PROBE_AT, captureRoom,
 };
 $("loading").classList.add("is-done");
 setTimeout(() => ($("loading").hidden = true), 500);
@@ -3579,5 +4106,5 @@ if ([0, 1, 2, 3].includes(startParam)) {
   if (startParam === 3) world.measures = new Set(loadRec().measures || []);
   startPart(startParam);
 } else {
-  showTitle();
+  showTitle({ rebuild: false });
 }
