@@ -6,15 +6,15 @@
  * Three.js（CDN / ES Modules）・ビルド不要
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TX from "./textures.js?v=20261219";
-import * as SND from "./audio3d.js?v=20261219";
-import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261219";
-import { svg, injectSprite, drawIcon } from "./icons.js?v=20261219";
-import { createPost } from "./post.js?v=20261219";
-import * as OX from "./ouchi/textures.js?v=20261219";
-import { roundedBox, cushionGeo, leafGeo, pleatGeo } from "./ouchi/geom.js?v=20261219";
-import { createRoomCapture, patchEnvMaterial } from "./ouchi/envlight.js?v=20261219";
-import { createSunbeam } from "./ouchi/sunbeam.js?v=20261219";
+import * as TX from "./textures.js?v=20261220";
+import * as SND from "./audio3d.js?v=20261220";
+import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261220";
+import { svg, injectSprite, drawIcon } from "./icons.js?v=20261220";
+import { createPost } from "./post.js?v=20261220";
+import * as OX from "./ouchi/textures.js?v=20261220";
+import { roundedBox, cushionGeo, leafGeo, pleatGeo } from "./ouchi/geom.js?v=20261220";
+import { createRoomCapture, patchEnvMaterial } from "./ouchi/envlight.js?v=20261220";
+import { createSunbeam } from "./ouchi/sunbeam.js?v=20261220";
 
 injectSprite();
 
@@ -1333,12 +1333,19 @@ function buildGenkan() {
   scope.rotation.x = Math.PI / 2;
   scope.position.set(0.55, 1.45, 0.03);
   leaf.add(scope);
+  // 鎖の根元の台座と、先の玉が入るスライド受け（鎖が宙に浮いて見えないように）
+  B(0.018, 0.05, 0.008, M.metal, 0.604, 1.275, 0.03, leaf, { cast: false });
+  B(0.09, 0.018, 0.008, M.metal, 0.757, 1.291, 0.03, leaf, { cast: false });
+  B(0.084, 0.004, 0.004, M.darkMetal, 0.757, 1.298, 0.034, leaf, { cast: false });
   for (let i = 0; i < 6; i++) {
     const link = new THREE.Mesh(new THREE.TorusGeometry(0.01, 0.0025, 4, 8), M.metal);
     link.position.set(0.62 + i * 0.016, 1.3 - Math.sin((i / 5) * Math.PI) * 0.04, 0.035);
     link.rotation.y = i % 2 ? Math.PI / 2 : 0;
     leaf.add(link);
   }
+  const knobC = new THREE.Mesh(new THREE.SphereGeometry(0.007, 10, 8), M.metal);
+  knobC.position.set(0.716, 1.3, 0.038);
+  leaf.add(knobC);
   R.door = door;
   // 非常口風の「EXIT／げんかん」サインと緑の目印（停電中も光る）
   const sc2 = document.createElement("canvas");
@@ -1881,29 +1888,47 @@ const anim = (animate, dur, fn, e) => {
  * 事前対策（第2部で実行 → 第3部では最初から反映）
  * --------------------------------------------------------- */
 const MEASURE_FX = {
-  // 1) 本棚に転倒防止金具
+  // 1) 本棚と天井の間に、工具のいらない突っ張り式の転倒防止（伸縮棒）を2本
+  //    本棚の奥（壁側）の両端に立て、ねじを回して天井へ突っ張る
   async shelf(animate) {
     const g = new THREE.Group();
-    const mat = std({ color: 0xd9dde0, roughness: 0.25, metalness: 0.9, emissive: 0x334455, emissiveIntensity: 0.25 });
-    for (const z of [-0.33, 0.33]) {
-      const b = new THREE.Group();
-      BB(mat, 0, 0.018, 0, 0.2, -0.04, 0.04, b); // 壁側
-      BB(mat, 0, 0.2, -0.004, 0.012, -0.04, 0.04, b); // 天板側
-      for (const [sx, sy] of [[0.019, 0.14], [0.13, 0.013]]) {
-        const sc = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.008, 10), M.darkMetal);
-        if (sy > 0.1) sc.rotation.z = Math.PI / 2;
-        sc.position.set(sx, sy, 0);
-        b.add(sc);
+    const TOP = 1.9; // 本棚の天板の上面
+    const CEIL = 2.4;
+    const body = std({ color: 0xd3cdc1, roughness: 0.45, emissive: 0x2a2620, emissiveIntensity: 0.05 }); // 外筒（アイボリーの樹脂）
+    const inner = std({ color: 0xe9e9e6, roughness: 0.22, metalness: 0.55 }); // 内筒（白い金属）
+    const pad = std({ color: 0x8b8781, roughness: 0.9 }); // 天井・天板に当たる滑り止め（受け皿と同じ大きさで、ふちだけ見える）
+    const grip = std({ color: 0x9c968c, roughness: 0.6 }); // 回して伸ばすつまみ
+    const poles = [];
+    for (const z of [2.22, 2.98]) {
+      const p = new THREE.Group();
+      p.position.set(-2.35, 0, z);
+      // 下：天板に置く受け皿（滑り止め）＋外筒＋回して伸ばすつまみ
+      RB(0.078, 0.008, 0.078, 0.003, pad, 0, TOP, 0, p, { cast: false });
+      RB(0.075, 0.016, 0.075, 0.005, body, 0, TOP + 0.008, 0, p, { cast: false });
+      cyl(0.019, 0.019, 0.25, body, 0, TOP + 0.024, 0, p, 18, { cast: false });
+      const knob = cyl(0.026, 0.026, 0.035, grip, 0, TOP + 0.262, 0, p, 12, { cast: false });
+      // 上：内筒と天井の受け皿（伸びる部分）
+      const up = new THREE.Group();
+      cyl(0.0135, 0.0135, 0.15, inner, 0, TOP + 0.296, 0, up, 14, { cast: false });
+      RB(0.075, 0.016, 0.075, 0.005, body, 0, CEIL - 0.024, 0, up, { cast: false });
+      RB(0.078, 0.008, 0.078, 0.003, pad, 0, CEIL - 0.008, 0, up, { cast: false });
+      cyl(0.012, 0.012, 0.03, body, 0, CEIL - 0.054, 0, up, 12, { cast: false });
+      p.add(up);
+      g.add(p);
+      poles.push({ p, up, knob });
+      if (animate) {
+        p.scale.setScalar(0.001);
+        up.position.y = -0.16; // 縮めた状態から伸ばす
       }
-      b.position.set(-2.4, 1.9, 2.6 + z);
-      g.add(b);
-      if (animate) b.scale.setScalar(0.001);
     }
     scene.add(g);
-    R.brackets = g;
-    for (const b of g.children) {
+    R.antiTip = g;
+    for (const { p, up, knob } of poles) {
+      if (animate) SND.playTap(0.25);
+      await anim(animate, 0.3, (k) => p.scale.setScalar(Math.max(0.001, k)), ease.out);
+      // つまみを回すと内筒が伸び、天井に当たって止まる
+      await anim(animate, 0.55, (k) => { up.position.y = -0.16 * (1 - k); knob.rotation.y = k * Math.PI * 3; }, ease.out);
       if (animate) SND.playClick();
-      await anim(animate, 0.35, (k) => b.scale.setScalar(Math.max(0.001, k)), ease.out);
     }
   },
   // 2) 窓に飛散防止フィルム＋スリッパを定位置へ
@@ -2036,8 +2061,27 @@ function updateMarkers(t) {
     if (m.kind === "item") m.sprite.visible = m.follow.visible && (m.id === "dummy" ? !attempt.dummy : !eq[m.id]) && (state === "play" || state === "action");
     if (m.kind === "measure") {
       const done = has(m.id);
-      m.sprite.material.map = done ? getTex("ok", TX.okMarkerTexture) : getTex("wrench", () => TX.iconMarkerTexture("wrench", "rgba(31, 78, 71, 0.95)"));
-      m.sprite.scale.setScalar(done ? 0.17 : m.size + Math.sin(t * 4) * 0.025);
+      const sp = m.sprite;
+      // 目に近いときは小さく（見かけの大きさの上限）。真正面で画面をふさがないように
+      const cap = sp.position.distanceTo(camera.position) * 0.11;
+      if (!done) {
+        m.doneAt = null;
+        sp.visible = true;
+        sp.material.opacity = 1;
+        sp.material.map = getTex("wrench", () => TX.iconMarkerTexture("wrench", "rgba(31, 78, 71, 0.95)"));
+        sp.scale.setScalar(Math.min(cap, m.size + Math.sin(t * 4) * 0.025));
+      } else {
+        // 対策済み：✓ を約2秒見せてから消す（片づけた荷物の場所に ✓ が浮いたまま残らないように。進み具合はミニマップと上の表示で分かる）
+        // 数え始めは、対策の動き（片づけ・取り付け）が終わってから
+        const acting = state === "action" && curAction && curAction.type === "measure" && curAction.id === m.id;
+        if (m.doneAt == null || acting) m.doneAt = state === "play" || acting ? t : t - 10;
+        const age = t - m.doneAt;
+        const fade = age < 2 ? 1 : Math.max(0, 1 - (age - 2) / 0.6);
+        sp.material.map = getTex("ok", TX.okMarkerTexture);
+        sp.material.opacity = fade;
+        sp.visible = fade > 0.01;
+        sp.scale.setScalar(Math.min(cap, 0.17));
+      }
     }
   }
 }
@@ -2670,7 +2714,7 @@ async function quakeIntro({ quick = false } = {}) {
     },
   });
 
-  // 本が落ちる（金具で固定していても、少しは落ちる）
+  // 本が落ちる（突っ張り棒で固定していても、少しは落ちる）
   const books = R.books.filter((b) => b.userData.row >= 1);
   const falling = has("shelf") ? books.filter((_, i) => i % 9 === 0) : books.filter((_, i) => i % 3 !== 1);
   (async () => {
@@ -3007,6 +3051,7 @@ function findAction() {
   if (isPractice()) return z < -5.62 ? { type: "door" } : null;
   let best = null;
   for (const m of MEASURES) {
+    if (has(m.id)) continue; // 対策済みの場所では案内カードを出さない（完了のお知らせはトーストで出す）
     const p = MPOINT[m.id];
     const d = dist2(x, z, p.at[0], p.at[1]);
     if (d < p.r && (!best || d < best.d)) best = { type: "measure", id: m.id, d };
@@ -3088,7 +3133,7 @@ function setBtn(el, html) {
 
 function updateAction() {
   const a = findAction();
-  const key = a ? `${a.type}:${a.id || ""}:${a.type === "measure" ? has(a.id) : ""}` : "";
+  const key = a ? `${a.type}:${a.id || ""}` : "";
   curAction = a; // キーが同じでも常に最新にする（拾った直後の古い対象を残さない）
   if (key === lastAction) return;
   lastAction = key;
@@ -3120,7 +3165,6 @@ function updateAction() {
     btn.classList.add("is-door");
   } else {
     const m = MEASURES.find((mm) => mm.id === a.id);
-    const done = has(a.id);
     info.hidden = false;
     $("act-place").innerHTML = `${svg(m.icon)}<span>${furi(m.place)}</span>`;
     $("act-name").innerHTML = furi(m.name);
@@ -3128,14 +3172,8 @@ function updateAction() {
       ? furi("[[i:yen]]<span>{費用|ひよう}の{目安|めやす} <b>0{円|えん}</b></span> <span class=\"tag-zero\">{今日|きょう}からできる</span>")
       : furi(`[[i:yen]]<span>{費用|ひよう}の{目安|めやす} <b>${yen(m.cost)}{円|えん}</b></span>`);
     $("act-desc").innerHTML = furi(m.desc);
-    if (done) {
-      setBtn(btn, `${svg("check")}対策済み`);
-      btn.disabled = true;
-      btn.classList.add("is-done");
-    } else {
-      setBtn(btn, `${svg("wrench")}対策する`);
-      btn.classList.add("is-measure");
-    }
+    setBtn(btn, `${svg("wrench")}対策する`);
+    btn.classList.add("is-measure");
   }
 }
 
@@ -4096,7 +4134,7 @@ window.__g3d = {
   get action() { return curAction; },
   get injuries() { return run.injuries; },
   teleport(x, z) { player.x = x; player.z = z; },
-  walkable, loadRec,
+  walkable, loadRec, markers,
   get fx() { return fxLevel; }, setFx, post, giSH, PROBE_AT, captureRoom,
 };
 $("loading").classList.add("is-done");

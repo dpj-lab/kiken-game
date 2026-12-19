@@ -9,19 +9,19 @@ import {
   THREE, $, params, SPEED, LQ, IS_TOUCH, LOW_POWER, EYE, createRenderer, renderScaler, precompile,
   ease, tweens, tween, wait, stepTweens, anyMovingTween, fallers, setFallScene, drop, updateFallers,
   shapes, disposeTree, lookAngles, angleDelta, createShaker, ringCanvasTexture,
-} from "../core/engine.js?v=20261219";
-import { createInput } from "../core/input.js?v=20261219";
-import { createUI, makeFuri, plain, arrowFor, createMinimap } from "../core/ui.js?v=20261219";
-import { recStore } from "../core/flow.js?v=20261219";
-import { gateOnLoad, tryUnlock } from "../core/lock.js?v=20261219";
-import * as SND from "../audio3d.js?v=20261219";
-import { svg, injectSprite, iconTokens } from "../icons.js?v=20261219";
-import * as TX from "../textures.js?v=20261219";
-import { PASSCODE_ENABLED } from "./config.js?v=20261219";
+} from "../core/engine.js?v=20261220";
+import { createInput } from "../core/input.js?v=20261220";
+import { createUI, makeFuri, plain, arrowFor, createMinimap } from "../core/ui.js?v=20261220";
+import { recStore } from "../core/flow.js?v=20261220";
+import { gateOnLoad, tryUnlock } from "../core/lock.js?v=20261220";
+import * as SND from "../audio3d.js?v=20261220";
+import { svg, injectSprite, iconTokens } from "../icons.js?v=20261220";
+import * as TX from "../textures.js?v=20261220";
+import { PASSCODE_ENABLED } from "./config.js?v=20261220";
 import {
   TIME_LIMIT, MAX_HOLD, PICK_SEC, TRIP_LOSS, AREAS_INFO, ITEMS, ITEM_ORDER, DUMMY, HAZARDS, TIMEOUT, TRIPS, RANKS, rankOf, RANK_MSG,
-} from "./data.js?v=20261219";
-import * as W from "./world.js?v=20261219";
+} from "./data.js?v=20261220";
+import * as W from "./world.js?v=20261220";
 
 const STAGE_ID = "hinan";
 injectSprite();
