@@ -5,7 +5,7 @@
  *  - 木目・織り目は 1 画素ずつ計算した「帯（ストリップ）」を先に作り、板ごとに切り出して並べる（速い）
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import { memo, rng, makeCanvas, toTexture, grayTexture, hsl } from "../textures.js?v=20261219";
+import { memo, rng, makeCanvas, toTexture, grayTexture, hsl } from "../textures.js?v=20261220";
 
 /* ---------- ノイズ（くり返しても継ぎ目が出ない値ノイズ） ---------- */
 function makeNoise(seed) {

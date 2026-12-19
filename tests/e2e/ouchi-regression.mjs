@@ -15,10 +15,10 @@ await page.goto(URL);
 await waitReady(page, 90000);
 R.ok("起動・タイトル表示", (await page.evaluate(() => window.__g3d.state)) === "title", `${Date.now() - t0}ms`);
 const v = await page.evaluate(() => [...document.scripts].map((s) => s.src).filter(Boolean).join(" "));
-R.ok("JS は ?v=20261219 で読み込み", v.includes("game3d.js?v=20261219"), v);
+R.ok("JS は ?v=20261220 で読み込み", v.includes("game3d.js?v=20261220"), v);
 const mods = await page.evaluate(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => /\/3d\/([a-z0-9]+\/)?[a-z0-9]+\.js/.test(n)));
 const dup = mods.map((n) => n.replace(/\?.*$/, "")).filter((n, i, a) => a.indexOf(n) !== i);
-R.ok("モジュールの二重読み込みなし・すべて同じ ?v=", dup.length === 0 && mods.every((n) => n.includes("?v=20261219")), mods.map((n) => n.split("/").pop()).join(", "));
+R.ok("モジュールの二重読み込みなし・すべて同じ ?v=", dup.length === 0 && mods.every((n) => n.includes("?v=20261220")), mods.map((n) => n.split("/").pop()).join(", "));
 
 // れんしゅう
 await page.click("#btn-part0");
@@ -67,12 +67,22 @@ await page.click("#btn-to-part2");
 await waitState(page, "partintro");
 await page.click("#pi-start");
 await waitState(page, "play");
+const leftCards = [];
 for (const [id, x, z] of [["shelf", -1.6, 2.6], ["window", 1.8, 1.5], ["hall", 0, -2.4], ["high", 0, -5.35], ["door", 0, -6.1]]) {
   await page.evaluate(([x, z]) => window.__g3d.teleport(x, z), [x, z]);
   await page.waitForFunction((m) => window.__g3d.action && window.__g3d.action.id === m, id, { timeout: 10000 });
   await page.evaluate(() => window.__g3d.doAction());
   await page.waitForFunction((m) => window.__g3d.world.measures.has(m) && window.__g3d.state === "play", id, { timeout: 20000 });
+  // 対策が終わったら、その場にいても案内カード（「対策済み」の押せないボタン）を出したままにしない
+  await page.waitForTimeout(400);
+  const st = await page.evaluate((m) => ({ act: !document.getElementById("act").hidden, cur: window.__g3d.action && window.__g3d.action.id, btn: document.getElementById("act-btn").textContent.trim() }), id);
+  if ((st.act && st.cur === id) || st.btn.includes("対策済み")) leftCards.push(`${id}:${st.btn}`);
 }
+R.ok("第2部：対策が終わった場所では案内カードを閉じる", leftCards.length === 0, leftCards.join(", "));
+// 対策済みの ✓ マークは少し見せてから消える（片づけた場所に浮いたまま残らない）
+await page.waitForTimeout(3500);
+const doneMarks = await page.evaluate(() => window.__g3d.markers.filter((m) => m.kind === "measure").map((m) => `${m.id}:${m.sprite.visible ? "表示" : "非表示"}`));
+R.ok("第2部：対策済みの ✓ マークは約2秒で消える", doneMarks.length === 5 && doneMarks.every((t) => t.endsWith(":非表示")), doneMarks.join(", "));
 R.ok("第2部：5つの対策・合計4,000円（0円対策2件）", (await page.textContent("#prep-count")).trim() === "5" && (await page.textContent("#prep-cost")).includes("4,000"));
 
 // 第3部：結果画面
