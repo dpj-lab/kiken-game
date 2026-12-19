@@ -19,8 +19,9 @@ function cached(k, make) {
   return CACHE.get(k);
 }
 
-/** 角を丸めた箱（中心が原点）。r は角の半径（m）、seg は丸みの分割数 */
-export function roundedBox(w, h, d, r = 0.01, seg = 2) {
+/** 角を丸めた箱（中心が原点）。r は角の半径（m）、seg は丸みの分割数
+ *  （省略時：半径 1.5cm 未満は1段（面取り＋なめらかな法線で十分）、それ以上は2段。三角形の数を抑える） */
+export function roundedBox(w, h, d, r = 0.01, seg = r < 0.015 ? 1 : 2) {
   return cached(key("rb", w, h, d, r, seg), () => {
     const rr = Math.max(0.0005, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4));
     const S = seg * 2 + 1;
@@ -92,7 +93,7 @@ export function cushionGeo(w, h, d, r = 0.04, bulge = 0.3, seg = 3) {
 /** 葉（長さ L・幅 W）。根元が原点、+y が先端。中央の葉脈で少し折れ、先が垂れる */
 export function leafGeo(L = 0.22, W = 0.1, fold = 0.25, droop = 0.06) {
   return cached(key("leaf", L, W, fold, droop), () => {
-    const g = new THREE.PlaneGeometry(1, 1, 6, 10);
+    const g = new THREE.PlaneGeometry(1, 1, 4, 8);
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const u = pos.getX(i) * 2; // -1..1
@@ -111,7 +112,7 @@ export function leafGeo(L = 0.22, W = 0.1, fold = 0.25, droop = 0.06) {
 /** ひだのあるカーテン（幅 w・高さ h、上端が y=+h/2）。folds＝山の数、depth＝ひだの深さ */
 export function pleatGeo(w, h, folds = 5, depth = 0.05, seed = 1) {
   return cached(key("pleat", w, h, folds, depth, seed), () => {
-    const g = new THREE.PlaneGeometry(w, h, folds * 10, 14);
+    const g = new THREE.PlaneGeometry(w, h, folds * 7, 12);
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);

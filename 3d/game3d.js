@@ -422,7 +422,7 @@ const isQuake = () => world.part === 1 || world.part === 3; // 0=れんしゅう
 const isPractice = () => world.part === 0;
 
 /** 角の丸い箱を置く（底面基準：y は底の高さ） */
-function RB(w, h, d, r, mat, x, y, z, parent = scene, { cast = true, receive = true, seg = 2 } = {}) {
+function RB(w, h, d, r, mat, x, y, z, parent = scene, { cast = true, receive = true, seg = r < 0.015 ? 1 : 2 } = {}) {
   const m = new THREE.Mesh(roundedBox(w, h, d, r, seg), mat);
   m.position.set(x, y + h / 2, z);
   m.castShadow = cast;

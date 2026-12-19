@@ -230,13 +230,13 @@ export function panelWoodMaps({ hue = 32, sat = 34, light = 58, seed = 5, boardW
 /* =========================================================
  * 壁紙（ビニールクロス：白・細かな石目調のエンボス）1m＝1枚
  * ========================================================= */
-export function clothWallMaps(tint = [238, 235, 228], seed = 11) {
-  return memo(`ouchi:wall:${tint.join(",")}:${seed}`, () => {
+/** 壁紙の凹凸（色によらない共通の下地）。1回だけ作り、各色で使い回す（起動を速く・GPU のメモリも共有） */
+function clothWallBase() {
+  return memo("ouchi:wall:base", () => {
     const S = 512;
-    const [c, ctx] = makeCanvas(S, S);
     const [b, bx] = makeCanvas(S, S);
-    const n = makeNoise(seed);
-    const n2 = makeNoise(seed + 5);
+    const n = makeNoise(11);
+    const n2 = makeNoise(16);
     const bump = new Float32Array(S * S);
     for (let y = 0; y < S; y++) {
       for (let x = 0; x < S; x++) {
@@ -248,11 +248,31 @@ export function clothWallMaps(tint = [238, 235, 228], seed = 11) {
       }
     }
     paint(bx, S, S, (x, y) => 40 + bump[y * S + x] * 175);
-    paint(ctx, S, S, (x, y) => {
-      const v = (bump[y * S + x] - 0.5) * 7;
-      return [tint[0] + v, tint[1] + v, tint[2] + v];
+    return { S, bump, bumpMap: grayTexture(b) };
+  });
+}
+/** 下地の値 v（0〜1）から色を塗る（1画素ずつ配列を作らない速い版） */
+function tintCanvas(S, vals, fn) {
+  const [c, ctx] = makeCanvas(S, S);
+  const img = ctx.createImageData(S, S);
+  const d = img.data;
+  const out = [0, 0, 0];
+  for (let i = 0, k = 0; i < vals.length; i++, k += 4) {
+    fn(vals[i], out, i);
+    d[k] = out[0]; d[k + 1] = out[1]; d[k + 2] = out[2]; d[k + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+export function clothWallMaps(tint = [238, 235, 228], seed = 11) {
+  return memo(`ouchi:wall:${tint.join(",")}:${seed}`, () => {
+    const base = clothWallBase();
+    const c = tintCanvas(base.S, base.bump, (b, o) => {
+      const v = (b - 0.5) * 7;
+      o[0] = tint[0] + v; o[1] = tint[1] + v; o[2] = tint[2] + v;
     });
-    return { map: toTexture(c), bumpMap: grayTexture(b) };
+    // 凹凸は共通（clone は画像を共有するので、GPU には1回だけ送られる）
+    return { map: toTexture(c), bumpMap: base.bumpMap.clone() };
   });
 }
 
@@ -260,20 +280,17 @@ export function clothWallMaps(tint = [238, 235, 228], seed = 11) {
  * 布（リネン調の平織り：糸の太さのムラ＝スラブ）
  *   1枚＝repeat 分の1 m。色は CSS の色
  * ========================================================= */
-export function linenMaps(color = "#a49a8d", repeat = 3, seed = 9) {
-  return memo(`ouchi:linen:${color}:${repeat}:${seed}`, () => {
+/** 平織りの糸の形と明るさ（色によらない共通の下地）。1回だけ作り、各色で使い回す */
+function linenBase() {
+  return memo("ouchi:linen:base", () => {
     const S = 512;
     const P = 4; // 糸の間隔（画素）
     const N = S / P;
-    const [c, ctx] = makeCanvas(S, S);
     const [b, bx] = makeCanvas(S, S);
-    const n = makeNoise(seed);
-    const r = rng(seed);
+    const n = makeNoise(9);
+    const r = rng(9);
     const warpB = Array.from({ length: N }, () => 0.95 + r() * 0.1);
     const weftB = Array.from({ length: N }, () => 0.95 + r() * 0.1);
-    // Canvas は sRGB のまま塗る（THREE.Color は線形に直してしまうので、CSS の色を直接読む）
-    const hex = parseInt(color.slice(1), 16);
-    const col = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
     const vals = new Float32Array(S * S);
     const lum = new Float32Array(S * S);
     for (let y = 0; y < S; y++) {
@@ -294,11 +311,19 @@ export function linenMaps(color = "#a49a8d", repeat = 3, seed = 9) {
       }
     }
     paint(bx, S, S, (x, y) => 50 + vals[y * S + x] * 150);
-    paint(ctx, S, S, (x, y) => {
-      const k = lum[y * S + x];
-      return [col[0] * k, col[1] * k, col[2] * k];
-    });
-    return { map: toTexture(c, { repeat: [repeat, repeat] }), bumpMap: grayTexture(b, [repeat, repeat]) };
+    return { S, lum, bumpMap: grayTexture(b) };
+  });
+}
+export function linenMaps(color = "#a49a8d", repeat = 3, seed = 9) {
+  return memo(`ouchi:linen:${color}:${repeat}:${seed}`, () => {
+    const base = linenBase();
+    // Canvas は sRGB のまま塗る（THREE.Color は線形に直してしまうので、CSS の色を直接読む）
+    const hex = parseInt(color.slice(1), 16);
+    const col = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+    const c = tintCanvas(base.S, base.lum, (k, o) => { o[0] = col[0] * k; o[1] = col[1] * k; o[2] = col[2] * k; });
+    const bumpMap = base.bumpMap.clone(); // 画像は共通（GPU には1回だけ送られる）
+    bumpMap.repeat.set(repeat, repeat);
+    return { map: toTexture(c, { repeat: [repeat, repeat] }), bumpMap };
   });
 }
 
