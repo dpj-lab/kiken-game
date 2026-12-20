@@ -8,20 +8,20 @@
 import {
   THREE, $, params, SPEED, LQ, IS_TOUCH, LOW_POWER, EYE, createRenderer, renderScaler, precompile,
   ease, tweens, tween, wait, stepTweens, anyMovingTween, fallers, setFallScene, drop, updateFallers,
-  shapes, disposeTree, lookAngles, angleDelta, createShaker, ringCanvasTexture, headOn, slideAround, onTop,
-} from "../core/engine.js?v=20261221";
-import { createInput } from "../core/input.js?v=20261221";
-import { createUI, makeFuri, plain, arrowFor, createMinimap } from "../core/ui.js?v=20261221";
-import { recStore } from "../core/flow.js?v=20261221";
-import { gateOnLoad, tryUnlock } from "../core/lock.js?v=20261221";
-import * as SND from "../audio3d.js?v=20261221";
-import { svg, injectSprite, iconTokens } from "../icons.js?v=20261221";
-import * as TX from "../textures.js?v=20261221";
-import { PASSCODE_ENABLED } from "./config.js?v=20261221";
+  shapes, disposeTree, lookAngles, angleDelta, createShaker, ringCanvasTexture, headOn, slideAround, barelyMoved, onTop,
+} from "../core/engine.js?v=20261222";
+import { createInput } from "../core/input.js?v=20261222";
+import { createUI, makeFuri, plain, arrowFor, createMinimap } from "../core/ui.js?v=20261222";
+import { recStore } from "../core/flow.js?v=20261222";
+import { gateOnLoad, tryUnlock } from "../core/lock.js?v=20261222";
+import * as SND from "../audio3d.js?v=20261222";
+import { svg, injectSprite, iconTokens } from "../icons.js?v=20261222";
+import * as TX from "../textures.js?v=20261222";
+import { PASSCODE_ENABLED } from "./config.js?v=20261222";
 import {
   TIME_LIMIT, MAX_HOLD, PICK_SEC, TRIP_LOSS, AREAS_INFO, ITEMS, ITEM_ORDER, DUMMY, HAZARDS, TIMEOUT, TRIPS, RANKS, rankOf, RANK_MSG,
-} from "./data.js?v=20261221";
-import * as W from "./world.js?v=20261221";
+} from "./data.js?v=20261222";
+import * as W from "./world.js?v=20261222";
 
 const STAGE_ID = "hinan";
 injectSprite();
@@ -1256,7 +1256,7 @@ function updateMovement(dt) {
         trip(o[4]);
         return;
       }
-      if (player.x === px && player.z === pz) {
+      if (barelyMoved(px, pz, player.x, player.z, dx / steps, dz / steps)) {
         // 角に引っかかって止まった：角をまわりこむ
         const to = slideAround(o, px, pz, dx / steps, dz / steps, blockedBy);
         if (to) [player.x, player.z] = to;

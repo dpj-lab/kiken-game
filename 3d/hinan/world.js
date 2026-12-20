@@ -11,10 +11,10 @@
  *  AREA 4 学校・体育館：校庭 x -4.4〜4.8, z 2〜-12 ／ 体育館 x ±9, z -12〜-37（受付 SAFE ZONE z -31 から奥）
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TX from "../textures.js?v=20261221";
-import * as TT from "../tsugakuro/textures.js?v=20261221";
-import * as TK from "../hoikushitsu/textures.js?v=20261221";
-import * as TH from "./textures.js?v=20261221";
+import * as TX from "../textures.js?v=20261222";
+import * as TT from "../tsugakuro/textures.js?v=20261222";
+import * as TK from "../hoikushitsu/textures.js?v=20261222";
+import * as TH from "./textures.js?v=20261222";
 
 export const PR = 0.2; // プレイヤーの当たり判定の半径
 export const SPEED = 2.5; // 子ども（走って逃げる）m/秒
@@ -388,8 +388,10 @@ function buildRoom({ scene, M, S, R }) {
   const ch = new THREE.Group();
   BB(M.wood, -0.22, 0.22, 0, 0.04, -0.22, 0.22, ch);
   BB(M.wood, -0.22, 0.22, 0.04, 0.5, 0.18, 0.22, ch);
-  ch.position.set(0.75, 0.22, -3.15);
-  ch.rotation.set(-Math.PI / 2, 0.3, 0);
+  // 背もたれを床につけて後ろへ倒れた形（つまずく範囲 trips の chair に重ねる。傾けてから向きを変える）
+  ch.rotation.order = "YXZ";
+  ch.rotation.set(Math.PI / 2, 0.3, 0);
+  ch.position.set(0.68, 0.22, -3.39);
   scene.add(ch);
   // ローテーブルとゲーム機（光る誘惑ダミー）
   BB(M.woodLight, -1.2, -0.4, 0.3, 0.35, -2.6, -2.0);
