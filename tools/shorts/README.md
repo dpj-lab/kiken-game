@@ -85,9 +85,9 @@ Instagram のリールでよく見られている啓発系の動画の冒頭の�
 ## 作り方
 
 ```bash
-node tools/shorts/make.mjs shelf            # 1本（本番画質。1本あたり10分ほど）
+node tools/shorts/make.mjs shelf            # 1本（本番画質。1本あたり15〜25分）
 node tools/shorts/make.mjs all              # 全部
-node tools/shorts/make.mjs shelf --draft    # 確認用（540×960・10fps。1〜2分）
+node tools/shorts/make.mjs shelf --draft    # 確認用（540×960・10fps。2〜4分）
 ```
 
 - 出力：`tools/shorts/out/<番号>-<id>.mp4` と `<番号>-<id>-nobgm.mp4`（本番のみ。`out/` はコミットしない）。同じ名前の `.cues.json` に、字幕・スタンプ・カットが出た時刻が入る
@@ -123,8 +123,8 @@ node tools/shorts/make.mjs shelf --draft    # 確認用（540×960・10fps。1�
 3. `node tools/shorts/make.mjs all` で本番画質を録る
 4. `node tools/shorts/narration.mjs` で `narration.md` を作り直す（時刻が変わるため。声を録り直すかどうかは差分で判断）
 
-画質は環境変数 `SHORTS_FX`（0〜3。既定 3）で変えられます。ソフトウェア描画（GPU なし）の 4 コア機で、本番画質は1本あたり約10分（1コマ 0.9〜1.1 秒）、確認用は1〜2分です。
-1本の録画は CPU を3割ほどしか使わないので、3本まで並べて録ると早く終わります（全10本で約45分）。並べるときは、先に静的サーバーを起動しておきます（どれかが終わったときにサーバーを止めてしまわないように）。
+画質は環境変数 `SHORTS_FX`（0〜3。既定 3）で変えられます。ソフトウェア描画（GPU なし）の 4 コア機で、本番画質は3本並べて1本あたり21〜27分（1コマ 1.2〜1.5 秒。おとな編は下見のぶん長い）、確認用は1本2〜4分です。
+1本の録画は CPU を3割ほどしか使わないので、3本まで並べて録ると早く終わります（全10本で約1時間半）。並べるときは、先に静的サーバーを起動しておきます（どれかが終わったときにサーバーを止めてしまわないように）。
 
 ```bash
 python3 -m http.server 8765 &

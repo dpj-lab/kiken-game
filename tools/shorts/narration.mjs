@@ -30,7 +30,7 @@ out.push(`# 切り抜き動画 ナレーション台本（防災講師の解説�
 - 時間は完成した mp4 の先頭からの秒数です（\`out/<番号>-<id>.cues.json\` と同じ）。1行ずつ分けて録り、編集で時間に合わせて置いてください。
 - 話す速さは1秒に6〜7字が目安です。「字」は読む文字数のおおよそ、「目安」はその行に使える秒数です。
 - ✕（NG）・◯（OK・セーフ・対策OK）が出る瞬間は、効果音を聞かせるため声を少し後ろにずらしても大丈夫です。
-- 声の調子：はっきり、落ち着いて。冒頭3秒（フック）だけは少し強めに、問いかけで終えます。
+- 声の調子：はっきり、落ち着いて。冒頭3秒（フック）だけは、大きな一言と問いかけを続けて少し強めに・速めに読みます（1秒に8〜10字）。間に合わないときは、問いかけは画面の文字に任せて、一言だけでもかまいません。
 - 最後の「講義・研修の案内」は全話同じ文です（1回録って使い回せます）。
 
 ## 最後の案内（全話共通）
@@ -50,7 +50,7 @@ for (const ep of Object.values(EPISODES)) {
   const rows = [];
   for (const c of cues) {
     // フックの一言と問いかけは3秒間ずっと画面に出ているので、1行で続けて読む（問いかけは 0.8 秒で出る）
-    if (c.type === "フック") rows.push({ t: c.t, scene: "フック（大きな一言 → 問いかけ）", say: `${speak(ep.hookMain)}。${speak(ep.hookQ)}` });
+    if (c.type === "フック") rows.push({ t: c.t, scene: "フック（大きな一言 → 問いかけ）", say: `${speak(ep.hookMain)}。${speak(ep.hookQ)}`, hook: true });
     else if (c.type === "フック（問いかけ）") continue;
     else if (c.type === "字幕" && c.text !== "（消える）") rows.push({ t: c.t, scene: "字幕", say: speak(c.text) });
     else if (c.type === "スタンプ") rows.push({ t: c.t, scene: c.text, say: "（効果音）", sfx: true });
@@ -68,7 +68,7 @@ for (const ep of Object.values(EPISODES)) {
     const end = next ? next.t : total;
     const n = count(r.say);
     const sec = end - r.t;
-    const fast = n / sec > 7.5 ? "（速め）" : "";
+    const fast = n / sec > (r.hook ? 10 : 7.5) ? "（速め）" : ""; // フックは速めに読む前提
     out.push(`| ${r.t.toFixed(1)}〜${end.toFixed(1)} | ${r.scene} | ${r.say} | ${n} | ${sec.toFixed(1)}秒${fast} |`);
   }
   out.push("");
