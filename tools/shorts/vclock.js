@@ -116,6 +116,7 @@
     go(at) { const t = at ?? now(); tone(1320, t, 0.55, { type: "triangle", vol: 0.4 }); tone(660, t, 0.55, { type: "sine", vol: 0.15 }); },
     pop(at) { const t = at ?? now(); tone(620, t, 0.09, { type: "sine", vol: 0.22, slide: 1.6 }); },
     whoosh(at) { noise(at ?? now(), 0.35, { vol: 0.35, f: 900, q: 0.6 }); },
+    swish(at) { noise(at ?? now(), 0.16, { vol: 0.2, f: 1500, q: 0.7 }); },
     buzzer(at) { const t = at ?? now(); tone(196, t, 0.42, { type: "square", vol: 0.12 }); tone(185, t + 0.05, 0.4, { type: "sawtooth", vol: 0.08 }); },
     clear(at) { const t = at ?? now(); [523, 659, 784, 1047].forEach((f, i) => tone(f, t + i * 0.11, 0.32 + (i === 3 ? 0.4 : 0), { type: "triangle", vol: 0.3 })); },
     tick(at) { const t = at ?? now(); tone(1800, t, 0.04, { type: "square", vol: 0.06 }); },

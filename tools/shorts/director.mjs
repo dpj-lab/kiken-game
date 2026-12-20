@@ -28,13 +28,14 @@ const FX = Math.max(0, Math.min(3, Number(process.env.SHORTS_FX ?? 3)));
 export const HOOK_LEN = 3;
 /** フックで「問いかけ」が下の欄に出る時刻（秒） */
 const HOOK_Q = 0.8;
-/** スタジオ画面の中のゲーム画面（iframe）の位置。フックの素材はここだけを撮る */
-const GAME_CLIP = { x: 0, y: 239, width: 720, height: 634 };
+/** 縦いっぱい（9:16）の映像の縦の画角（度）。ゲームは縦長の画面で 80 度にするが、
+ *  横が狭く見えるので少し広げる（左右の家具・床の危険が入るように） */
+const FOV = Number(process.env.SHORTS_FOV ?? 86);
 const plain = (s) => String(s).replace(/<br>/g, "").replace(/<\/?em>/g, "").replace(/\*\*|!!|\+\+/g, "").replace(/\n/g, "");
 
 /** 自動操縦（iframe の中で動く）：経路の点へ、なめらかに向きを変えながら歩く */
 const PILOT = `(() => {
-  const P = window.__pilot = { pts: [], tol: 0.12, aim: 0.55, turn: 3.2, pitch: -0.06, look: null, pressing: false };
+  const P = window.__pilot = { pts: [], tol: 0.12, aim: 0.55, turn: 3.2, pitch: -0.06, look: null, pressing: false, fov: FOV_DEG };
   const key = (t, k) => window.dispatchEvent(new KeyboardEvent(t, { key: k }));
   const release = () => { if (P.pressing) { key("keyup", "w"); P.pressing = false; } };
   const wrap = (a) => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
@@ -42,6 +43,14 @@ const PILOT = `(() => {
     const g = window.__g3d;
     if (!g) return;
     const pl = g.player;
+    if (g.camera && g.camera.fov !== P.fov) { g.camera.fov = P.fov; g.camera.updateProjectionMatrix(); }
+    // ゲームの目印（対策・アイテムのアイコン、タップできる物の光る輪）はカメラに写さない（スプライトはこの2種類だけ）。
+    // 玄関の床の出口の矢印（ゲームの道案内）も写さない
+    if (g.scene) g.scene.traverse((o) => {
+      if (o.layers.isEnabled(31)) return;
+      const exitArrow = o.isMesh && o.geometry && o.geometry.type === "PlaneGeometry" && o.geometry.parameters.width === 0.35 && Math.abs(o.position.z + 5.75) < 0.01;
+      if (o.isSprite || exitArrow) o.layers.set(31);
+    });
     if (g.state !== "play") { release(); return; }
     // 視線の上下
     pl.pitch += (P.pitch - pl.pitch) * Math.min(1, dt * 4);
@@ -63,8 +72,17 @@ const PILOT = `(() => {
   };
 })();`;
 
+/* ゲームの画面表示はすべて出さない（講師の解説動画として見せる。字幕・札はスタジオ側で出す）
+ *  覆う画面（ゲームオーバー・クリア・結果）は hidden の判定が変わらないよう visibility で隠す。
+ *  画面の効果（赤いフラッシュ・煙・心拍・暗転）は残す */
 const HIDE_CSS = `
-  #pad, #look-hint, #hint-move, #hint-look, #btn-turn, #partintro, #btn-sound3d, #toast3d, #guide, #go-hint { display: none !important; }
+  #pad, #look-hint, #hint-move, #hint-look, #btn-turn, #partintro, #btn-sound3d, #toast3d, #guide, #go-hint,
+  #hud, #exit-dir, #minimap, #act, #gauge, #telop, #eew, #quake-msg, #head-guard, #ripples, #btn-test, #fade { display: none !important; }
+  #gameover, #clear0, #clear1, #result, #confirm, #intro { visibility: hidden !important; }
+  /* ケガの赤いフラッシュ：一瞬は強く、そのあとは薄くして、何が起きたか（倒れた本棚など）が見えるようにする
+     （ゲームでは赤のまま残るが、動画ではこのあとに講師の解説を数秒のせるため） */
+  .hurt.is-on { animation: shorts-hurt 1.1s ease-out forwards !important; }
+  @keyframes shorts-hurt { 8% { opacity: 1; } 25% { opacity: 0.5; } 40% { opacity: 0.6; } 100% { opacity: 0.2; } }
 `;
 
 export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } = {}) {
@@ -81,7 +99,7 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
 
   const dur = ep.duration || 30;
   await page.goto(`${BASE}/tools/shorts/studio.html`);
-  await page.evaluate((ep) => window.S.setup(ep), { no: ep.no, series: ep.series, title: ep.title, hook: ep.hook, hookTag: ep.hookTag, lesson: ep.lesson, tip: ep.tip, next: ep.next });
+  await page.evaluate((ep) => window.S.setup(ep), { no: ep.no, kicker: ep.kicker, title: ep.title, lesson: ep.lesson, tip: ep.tip });
   // 音の長さ：本編＋フックの下見（おとな編）＋フックの効果音のぶん、余裕をもたせる
   await page.evaluate((src) => { document.getElementById("game").src = src; }, `${BASE}/3d.html?fx=${FX}&alen=${Math.ceil(dur + 40)}`);
   const frameEl = await page.waitForSelector("#game");
@@ -89,7 +107,7 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
   for (let i = 0; i < 200 && !gf; i++) { gf = await frameEl.contentFrame(); if (!gf || !gf.url().includes("3d.html")) { gf = null; await page.waitForTimeout(100); } }
   await gf.waitForFunction(() => window.__g3dReady === true && window.__g3d && window.__g3d.state === "title", null, { timeout: 180000 });
   await gf.addStyleTag({ content: HIDE_CSS });
-  await gf.evaluate(PILOT);
+  await gf.evaluate(PILOT.replace("FOV_DEG", String(FOV)));
   await page.evaluate(() => document.fonts.ready);
   await page.waitForFunction(() => [...document.images].filter((i) => i.getAttribute("src")).every((i) => i.complete && i.naturalWidth > 0)); // フックの画像（src なし）は除く
   await gf.evaluate(() => document.fonts.ready);
@@ -114,12 +132,12 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
   // ---- 監督（エピソードの台本から呼ぶ） ----
   const cues = []; // ナレーション台本づくり用：テロップ・スタンプが出た時刻
   const bgmSeg = []; // BGM を流す区間 [{ start, end }]
-  const ov = { op: null, ed: null, cap: "", capT: 0, note: null, stamp: null, focus: null, speed: null };
+  const ov = { cap: "", capT: 0, stamp: null, focus: null, speed: null, badge: null, eye: null, zoom: null, shake: null, flash: null, exp: 1, pt: null, cta: null };
   let t = 0; // 本編の時刻
   let frames = 0;
   // 冒頭のフック：危険の瞬間のゲーム画面を、字幕・スタンプなしで撮っておく
   let ai = 0; // 何コマ目か（音の時刻＝ai / fps。ゲームの videoT と同じ。本編に入れない下見のコマも含む）
-  let mainI0 = null; // 本編の最初のコマ
+  const segs = []; // 本編に入れたコマの区間 [{ s, e }]（ジャンプカットで飛ばしたところで区切る。音もこの区間だけをつなぐ）
   let off = false; // true のあいだは本編に入れない（おとな編：フックに使う子ども編の危険を、先に下見で撮る）
   let arm = false; // true のあいだはフックの素材を撮る
   let ring = []; // フックの素材 { i, buf }（直前の数秒ぶんだけ残す）
@@ -134,7 +152,8 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
       const vms = 1000 / fps;
       await gf.evaluate(([gms, vms]) => { window.__vstep(gms, vms); }, [vms * rate, vms]);
       if (!off) {
-        if (mainI0 === null) mainI0 = ai;
+        const sg = segs[segs.length - 1];
+        if (sg && sg.e === ai) sg.e = ai + 1; else segs.push({ s: ai, e: ai + 1 });
         await page.evaluate((f) => window.S.frame(f), { ...ov, t, dur });
         await ff.write(await page.screenshot({ type: "jpeg", quality: draft ? 80 : 94 }));
         t += 1 / fps;
@@ -143,7 +162,7 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
       }
       if (arm) {
         await page.evaluate(() => document.body.classList.add("clean"));
-        ring.push({ i: ai, buf: await page.screenshot({ type: "jpeg", quality: draft ? 80 : 92, clip: GAME_CLIP }) });
+        ring.push({ i: ai, buf: await page.screenshot({ type: "jpeg", quality: draft ? 80 : 92 }) });
         await page.evaluate(() => document.body.classList.remove("clean"));
         if (hookWin) { if (ai + 1 >= hookWin[1]) arm = false; }
         else while (ring.length && ring[0].i < ai - Math.round((HOOK_LEN + 2) * fps)) ring.shift();
@@ -159,22 +178,62 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
         if (await gf.evaluate(cond, arg)) return true;
         await D.frame(rate);
       }
-      console.warn(`\n  [警告] until がタイムアウト：${cond}`);
+      const why = await gf.evaluate(() => {
+        const g = window.__g3d, p = g && g.player;
+        const go = document.getElementById("go-title");
+        return g ? `state=${g.state} 位置=(${p.x.toFixed(2)}, ${p.z.toFixed(2)})${g.state === "dead" && go ? ` 理由=${go.textContent.trim()}` : ""}` : "";
+      }).catch(() => "");
+      console.warn(`\n  [警告] until がタイムアウト：${cond}  ${why}`);
       return false;
     },
     state: () => gf.evaluate(() => window.__g3d.state),
-    cap(text) { if (ov.cap !== text) { ov.cap = text; ov.capT = t; cues.push({ t: +t.toFixed(2), type: "テロップ", text: text || "（消える）" }); if (text) D.sfx("pop"); } },
-    note(text) { ov.note = text ? { text, t } : null; },
-    stamp(kind, big, sub = "") { ov.stamp = kind ? { kind, big, sub, t } : null; if (kind) cues.push({ t: +t.toFixed(2), type: "スタンプ", text: big }); },
+    /** 字幕（＝あとで録る講師の声の台本）。sfx=false で効果音なし */
+    cap(text, { sfx = true } = {}) { if (ov.cap !== text) { ov.cap = text; ov.capT = t; cues.push({ t: +t.toFixed(2), type: "字幕", text: text || "（消える）" }); if (text && sfx) D.sfx("pop"); } },
+    /** スタンプ：kind＝ng（✕）/ ok（◯） */
+    stamp(kind, big = "") { ov.stamp = kind ? { kind, big, t } : null; if (kind) cues.push({ t: +t.toFixed(2), type: "スタンプ", text: `${kind === "ng" ? "✕" : "◯"} ${big}` }); },
     speed(label, slow = false) { ov.speed = label ? { label, slow } : null; },
+    /** 左上の札：kind＝ng / ok / pre（地震の前） */
+    badge(kind, label) { ov.badge = kind ? { kind, label } : null; },
+    /** 目線の札（例：子ども目線 100cm） */
+    eye(text) { ov.eye = text || null; },
+    /** 映像の寄り（パンチイン）。s＝倍率、d＝かける秒数、ox/oy＝中心（％） */
+    zoom(s, { d = 0.35, ox = 50, oy = 55 } = {}) {
+      const cur = ov.zoom ? ov.zoom.s0 + (ov.zoom.s1 - ov.zoom.s0) * Math.min(1, (t - ov.zoom.t) / ov.zoom.d) : 1;
+      ov.zoom = { s0: cur, s1: s, t, d, ox, oy };
+    },
+    /** 映像の明るさ（停電で暗い場面を見やすくする。1＝そのまま） */
+    exposure(v = 1) { ov.exp = v; },
+    /** 映像の揺れ（ぶつかった・倒れた瞬間） */
+    shake(amp = 14, d = 0.5) { ov.shake = { amp, d, t }; },
+    /** 最後：今日のポイント（sec 秒）→ 講義・研修の案内（sec2 秒） */
+    async outro(sec = 3.2, sec2 = 4.6) { // 今日のポイント・講義の案内を、声で読み切れる長さ（1秒6〜7字）に
+      D.speed(null); D.stamp(null); D.cap("", { sfx: false });
+      ov.pt = { t };
+      cues.push({ t: +t.toFixed(2), type: "今日のポイント", text: `${plain(ep.lesson)}／${plain(ep.tip)}` });
+      D.sfx("whoosh");
+      await D.hold(sec);
+      ov.cta = { t };
+      cues.push({ t: +t.toFixed(2), type: "講義・研修の案内", text: "体験して気づく、防災と安全の講義（養成校の講義・職員研修・学校や地域の体験授業）／ご依頼・ご相談はプロフィールから" });
+      D.sfx("pop");
+      await D.hold(sec2);
+    },
     /** BGM を流す／止める（区間ごとに曲の頭から、フェードつき） */
     bgm(on) {
       const last = bgmSeg[bgmSeg.length - 1];
       if (on && !(last && last.end === null)) bgmSeg.push({ start: t, end: null });
       if (!on && last && last.end === null) last.end = t;
     },
-    /** 本編に入れずに進める（on=true）。フックの素材の下見に使う */
+    /** 本編に入れずに進める（on=true）。フックの素材の下見・ジャンプカットに使う */
     offscreen(on) { off = !!on; },
+    /** ジャンプカット：fn の間は本編に入れず、戻るときに白く光らせる（早送りの代わり。途中の移動を見せない） */
+    async cut(fn) {
+      off = true;
+      await fn();
+      off = false;
+      ov.flash = { t };
+      D.sfx("swish");
+      cues.push({ t: +t.toFixed(2), type: "カット", text: "（ジャンプカット）" });
+    },
     /** ここからフックの素材（ゲーム画面だけ）を撮りはじめる（撮っている途中なら何もしない） */
     hookArm() { if (!hookWin && !arm) { arm = true; ring = []; } },
     /** 直前の HOOK_LEN 秒を、冒頭のフックに使う。trim：最後の何秒かを除く
@@ -222,7 +281,7 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
   const total = t;
   // ---- 冒頭のフック（3秒）：撮っておいたゲーム画面に、大きな一言と問いかけを重ねて描く ----
   // おとな編の映像は、対策する前（子ども編）の危険。画面の左下に「対策なしだと…」と出す
-  const H = ep.hookMain && hookWin ? { chip: ep.hookChip, main: ep.hookMain, q: ep.hookQ, qT: HOOK_Q, tag: ep.hookTag, ok: !!ep.measure, label: ep.measure ? "対策なしだと…" : "" } : null;
+  const H = ep.hookMain && hookWin ? { chip: ep.hookChip, main: ep.hookMain, q: ep.hookQ, qT: HOOK_Q, ok: !!ep.measure, label: ep.measure ? "対策なしだと…" : "" } : null;
   const lead = H ? HOOK_LEN : 0;
   const hookFile = out.replace(/\.mp4$/, ".hook.mp4");
   const hookSfx = ai / fps + 1.0; // フックの効果音は、本編のあとの空いた時刻に鳴らして切り出す
@@ -267,9 +326,14 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
   const ins = ["-i", silent, "-i", wav, "-i", bgmWav];
   if (H) ins.push("-i", hookFile, "-i", wav, "-i", wav);
   const fc = [];
-  const a0 = (mainI0 ?? 0) / fps;
-  // 本編の音（おとな編は、下見のぶんを飛ばす）
-  fc.push(`[1:a]atrim=${a0.toFixed(4)}:${(a0 + total).toFixed(4)},asetpts=PTS-STARTPTS[mn]`);
+  // 本編の音：本編に入れたコマの区間だけをつなぐ（おとな編の下見・ジャンプカットで飛ばしたところは入れない）
+  const mainAudio = (inp, label) => {
+    if (!segs.length) return [`anullsrc=r=48000:cl=stereo,atrim=0:${total.toFixed(4)}[${label}]`];
+    const f = segs.map((g, i) => `[${inp}:a]atrim=${(g.s / fps).toFixed(4)}:${(g.e / fps).toFixed(4)},asetpts=PTS-STARTPTS${segs.length > 1 ? ",afade=t=in:d=0.01" : ""}[${label}${i}]`);
+    f.push(`${segs.map((g, i) => `[${label}${i}]`).join("")}concat=n=${segs.length}:v=0:a=1[${label}]`);
+    return f;
+  };
+  fc.push(...mainAudio(1, "mn"));
   // BGM：区間ごとに曲の頭から。効果音より控えめに
   const bl = [];
   bgmSeg.forEach((g, i) => {
@@ -296,6 +360,24 @@ export async function record(ep, { out, fps = 30, scale = 1.5, draft = false } =
       "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-t", full.toFixed(3), "-movflags", "+faststart", out], { stdio: "inherit" });
     p.on("close", (c) => (c === 0 ? res() : rej(new Error(`ffmpeg ${c}`))));
   });
+  // BGM なしの版（効果音だけ）：あとで講師の声やアプリの音楽を重ねる用。映像は上の書き出しをそのまま使う
+  if (!draft) {
+    const nb = out.replace(/\.mp4$/, "-nobgm.mp4");
+    const ins2 = ["-i", out, "-i", wav];
+    const fc2 = [...mainAudio(1, "mn")];
+    if (H) {
+      ins2.push("-i", wav, "-i", wav);
+      fc2.push(`[2:a]atrim=${(hookWin[0] / fps).toFixed(4)}:${(hookWin[1] / fps).toFixed(4)},asetpts=PTS-STARTPTS[h1]`);
+      fc2.push(`[3:a]atrim=${hookSfx.toFixed(4)}:${(hookSfx + HOOK_LEN).toFixed(4)},asetpts=PTS-STARTPTS[h2]`);
+      fc2.push(`[h1][h2]amix=inputs=2:normalize=0:duration=first[ha]`, `[ha][mn]concat=n=2:v=0:a=1[a0]`);
+    } else fc2.push(`[mn]anull[a0]`);
+    fc2.push(`[a0]loudnorm=I=-20:TP=-2:LRA=11[a]`); // 声を重ねる余裕を残して、少し小さめに
+    await new Promise((res, rej) => {
+      const p = spawn("ffmpeg", ["-y", "-loglevel", "error", ...ins2, "-filter_complex", fc2.join(";"), "-map", "0:v", "-map", "[a]",
+        "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-t", full.toFixed(3), "-movflags", "+faststart", nb], { stdio: "inherit" });
+      p.on("close", (c) => (c === 0 ? res() : rej(new Error(`ffmpeg ${c}`))));
+    });
+  }
   if (!process.env.SHORTS_KEEP) { // SHORTS_KEEP=1 で途中のファイル（映像だけ・音・フック）を残す（調べるとき用）
     fs.unlinkSync(silent);
     fs.unlinkSync(wav);

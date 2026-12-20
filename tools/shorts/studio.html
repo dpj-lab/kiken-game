@@ -5,314 +5,338 @@
 <title>切り抜き動画スタジオ（録画用）</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&family=Noto+Serif+JP:wght@600;700;900&display=block">
 <style>
-/* 会社のベースデザイン（ロゴ・名刺データ）に合わせる
-   ディープネイビー × セージグリーン × 方眼のライトグリッド、社名はセリフ体 */
+/* 防災講師（DISASTER PREP JAPAN｜実践防災・あんしんラボ）の発信用の縦型ショート。
+   ゲームの宣伝ではなく「防災士が解説する」動画に見せる：
+   - 映像は縦いっぱい（9:16）。ゲームの画面表示（HUD・カード）は出さない
+   - 上：ブランドと「防災士が解説」・固定タイトル（シリーズ名＋この回の内容）・NG/OK の札
+   - 中ほど：字幕（あとで録る講師の声の台本と同じ文）。Instagram・YouTube の右のボタンと下の説明欄にかからない位置
+   - 最後：今日のポイント（保存のお願い）→ 講義・研修の案内
+   色は会社のベースデザイン（ディープネイビー × セージグリーン × 方眼）に合わせる */
 :root {
   --navy: #0D2139; --navy-deep: #081A2C; --navy-2: #13294A;
   --sage: #6F897C; --sage-d: #4F6E61; --sage-l: #A8C4B7; --sage-xl: #D3E3DB;
-  --mint: #F0F9F8; --ink: #0D2139; --ink-2: #4C5D5A;
-  --red: #C8473B; --red-l: #FF8676; --ok: #8FD3B4;
+  --mint: #F0F9F8; --ink: #0D2139;
+  --red: #D9473A; --red-l: #FF8676; --ok: #8FD3B4; --yel: #FFD95A;
   --sans: "Noto Sans JP", system-ui, sans-serif;
   --serif: "Noto Serif JP", "Hiragino Mincho ProN", serif;
   --grid-dark: linear-gradient(rgba(168,196,183,0.075) 1px, transparent 1px) 0 0 / 36px 36px,
                linear-gradient(90deg, rgba(168,196,183,0.075) 1px, transparent 1px) 0 0 / 36px 36px;
-  --grid-light: linear-gradient(rgba(13,33,57,0.055) 1px, transparent 1px) 0 0 / 30px 30px,
-                linear-gradient(90deg, rgba(13,33,57,0.055) 1px, transparent 1px) 0 0 / 30px 30px;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 720px; height: 1280px; overflow: hidden; background: var(--navy-deep); font-family: var(--sans); color: #fff; }
+html, body { width: 720px; height: 1280px; overflow: hidden; background: #000; font-family: var(--sans); color: #fff; }
 body { position: relative; }
 img { display: block; }
+svg { flex-shrink: 0; }
 
-/* ---- 上：会社名と回のタイトル（名刺の裏面：ディープネイビー＋方眼） ---- */
-.head { position: absolute; left: 0; right: 0; top: 0; height: 236px; padding: 24px 36px 0; background: var(--grid-dark), var(--navy-deep); }
-.brand { display: flex; align-items: center; gap: 14px; }
-.brand img { width: 50px; height: 56px; object-fit: contain; }
-.brand .wm { font-family: var(--serif); font-size: 22px; font-weight: 700; letter-spacing: 0.06em; color: #F2F7F6; line-height: 1.15; }
-.brand .wm small { display: block; font-family: var(--sans); font-size: 14px; font-weight: 500; color: var(--sage-l); letter-spacing: 0.12em; margin-top: 3px; }
-.ep { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
-.ep .no { font-family: var(--serif); font-size: 18px; font-weight: 900; color: var(--navy-deep); background: var(--sage-l); padding: 2px 12px; border-radius: 6px; letter-spacing: 0.04em; }
-.ep .series { font-size: 17px; font-weight: 700; color: var(--sage-l); letter-spacing: 0.04em; }
-.title { margin-top: 8px; font-family: var(--serif); font-size: 46px; font-weight: 900; line-height: 1.22; letter-spacing: 0.02em; color: #fff; }
-.title em { font-style: normal; color: #fff; background: linear-gradient(transparent 66%, rgba(111,137,124,0.75) 66%); padding: 0 2px; }
+/* ---- 映像（縦いっぱい）。寄り（パンチイン）と揺れは #cam に transform をかける ---- */
+.cam { position: absolute; inset: 0; overflow: hidden; transform-origin: 50% 55%; }
+.cam iframe { width: 720px; height: 1280px; border: 0; display: block; }
+/* 文字を読みやすくする影（上：タイトル、中ほど：字幕、下：アプリの説明欄） */
+.shade { position: absolute; left: 0; right: 0; pointer-events: none; }
+.shade.top { top: 0; height: 420px; background: linear-gradient(rgba(8,26,44,0.78), rgba(8,26,44,0.5) 55%, rgba(8,26,44,0)); }
+.shade.mid { top: 600px; height: 380px; background: radial-gradient(70% 50% at 50% 50%, rgba(8,26,44,0.42), rgba(8,26,44,0)); }
+.shade.bot { bottom: 0; height: 300px; background: linear-gradient(rgba(8,26,44,0), rgba(8,26,44,0.45)); }
 
-/* ---- 中：ゲーム画面（上下にセージの細線） ---- */
-.screen { position: absolute; left: 0; top: 236px; width: 720px; height: 640px; overflow: hidden; background: #000;
-  border-top: 3px solid var(--sage); border-bottom: 3px solid var(--sage); }
-.screen iframe { width: 720px; height: 634px; border: 0; display: block; }
+/* ---- 上：ブランド（いつも出す）。Instagram の「リール」の文字・カメラの下 ---- */
+.brandbar { position: absolute; left: 34px; top: 92px; display: flex; align-items: center; gap: 12px; z-index: 6; }
+.brandbar img { width: 34px; height: 38px; object-fit: contain; }
+.brandbar .wm { font-family: var(--serif); font-size: 21px; font-weight: 700; letter-spacing: 0.06em; color: #F2F7F6; text-shadow: 0 2px 8px rgba(0,0,0,0.45); }
+.brandbar .pro { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 9px; border-radius: 999px; background: var(--sage-d);
+  font-size: 17px; font-weight: 900; letter-spacing: 0.06em; color: #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+.brandbar .pro svg { width: 19px; height: 19px; }
 
-/* 早送り・スローの表示 */
-.speed { position: absolute; left: 18px; bottom: 18px; display: none; align-items: center; gap: 8px; padding: 7px 14px 7px 12px;
-  border-radius: 8px; background: rgba(8,26,44,0.8); border: 1.5px solid rgba(168,196,183,0.55); font-size: 20px; font-weight: 900; letter-spacing: 0.08em; color: var(--sage-xl); }
-.speed.on { display: flex; }
-.speed svg { width: 30px; height: 20px; }
+/* ---- 固定タイトル（シリーズ名＋この回の内容） ---- */
+.ttl { position: absolute; left: 34px; right: 34px; top: 150px; display: flex; flex-direction: column; align-items: center; text-align: center; z-index: 3; }
+.ttl .k { display: inline-flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px 0 6px; border-radius: 10px; background: rgba(8,26,44,0.82);
+  border: 1.5px solid rgba(168,196,183,0.5); font-size: 21px; font-weight: 700; letter-spacing: 0.05em; color: var(--sage-xl); }
+.ttl .k b { height: 30px; min-width: 44px; padding: 0 8px; border-radius: 7px; background: var(--sage-l); color: var(--navy-deep); font-family: var(--serif); font-size: 19px; font-weight: 900;
+  display: inline-flex; align-items: center; justify-content: center; }
+.ttl .m { margin-top: 12px; max-width: 100%; font-size: 52px; font-weight: 900; line-height: 1.2; letter-spacing: 0.01em; color: #fff; white-space: nowrap;
+  -webkit-text-stroke: 11px var(--navy-deep); paint-order: stroke fill; }
+.ttl .m .line { display: block; }
+.ttl .m em { font-style: normal; color: var(--yel); }
 
-/* スタンプ（よーい・スタート！・ミス！・クリア！） */
-.stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none;
-  font-weight: 900; white-space: nowrap; text-align: center; transition: none; }
-.stamp.on { opacity: 1; }
-.stamp .big { display: block; font-size: 112px; line-height: 1; letter-spacing: 0.02em; -webkit-text-stroke: 11px var(--navy-deep); paint-order: stroke fill; }
-.stamp .sub { display: inline-block; margin-top: 14px; font-size: 30px; padding: 8px 20px; border-radius: 10px; background: var(--navy-deep); }
-.stamp.ready .big { color: #fff; }
-.stamp.go .big { color: var(--sage-xl); font-size: 128px; }
-.stamp.miss .big { color: #F0614F; }
-.stamp.miss { top: 13%; }
-.stamp.clear .big { color: var(--ok); }
+/* ---- 札：NG / OK / 地震の前・目線・早送り ---- */
+.tags { position: absolute; left: 34px; top: 296px; display: flex; gap: 10px; align-items: center; z-index: 3; }
+.tag { display: none; align-items: center; gap: 8px; height: 46px; padding: 0 16px 0 12px; border-radius: 10px; font-size: 23px; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; }
+.tag.on { display: inline-flex; }
+.tag svg { width: 26px; height: 26px; }
+.badge.ng { background: var(--red); color: #fff; }
+.badge.ok { background: var(--ok); color: var(--navy-deep); }
+.badge.pre { background: var(--sage-xl); color: var(--navy-deep); }
+.eye, .spd { background: rgba(8,26,44,0.78); border: 1.5px solid rgba(211,227,219,0.45); color: var(--sage-xl); font-size: 20px; height: 42px; }
+.spd svg { width: 28px; height: 18px; }
+
+/* ---- 字幕（講師の声の台本と同じ文）。中心を画面の 61% の高さに。右の 88px はアプリのボタンのためにあける ---- */
+.cap { position: absolute; left: 40px; right: 88px; top: 780px; text-align: center; font-weight: 900; line-height: 1.32; letter-spacing: 0.01em; color: #fff;
+  -webkit-text-stroke: 11px var(--navy-deep); paint-order: stroke fill; z-index: 6; transform-origin: 50% 50%; opacity: 0; }
+.cap .line { display: block; white-space: nowrap; }
+.cap em { font-style: normal; color: var(--yel); }
+.cap .red, .cap .grn, .hk-main .red, .hk-main .grn { display: inline-block; padding: 0 10px; margin: 2px 2px; border-radius: 10px; -webkit-text-stroke: 0; line-height: 1.22;
+  box-shadow: 0 0 0 4px var(--navy-deep), 0 6px 16px rgba(0,0,0,0.35); }
+.cap .red, .hk-main .red { background: var(--red); color: #fff; }
+.cap .grn, .hk-main .grn { background: var(--ok); color: var(--navy-deep); }
+
+/* ---- スタンプ（NG の ✕・OK の ◯） ---- */
+.stamp { position: absolute; left: 50%; top: 42%; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; z-index: 4; }
+.stamp svg { width: 230px; height: 230px; filter: drop-shadow(0 8px 22px rgba(0,0,0,0.45)); }
+.stamp .big { margin-top: -12px; font-size: 64px; font-weight: 900; letter-spacing: 0.06em; white-space: nowrap; -webkit-text-stroke: 11px var(--navy-deep); paint-order: stroke fill; }
+.stamp.ng svg { color: #FF5546; }
+.stamp.ng .big { color: #FF7A68; }
+.stamp.ok svg { color: var(--ok); }
+.stamp.ok .big { color: var(--ok); }
+
+/* ジャンプカットのときの白い光 */
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 7; }
 
 /* 注目枠 */
-.focus { position: absolute; border: 6px solid var(--red-l); border-radius: 16px; opacity: 0; pointer-events: none; }
-.focus.on { opacity: 1; }
+.focus { position: absolute; border: 6px solid var(--red-l); border-radius: 16px; opacity: 0; pointer-events: none; z-index: 2; }
 .focus .lb { position: absolute; left: -6px; top: -46px; background: var(--red); color: #fff; font-size: 22px; font-weight: 900; padding: 4px 12px; border-radius: 8px; white-space: nowrap; }
 .focus.ok { border-color: var(--ok); }
 .focus.ok .lb { background: var(--sage-d); }
 
-/* ---- 冒頭3秒のフック：本編のあとで、撮っておいたゲーム画面（字幕・スタンプなし）に重ねて1コマずつ描く ----
-   1コマ目から「大きな一言」が読める（音を消して見る人が多い）。映像は最初の 0.3 秒でズームが戻り（パンチイン）、そのあとゆっくり寄る */
+/* ---- 冒頭3秒のフック：撮っておいた映像（字幕・札なし）に、状況のラベルと大きな一言を重ねる ---- */
 .hook { position: absolute; inset: 0; display: none; overflow: hidden; background: #000; z-index: 5; }
 body.hooking .hook { display: block; }
-.hk-media { position: absolute; inset: 0; transform-origin: 50% 58%; }
-.hk-media img { width: 720px; height: 634px; display: block; }
-.hk-shade { position: absolute; left: 0; right: 0; top: 0; height: 340px; background: linear-gradient(rgba(8,26,44,0.84), rgba(8,26,44,0.6) 52%, rgba(8,26,44,0)); }
-.hk-main { position: absolute; left: 40px; right: 40px; top: 30px; text-align: center; font-weight: 900; line-height: 1.22; letter-spacing: 0.01em; color: #fff;
-  -webkit-text-stroke: 12px var(--navy-deep); paint-order: stroke fill; transform-origin: 50% 20%; }
+body.hooking .ttl, body.hooking .tags { display: none; }
+.hk-media { position: absolute; inset: 0; transform-origin: 50% 55%; }
+.hk-media img { width: 720px; height: 1280px; display: block; }
+.hk-shade { position: absolute; left: 0; right: 0; top: 0; height: 700px; background: linear-gradient(rgba(8,26,44,0.82), rgba(8,26,44,0.55) 60%, rgba(8,26,44,0)); }
+.hk-chip { position: absolute; left: 50%; top: 176px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 10px; height: 56px; padding: 0 22px 0 16px; border-radius: 12px;
+  background: var(--red); color: #fff; font-size: 30px; font-weight: 900; letter-spacing: 0.04em; white-space: nowrap; }
+.hk-chip svg { width: 32px; height: 32px; }
+.hk-chip.ok { background: var(--sage-d); }
+.hk-main { position: absolute; left: 34px; right: 34px; top: 262px; text-align: center; font-weight: 900; line-height: 1.24; letter-spacing: 0.01em; color: #fff;
+  -webkit-text-stroke: 13px var(--navy-deep); paint-order: stroke fill; transform-origin: 50% 30%; }
 .hk-main .line { display: block; white-space: nowrap; }
-.hk-lb { position: absolute; left: 18px; bottom: 18px; padding: 8px 16px; border-radius: 8px; background: rgba(8,26,44,0.82);
+.hk-main em { font-style: normal; color: var(--yel); }
+.hk-lb { position: absolute; left: 34px; top: 560px; padding: 8px 16px; border-radius: 10px; background: rgba(8,26,44,0.82);
   border: 1.5px solid rgba(255,134,118,0.7); font-size: 24px; font-weight: 900; letter-spacing: 0.06em; color: #FFD9D3; }
 .hk-lb:empty { display: none; }
-.hk-main .red { color: #FF7A68; }
-.hk-main em { font-style: normal; color: var(--ok); }
-/* 上の欄：フックのあいだは回のタイトルの代わりに、状況のラベル（子ども編は赤・おとな編は緑） */
-.hk-chip { display: none; margin-top: 12px; align-items: center; gap: 10px; height: 58px; padding: 0 22px 0 16px; border-radius: 10px;
-  background: var(--red); color: #fff; font-size: 33px; font-weight: 900; letter-spacing: 0.04em; width: fit-content; }
-.hk-chip svg { width: 34px; height: 34px; flex-shrink: 0; }
-.hk-chip.ok { background: var(--sage-d); }
-body.hooking .title { display: none; }
-body.hooking .hk-chip { display: inline-flex; }
-body.hooking .talk .cap { font-family: var(--serif); font-size: 50px; line-height: 1.38; }
-body.hooking .bar { display: none; }
-/* フックの素材を撮るとき（ゲーム画面だけ） */
-body.clean #stamp, body.clean #focus, body.clean #speed { visibility: hidden !important; }
+/* フックの素材を撮るとき（映像だけ） */
+body.clean .ov { visibility: hidden !important; }
 
-/* ---- 下：解説テロップ（名刺の表面：ライトグリッド＋左の縦ライン） ---- */
-.talk { position: absolute; left: 0; right: 0; top: 876px; height: 404px; padding: 28px 40px 0 52px; background: var(--grid-light), var(--mint); color: var(--ink); }
-.talk::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: var(--navy); }
-.talk::after { content: ""; position: absolute; left: 18px; top: 0; bottom: 0; width: 5px; background: var(--sage); }
-.who { display: inline-flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 700; color: var(--sage-d); letter-spacing: 0.14em; }
-.who i { width: 22px; height: 2px; background: var(--sage); display: block; }
-.talk.teaser .who { color: var(--red); }
-.talk.teaser .who i { background: var(--red); }
-.talk.teaser .cap { font-family: var(--serif); font-size: 46px; line-height: 1.4; }
-.cap { margin-top: 12px; min-height: 150px; font-size: 41px; font-weight: 900; line-height: 1.45; letter-spacing: 0.01em; color: var(--ink); }
-.cap em { font-style: normal; color: var(--navy); background: linear-gradient(transparent 62%, rgba(111,137,124,0.38) 62%); padding: 0 2px; }
-.cap .red { color: var(--red); }
-.cap .grn { color: var(--sage-d); }
-.cap .line { display: block; }
-.note { position: absolute; left: 52px; right: 40px; bottom: 96px; display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 12px;
-  background: #fff; border: 1px solid rgba(13,33,57,0.1); font-size: 22px; font-weight: 700; color: var(--ink); line-height: 1.45; opacity: 0; }
-.note svg { width: 30px; height: 30px; color: var(--sage-d); }
-.bar { position: absolute; left: 52px; right: 40px; bottom: 54px; height: 5px; border-radius: 3px; background: rgba(13,33,57,0.1); overflow: hidden; }
-.bar i { display: block; height: 100%; width: 0; background: var(--sage); }
-.foot { position: absolute; left: 52px; right: 40px; bottom: 16px; display: flex; justify-content: space-between; align-items: center; font-size: 15px; font-weight: 500; color: var(--ink-2); letter-spacing: 0.04em; }
-.foot .serif { font-family: var(--serif); font-weight: 700; color: var(--navy); letter-spacing: 0.08em; }
+/* ---- 最後：今日のポイント（映像の上にすりガラス）→ 講義・研修の案内 ---- */
+.card { position: absolute; inset: 0; z-index: 8; opacity: 0; pointer-events: none; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 56px; }
+.pt { justify-content: center; background: rgba(8,26,44,0.9); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); padding-bottom: 140px; }
+.kick { display: flex; align-items: center; gap: 14px; font-size: 24px; font-weight: 900; letter-spacing: 0.2em; color: var(--sage-l); }
+.kick::before, .kick::after { content: ""; width: 38px; height: 2px; background: var(--sage); }
+.pt .lesson { margin-top: 22px; font-family: var(--serif); font-size: 56px; font-weight: 900; line-height: 1.38; }
+.pt .lesson em { font-style: normal; color: var(--yel); }
+.pt .tip { margin-top: 34px; width: 100%; padding: 22px 24px; border-radius: 14px; background: rgba(240,249,248,0.08); border: 1.5px solid rgba(168,196,183,0.4); text-align: left; display: flex; gap: 16px; align-items: flex-start; }
+.pt .tip svg { width: 36px; height: 36px; color: var(--sage-l); margin-top: 2px; }
+.pt .tip b { display: block; font-size: 20px; color: var(--sage-l); letter-spacing: 0.12em; }
+.pt .tip span { display: block; margin-top: 6px; font-size: 28px; font-weight: 700; line-height: 1.5; color: #F2F7F6; }
+.pt .tip span em { font-style: normal; color: var(--yel); }
+.pt .save { margin-top: 34px; display: inline-flex; align-items: center; gap: 12px; height: 62px; padding: 0 28px 0 22px; border-radius: 999px; background: var(--mint); color: var(--navy-deep);
+  font-size: 26px; font-weight: 900; letter-spacing: 0.04em; }
+.pt .save svg { width: 30px; height: 30px; }
 
-/* ---- 全面：オープニング（ライトグリッド＋メインロゴ）・エンディング（ネイビー） ---- */
-.full { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-  opacity: 0; pointer-events: none; padding: 0 52px; }
-.full.on { opacity: 1; }
-.op { background: var(--grid-light), var(--mint); color: var(--ink); }
-.op::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 14px; background: var(--navy); }
-.op::after { content: ""; position: absolute; left: 21px; top: 0; bottom: 0; width: 6px; background: var(--sage); }
-.op .logo { width: 400px; height: auto; }
-.op .rule { width: 72px; height: 3px; background: var(--sage); margin: 44px auto 34px; }
-.op .q { font-family: var(--serif); font-size: 54px; font-weight: 900; line-height: 1.38; color: var(--navy); }
-.op .q em { font-style: normal; background: linear-gradient(transparent 64%, rgba(111,137,124,0.4) 64%); }
-.op .tag { margin-top: 24px; font-size: 23px; font-weight: 700; color: var(--sage-d); letter-spacing: 0.12em; }
-
-.ed { background: var(--grid-dark), radial-gradient(110% 70% at 50% 35%, #12294a 0%, #0A1C31 55%, #06121F 100%); }
-.ed .k { font-size: 22px; font-weight: 700; color: var(--sage-l); letter-spacing: 0.2em; display: flex; align-items: center; gap: 14px; }
-.ed .k::before, .ed .k::after { content: ""; width: 34px; height: 1.5px; background: var(--sage); }
-.ed .lesson { margin-top: 20px; font-family: var(--serif); font-size: 48px; font-weight: 900; line-height: 1.42; }
-.ed .lesson em { font-style: normal; color: var(--sage-l); }
-.ed .tip { margin-top: 34px; width: 100%; padding: 22px 26px; border-radius: 12px; background: rgba(240,249,248,0.06); border: 1px solid rgba(168,196,183,0.35); text-align: left; display: flex; gap: 16px; align-items: flex-start; }
-.ed .tip svg { width: 34px; height: 34px; color: var(--sage-l); margin-top: 3px; flex-shrink: 0; }
-.ed .tip span em { font-style: normal; color: var(--sage-l); }
-.ed .tip b { display: block; font-size: 19px; color: var(--sage-l); letter-spacing: 0.12em; }
-.ed .tip span { display: block; margin-top: 6px; font-size: 27px; font-weight: 700; line-height: 1.5; color: #F2F7F6; }
-.ed .next { margin-top: 34px; font-size: 24px; font-weight: 700; color: var(--sage-xl); }
-.ed .next b { color: #fff; }
-.ed .brand2 { position: absolute; bottom: 58px; left: 0; right: 0; display: flex; flex-direction: column; align-items: center; }
-.ed .brand2 .lock { display: flex; align-items: center; gap: 14px; }
-.ed .brand2 img { width: 54px; height: 60px; object-fit: contain; }
-.ed .brand2 .wm { text-align: left; font-family: var(--serif); font-size: 23px; font-weight: 700; letter-spacing: 0.06em; color: #F2F7F6; line-height: 1.2; }
-.ed .brand2 .wm small { display: block; font-family: var(--sans); font-size: 15px; font-weight: 500; color: var(--sage-l); letter-spacing: 0.12em; margin-top: 3px; }
-.ed .play { margin-top: 20px; font-size: 19px; font-weight: 700; color: var(--sage-xl); padding: 8px 20px; border: 1.5px solid rgba(168,196,183,0.5); border-radius: 999px; letter-spacing: 0.06em; }
+.cta { justify-content: center; background: var(--grid-dark), radial-gradient(110% 70% at 50% 35%, #12294a 0%, #0A1C31 55%, #06121F 100%); padding-bottom: 120px; }
+.cta .lock { display: flex; align-items: center; gap: 16px; }
+.cta .lock img { width: 64px; height: 72px; object-fit: contain; }
+.cta .lock .wm { text-align: left; font-family: var(--serif); font-size: 27px; font-weight: 700; letter-spacing: 0.06em; color: #F2F7F6; line-height: 1.2; }
+.cta .lock .wm small { display: block; font-family: var(--sans); font-size: 17px; font-weight: 500; color: var(--sage-l); letter-spacing: 0.12em; margin-top: 4px; }
+.cta .rule { width: 72px; height: 3px; background: var(--sage); margin: 36px auto 30px; }
+.cta .hd { font-family: var(--serif); font-size: 50px; font-weight: 900; line-height: 1.38; }
+.cta .hd em { font-style: normal; color: var(--sage-l); }
+.cta .sub { margin-top: 16px; font-size: 23px; font-weight: 700; line-height: 1.55; color: var(--sage-xl); }
+.cta ul { list-style: none; margin-top: 30px; width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.cta li { display: flex; align-items: center; gap: 14px; padding: 15px 20px; border-radius: 12px; background: rgba(240,249,248,0.07); border: 1px solid rgba(168,196,183,0.32);
+  font-size: 27px; font-weight: 700; text-align: left; color: #F2F7F6; }
+.cta li svg { width: 30px; height: 30px; color: var(--ok); }
+.cta .req { margin-top: 30px; display: inline-flex; align-items: center; gap: 12px; height: 66px; padding: 0 30px 0 24px; border-radius: 999px; background: var(--mint); color: var(--navy-deep);
+  font-size: 27px; font-weight: 900; letter-spacing: 0.03em; }
+.cta .req svg { width: 30px; height: 30px; }
+.cta .fine { margin-top: 18px; font-size: 19px; font-weight: 500; color: var(--sage-l); letter-spacing: 0.06em; }
+.cta .fine b { font-weight: 700; color: #F2F7F6; letter-spacing: 0.04em; }
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-house" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /><path d="M10 19.5v-5h4v5" /></symbol>
   <symbol id="i-ff" viewBox="0 0 36 24"><path d="M3 4l12 8-12 8z" /><path d="M18 4l12 8-12 8z" /></symbol>
   <symbol id="i-slow" viewBox="0 0 36 24"><path d="M6 4v16" /><path d="M12 4l14 8-14 8z" /></symbol>
   <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6" /><path d="M10 21h4" /><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" /></symbol>
   <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.5 2.5 20h19z" /><path d="M12 10v4.5" /><path d="M12 17.2v.3" /></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12" /><path d="M18 6 6 18" /></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" /></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0" /><path d="M12 17.5V21" /></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z" /></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17" /><path d="M8 3v4" /><path d="M16 3v4" /></symbol>
+  <symbol id="i-tool" viewBox="0 0 24 24"><path d="M12 3.5 4 7v5c0 4.4 3.4 7.6 8 8.5 4.6-.9 8-4.1 8-8.5V7z" /><path d="M8.5 12l2.5 2.5 4.5-5" /></symbol>
 </svg>
 
-<div class="head">
-  <div class="brand">
-    <img src="brand/crest-light.png" width="50" height="56" alt="">
-    <span class="wm">DISASTER PREP JAPAN<small>実践防災・あんしんラボ</small></span>
-  </div>
-  <div class="ep"><span class="no" id="ep-no">#1</span><span class="series" id="ep-series">地震からにげろ！ おうち防災RPG</span></div>
-  <div class="title" id="ep-title">タイトル</div>
-  <div class="hk-chip" id="hk-chip"><svg width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use id="hk-chip-ic" href="#i-warn"/></svg><span id="hk-chip-t"></span></div>
+<div class="cam" id="cam"><iframe id="game" title="映像"></iframe></div>
+<div class="ov shade top"></div>
+<div class="ov shade mid"></div>
+<div class="ov shade bot"></div>
+<div class="ov focus" id="focus"><span class="lb" id="focus-lb"></span></div>
+
+<div class="ov brandbar">
+  <img src="brand/crest-light.png" width="34" height="38" alt="">
+  <span class="wm">実践防災・あんしんラボ</span>
+  <span class="pro"><svg width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#i-mic"/></svg>防災士が解説</span>
 </div>
 
-<div class="screen" id="screen">
-  <iframe id="game" title="ゲーム画面"></iframe>
-  <div class="focus" id="focus"><span class="lb" id="focus-lb"></span></div>
-  <div class="speed" id="speed"><svg width="30" height="20" fill="#fff" stroke="none"><use id="speed-ic" href="#i-ff"/></svg><span id="speed-t">早送り</span></div>
-  <div class="stamp" id="stamp"><span class="big" id="stamp-big"></span><span class="sub" id="stamp-sub"></span></div>
-  <div class="hook" id="hook">
-    <div class="hk-media" id="hk-media"><img id="hk-img" width="720" height="634" alt=""></div>
-    <div class="hk-shade"></div>
-    <div class="hk-main" id="hk-main"></div>
-    <div class="hk-lb" id="hk-lb"></div>
-  </div>
+<div class="ov ttl" id="ttl"><span class="k"><b id="ttl-no">#1</b><span id="ttl-k"></span></span><span class="m" id="ttl-m"></span></div>
+<div class="ov tags">
+  <span class="tag badge" id="badge"><svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><use id="badge-ic" href="#i-x"/></svg><span id="badge-t"></span></span>
+  <span class="tag eye" id="eye"><svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-eye"/></svg><span id="eye-t"></span></span>
+  <span class="tag spd" id="speed"><svg width="28" height="18" fill="currentColor" stroke="none"><use id="speed-ic" href="#i-ff"/></svg><span id="speed-t"></span></span>
 </div>
 
-<div class="talk" id="talk">
-  <div class="who"><i></i><span id="who-t">解説</span></div>
-  <div class="cap" id="cap"></div>
-  <div class="note" id="note"><svg width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bulb"/></svg><span id="note-t"></span></div>
-  <div class="bar"><i id="bar"></i></div>
-  <div class="foot"><span class="serif">DISASTER PREP JAPAN</span><span id="foot-r">ブラウザで遊べる3D防災教材</span></div>
+<div class="ov stamp" id="stamp"><svg width="230" height="230" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><use id="stamp-bg" href="#i-x" stroke="#081A2C" stroke-width="5.2"/><use id="stamp-ic" href="#i-x"/></svg><span class="big" id="stamp-big"></span></div>
+
+<div class="hook" id="hook">
+  <div class="hk-media" id="hk-media"><img id="hk-img" width="720" height="1280" alt=""></div>
+  <div class="hk-shade"></div>
+  <div class="hk-chip" id="hk-chip"><svg width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use id="hk-chip-ic" href="#i-warn"/></svg><span id="hk-chip-t"></span></div>
+  <div class="hk-main" id="hk-main"></div>
+  <div class="hk-lb" id="hk-lb"></div>
 </div>
 
-<div class="full op" id="op">
-  <img class="logo" src="brand/logo-full.png" width="400" height="288" alt="DISASTER PREP JAPAN 実践防災・あんしんラボ">
+<div class="ov cap" id="cap"></div>
+<div class="ov flash" id="flash"></div>
+
+<div class="card pt" id="pt">
+  <div class="kick">今日のポイント</div>
+  <div class="lesson" id="pt-lesson"></div>
+  <div class="tip"><svg width="36" height="36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bulb"/></svg><div><b>地震の前にできること</b><span id="pt-tip"></span></div></div>
+  <div class="save"><svg width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#i-save"/></svg>保存して、家族や職場で確認</div>
+</div>
+
+<div class="card cta" id="cta">
+  <div class="lock"><img src="brand/crest-light.png" width="64" height="72" alt=""><span class="wm">実践防災・あんしんラボ<small>DISASTER PREP JAPAN</small></span></div>
   <div class="rule"></div>
-  <div class="q" id="op-q"></div>
-  <div class="tag" id="op-tag"></div>
-</div>
-
-<div class="full ed" id="ed">
-  <div class="k">今回の気づき</div>
-  <div class="lesson" id="ed-lesson"></div>
-  <div class="tip"><svg width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><use href="#i-bulb"/></svg><div><b>地震の前にできること</b><span id="ed-tip"></span></div></div>
-  <div class="next" id="ed-next"></div>
-  <div class="brand2">
-    <div class="lock"><img src="brand/crest-light.png" width="54" height="60" alt=""><span class="wm">DISASTER PREP JAPAN<small>実践防災・あんしんラボ</small></span></div>
-    <span class="play">ブラウザで今すぐ遊べます</span>
-  </div>
+  <div class="hd">体験して気づく、<br><em>防災と安全</em>の講義</div>
+  <div class="sub">この映像のような「子ども目線」の体験から、<br>なぜ危ないか・どう備えるかを学びます</div>
+  <ul>
+    <li><svg width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-check"/></svg>保育・教育の養成校での講義</li>
+    <li><svg width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-check"/></svg>保育所・福祉施設の職員研修</li>
+    <li><svg width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><use href="#i-check"/></svg>学校・PTA・地域での体験授業</li>
+  </ul>
+  <div class="req"><svg width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use href="#i-cal"/></svg>ご依頼・ご相談はプロフィールから</div>
+  <div class="fine">ご相談無料 ・ オンライン対応 ・ 全国から　<b>d-prep.com</b></div>
 </div>
 
 <script>
-/* 録画スクリプト（record.mjs）から1コマごとに呼ぶ API。アニメーションはすべて「動画の時刻 t（秒）」から計算する */
+/* 録画スクリプト（director.mjs）から1コマごとに呼ぶ API。アニメーションはすべて「動画の時刻 t（秒）」から計算する */
 const $ = (id) => document.getElementById(id);
 const md = (s) => String(s)
   .replace(/\*\*(.+?)\*\*/g, "<em>$1</em>")
   .replace(/!!(.+?)!!/g, '<span class="red">$1</span>')
   .replace(/\+\+(.+?)\+\+/g, '<span class="grn">$1</span>');
+const lines = (s) => String(s).split("\n").map((l) => `<span class="line">${md(l)}</span>`).join("");
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const easeOut = (k) => 1 - Math.pow(1 - k, 3);
 const easeBack = (k) => { const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+/** いちばん長い行が枠の幅に収まる大きさにする */
+const fit = (el, max, min) => {
+  let fs = max;
+  el.style.fontSize = fs + "px";
+  while (fs > min && [...el.children].some((c) => c.scrollWidth > el.clientWidth + 1)) el.style.fontSize = (fs -= 2) + "px";
+  return fs;
+};
+const ICON = { ng: "#i-x", ok: "#i-check", pre: "#i-tool" };
 
 window.S = {
   setup(ep) {
-    if (ep.series) $("ep-series").textContent = ep.series;
-    $("ep-no").textContent = ep.no;
-    $("ep-title").innerHTML = md(ep.title);
-    $("op-q").innerHTML = md(ep.hook || "");
-    $("op-tag").textContent = ep.hookTag || "";
-    $("ed-lesson").innerHTML = md(ep.lesson);
-    $("ed-tip").innerHTML = md(ep.tip);
-    $("ed-next").innerHTML = ep.next ? `次回 <b>${md(ep.next)}</b>` : "";
+    $("ttl-no").textContent = ep.no;
+    $("ttl-k").textContent = ep.kicker || "";
+    const m = $("ttl-m");
+    m.innerHTML = lines(ep.title);
+    fit(m, 52, 34);
+    $("pt-lesson").innerHTML = md(ep.lesson);
+    $("pt-tip").innerHTML = md(ep.tip).replace(/(目安 ?[\d,]+円|\d[\d,]*円)/g, '<span style="white-space:nowrap">$1</span>'); // 金額の途中で改行しない
   },
-  /** 冒頭3秒のフックに切りかえる。h = { chip, main, q, qT, tag, ok, label } */
+  /** 冒頭3秒のフックに切りかえる。h = { chip, main, q, qT, ok, label } */
   hook(h) {
     this.hk = h;
     document.body.classList.add("hooking");
-    $("op").style.opacity = 0; $("ed").style.opacity = 0;
     $("hk-chip-t").textContent = h.chip;
     $("hk-chip").classList.toggle("ok", !!h.ok);
     $("hk-chip-ic").setAttribute("href", h.ok ? "#i-bulb" : "#i-warn");
     $("hk-lb").textContent = h.label || "";
-    const lines = (s) => s.split("\n").map((l) => `<span class="line">${md(l)}</span>`).join("");
-    // 大きな一言：いちばん長い行が、左右 40px をあけた幅に収まる大きさにする（最大 68px。Instagram の右側のボタンにかからないように）
     const m = $("hk-main");
     m.innerHTML = lines(h.main);
     m.style.transform = "none";
-    let fs = 68;
-    m.style.fontSize = fs + "px";
-    while (fs > 40 && [...m.children].some((c) => c.scrollWidth > m.clientWidth)) m.style.fontSize = (fs -= 2) + "px";
-    $("talk").classList.add("teaser");
-    $("who-t").textContent = "このあと…";
+    fit(m, 76, 44);
     const cap = $("cap");
     cap.innerHTML = lines(h.q); cap.dataset.src = ""; cap.style.opacity = 0;
-    $("note").style.opacity = 0;
-    $("foot-r").textContent = h.tag || "";
+    fit(cap, 54, 40);
+    for (const id of ["stamp", "focus", "pt", "cta"]) $(id).style.opacity = 0;
   },
-  /** フックの1コマ：src＝撮っておいたゲーム画面（data URL）、t＝フックの中の時刻（秒） */
+  /** フックの1コマ：src＝撮っておいた映像（data URL）、t＝フックの中の時刻（秒） */
   async hookFrame(src, t) {
     const img = $("hk-img");
     if (src) { img.src = src; await img.decode(); }
     const h = this.hk;
-    const z = t < 0.3 ? 1.16 - 0.16 * easeOut(t / 0.3) : 1 + 0.045 * ((t - 0.3) / 2.7);
+    const z = t < 0.3 ? 1.16 - 0.16 * easeOut(t / 0.3) : 1 + 0.05 * ((t - 0.3) / 2.7);
     $("hk-media").style.transform = `scale(${z.toFixed(4)})`;
     // 1コマ目から読める大きさ・濃さで出し、0.18 秒で少し縮んで落ち着く
     const k = easeOut(clamp(t / 0.18));
     $("hk-main").style.transform = `scale(${(1.06 - 0.06 * k).toFixed(4)})`;
-    // 問いかけ：qT 秒で下の欄に出る
+    // 問いかけ：qT 秒で字幕の位置に出る
     const cap = $("cap");
     const ck = easeBack(clamp((t - h.qT) / 0.22));
-    cap.style.transform = `translateY(${(1 - ck) * 18}px)`;
-    cap.style.opacity = t < h.qT ? 0 : clamp((t - h.qT) / 0.12);
+    cap.style.transform = `translateY(-50%) scale(${(0.82 + 0.18 * ck).toFixed(4)})`;
+    cap.style.opacity = t < h.qT ? 0 : clamp((t - h.qT) / 0.1);
   },
-  /** 1コマ分の状態を反映する。f = { t, dur, op, ed, cap, capT, note, stamp, focus, speed } */
+  /** 1コマ分の状態を反映する。f = { t, cap, capT, stamp, focus, speed, badge, eye, zoom, shake, flash, pt, cta } */
   frame(f) {
-    // オープニング：最後の0.35秒でフェードアウト
-    const op = $("op");
-    if (f.op) { const k = clamp((f.op.end - f.t) / 0.35); op.style.opacity = k; op.classList.add("on"); }
-    else { op.style.opacity = 0; }
-    const ed = $("ed");
-    if (f.ed) { const k = easeOut(clamp((f.t - f.ed.start) / 0.4)); ed.style.opacity = k; ed.style.transform = `translateY(${(1 - k) * 30}px)`; }
-    else { ed.style.opacity = 0; }
-    // テロップ：出たときに少し跳ねる
+    // 寄り（パンチイン）と揺れ
+    let s = 1, ox = 50, oy = 55, tx = 0, ty = 0;
+    if (f.zoom) { const k = easeOut(clamp((f.t - f.zoom.t) / f.zoom.d)); s = f.zoom.s0 + (f.zoom.s1 - f.zoom.s0) * k; ox = f.zoom.ox; oy = f.zoom.oy; }
+    if (f.shake) { const a = f.shake.amp * Math.max(0, 1 - (f.t - f.shake.t) / f.shake.d); tx = a * Math.sin(f.t * 71); ty = a * Math.cos(f.t * 53); }
+    const cam = $("cam");
+    cam.style.transformOrigin = `${ox}% ${oy}%`;
+    cam.style.transform = `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) scale(${Math.max(s, 1 + Math.abs(tx) / 300).toFixed(4)})`;
+    cam.style.filter = f.exp && f.exp !== 1 ? `brightness(${f.exp}) contrast(1.06)` : "none";
+    // 字幕：出たときに少し弾む
     const cap = $("cap");
-    const html = f.cap ? f.cap.split("\n").map((l) => `<span class="line">${md(l)}</span>`).join("") : "";
-    if (cap.dataset.src !== html) { cap.innerHTML = html; cap.dataset.src = html; }
-    const ck = f.cap ? easeBack(clamp((f.t - f.capT) / 0.22)) : 1;
-    cap.style.transform = `translateY(${(1 - ck) * 18}px)`;
-    cap.style.opacity = clamp((f.t - f.capT) / 0.12);
-    const note = $("note");
-    if (f.note) { $("note-t").innerHTML = md(f.note.text); note.style.opacity = clamp((f.t - f.note.t) / 0.25); }
-    else note.style.opacity = 0;
-    // スタンプ
+    const html = f.cap ? lines(f.cap) : "";
+    if (cap.dataset.src !== html) { cap.innerHTML = html; cap.dataset.src = html; if (html) fit(cap, 54, 40); }
+    const ck = f.cap ? easeBack(clamp((f.t - f.capT) / 0.2)) : 1;
+    cap.style.transform = `translateY(-50%) scale(${(0.84 + 0.16 * ck).toFixed(4)})`;
+    cap.style.opacity = f.cap ? clamp((f.t - f.capT) / 0.08) : 0;
+    // 札
+    const b = $("badge");
+    b.className = `tag badge ${f.badge ? "on " + f.badge.kind : ""}`;
+    if (f.badge) { $("badge-t").textContent = f.badge.label; $("badge-ic").setAttribute("href", ICON[f.badge.kind] || "#i-x"); }
+    $("eye").classList.toggle("on", !!f.eye);
+    if (f.eye) $("eye-t").textContent = f.eye;
+    $("speed").classList.toggle("on", !!f.speed);
+    if (f.speed) { $("speed-t").textContent = f.speed.label; $("speed-ic").setAttribute("href", f.speed.slow ? "#i-slow" : "#i-ff"); }
+    // スタンプ（NG：✕ / OK：◯）
     const sp = $("stamp");
     if (f.stamp) {
-      sp.className = `stamp on ${f.stamp.kind}`;
+      sp.className = `ov stamp ${f.stamp.kind}`;
+      const ic = f.stamp.kind === "ok" ? "#i-ok" : "#i-x";
+      $("stamp-ic").setAttribute("href", ic); $("stamp-bg").setAttribute("href", ic); // 紺のふちを下に敷く（明るい映像の上でも見える）
       $("stamp-big").textContent = f.stamp.big;
-      $("stamp-sub").textContent = f.stamp.sub || "";
-      $("stamp-sub").style.display = f.stamp.sub ? "" : "none";
-      const k = clamp((f.t - f.stamp.t) / 0.28);
+      const k = clamp((f.t - f.stamp.t) / 0.26);
       const out = f.stamp.end ? clamp((f.stamp.end - f.t) / 0.2) : 1;
-      sp.style.transform = `translate(-50%, -50%) scale(${0.5 + 0.5 * easeBack(k)}) rotate(${f.stamp.kind === "miss" ? -6 : 0}deg)`;
+      sp.style.transform = `translate(-50%, -50%) scale(${(0.45 + 0.55 * easeBack(k)).toFixed(4)}) rotate(${f.stamp.kind === "ng" ? ((1 - k) * -10).toFixed(2) : 0}deg)`;
       sp.style.opacity = Math.min(clamp(k * 3), out);
-    } else { sp.className = "stamp"; sp.style.opacity = 0; }
+    } else { sp.style.opacity = 0; }
     // 注目枠
     const fo = $("focus");
     if (f.focus) {
-      fo.className = `focus on ${f.focus.ok ? "ok" : ""}`;
+      fo.className = `ov focus ${f.focus.ok ? "ok" : ""}`;
       Object.assign(fo.style, { left: f.focus.x + "px", top: f.focus.y + "px", width: f.focus.w + "px", height: f.focus.h + "px" });
       $("focus-lb").textContent = f.focus.label;
       const blink = 0.75 + 0.25 * Math.sin(f.t * 9);
       fo.style.opacity = clamp((f.t - f.focus.t) / 0.2) * blink;
-    } else { fo.className = "focus"; fo.style.opacity = 0; } // インラインの opacity が残ると、消したあとも枠が出たままになる
-    // 早送り・スロー
-    const s = $("speed");
-    s.classList.toggle("on", !!f.speed);
-    if (f.speed) { $("speed-t").textContent = f.speed.label; $("speed-ic").setAttribute("href", f.speed.slow ? "#i-slow" : "#i-ff"); }
-    $("bar").style.width = `${clamp(f.t / f.dur) * 100}%`;
+    } else { fo.style.opacity = 0; } // インラインの opacity が残ると、消したあとも枠が出たままになる
+    $("flash").style.opacity = f.flash ? (0.55 * (1 - clamp((f.t - f.flash.t) / 0.16))).toFixed(3) : 0;
+    // 最後のカード：今日のポイント → 講義・研修の案内
+    const pt = $("pt"), cta = $("cta");
+    if (f.pt) { const k = easeOut(clamp((f.t - f.pt.t) / 0.35)); pt.style.opacity = k; pt.style.transform = `translateY(${((1 - k) * 36).toFixed(1)}px)`; }
+    else pt.style.opacity = 0;
+    if (f.cta) { const k = easeOut(clamp((f.t - f.cta.t) / 0.35)); cta.style.opacity = k; cta.style.transform = `scale(${(1.04 - 0.04 * k).toFixed(4)})`; }
+    else cta.style.opacity = 0;
   },
 };
 </script>
