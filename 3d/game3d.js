@@ -6,15 +6,17 @@
  * Three.js（CDN / ES Modules）・ビルド不要
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TX from "./textures.js?v=20261221";
-import * as SND from "./audio3d.js?v=20261221";
-import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261221";
-import { svg, injectSprite, drawIcon } from "./icons.js?v=20261221";
-import { createPost } from "./post.js?v=20261221";
-import * as OX from "./ouchi/textures.js?v=20261221";
-import { roundedBox, cushionGeo, leafGeo, pleatGeo } from "./ouchi/geom.js?v=20261221";
-import { createRoomCapture, patchEnvMaterial } from "./ouchi/envlight.js?v=20261221";
-import { createSunbeam } from "./ouchi/sunbeam.js?v=20261221";
+import * as TX from "./textures.js?v=20261222";
+import * as SND from "./audio3d.js?v=20261222";
+import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261222";
+import { svg, injectSprite, drawIcon } from "./icons.js?v=20261222";
+import { createPost } from "./post.js?v=20261222";
+import * as OX from "./ouchi/textures.js?v=20261222";
+import { roundedBox, cushionGeo, leafGeo, pleatGeo } from "./ouchi/geom.js?v=20261222";
+import { createRoomCapture, patchEnvMaterial } from "./ouchi/envlight.js?v=20261222";
+import { createSunbeam } from "./ouchi/sunbeam.js?v=20261222";
+// 床の物の判定（全ステージ共通の決まり：真正面からぶつかったときだけ。かすめたら角をまわりこむ）
+import { headOn, slideAround } from "./core/engine.js?v=20261222";
 
 injectSprite();
 
@@ -1828,6 +1830,10 @@ function blockedBy(x, z) {
   return null;
 }
 const walkable = (x, z) => blockedBy(x, z) === null;
+/** その場所をふさいでいる廊下の荷物 [x1, x2, z1, z2, 番号]（なければ null） */
+function boxAt(x, z) {
+  return boxObstacles().find(([x1, x2, z1, z2]) => x > x1 - PR && x < x2 + PR && z > z1 - PR && z < z2 + PR) || null;
+}
 /** 点から箱（の手前）までの距離 */
 function nearestBox(x, z) {
   let best = null;
@@ -2773,7 +2779,8 @@ async function quakeIntro({ quick = false } = {}) {
     const bb = R.boxes[1];
     const b0 = bb.position.clone();
     tween(0.6, (k) => {
-      bb.position.set(b0.x + (-0.42 - b0.x) * k, b0.y - (b0.y - 0.0) * ease.in(k), b0.z + (-1.6 - b0.z) * k);
+      // 箱の中心の高さ（高さ 0.28 の半分）まで落とす。0 まで下げると床に半分沈む
+      bb.position.set(b0.x + (-0.42 - b0.x) * k, b0.y - (b0.y - 0.14) * ease.in(k), b0.z + (-1.6 - b0.z) * k);
       bb.rotation.set(0, 0.08 + 0.5 * k, 0);
     }, ease.linear).then(() => SND.playTap(0.25));
   }
@@ -3773,14 +3780,24 @@ function updateMovement(dt) {
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.04));
   const darkHall = isQuake() && hazardActive("hall");
   for (let i = 0; i < steps; i++) {
-    const bx = blockedBy(player.x + dx / steps, player.z);
+    const px = player.x;
+    const pz = player.z;
+    const bx = blockedBy(px + dx / steps, pz);
     if (!bx) player.x += dx / steps;
-    const bz = blockedBy(player.x, player.z + dz / steps);
+    const bz = blockedBy(player.x, pz + dz / steps);
     if (!bz) player.z += dz / steps;
-    // まっくらな廊下で荷物にぶつかる → 転んでケガ
-    if (darkHall && (bx === "box" || bz === "box")) {
+    if (bx !== "box" && bz !== "box") continue;
+    const o = (bx === "box" && boxAt(px + dx / steps, pz)) || (bz === "box" && boxAt(player.x, pz + dz / steps));
+    if (!o) continue;
+    // まっくらな廊下で、荷物に真正面からぶつかる → 転んでケガ。かすめた・横をすり抜けるときはセーフ
+    if (darkHall && headOn(o, px, pz, dx, dz)) {
       die("hall");
       return;
+    }
+    // 角に引っかかって止まった：角をまわりこむ
+    if (player.x === px && player.z === pz) {
+      const to = slideAround(o, px, pz, dx / steps, dz / steps, blockedBy);
+      if (to) [player.x, player.z] = to;
     }
   }
   const moved = Math.hypot(player.x - x0, player.z - z0);

@@ -9,17 +9,17 @@ import {
   THREE, $, params, SPEED, LQ, IS_TOUCH, LOW_POWER, EYE, createRenderer, renderScaler, precompile,
   ease, tweens, tween, wait, anim, stepTweens, anyMovingTween, fallers, setFallScene, drop, updateFallers,
   shapes, disposeTree, lookAngles, angleDelta, createShaker, ringCanvasTexture, headOn, slideAround, onTop,
-} from "../core/engine.js?v=20261221";
-import { createInput } from "../core/input.js?v=20261221";
-import { createUI, makeFuri, plain, yen, arrowFor, createMinimap } from "../core/ui.js?v=20261221";
-import { recStore, costSummary, renderStory, renderGameOver, renderMeasureList, fmtSec as fmtSecRaw } from "../core/flow.js?v=20261221";
-import { gateOnLoad, tryUnlock } from "../core/lock.js?v=20261221";
-import * as SND from "../audio3d.js?v=20261221";
-import { svg, injectSprite, iconTokens, drawIcon } from "../icons.js?v=20261221";
-import { skyTexture } from "./textures.js?v=20261221";
-import * as TX from "../textures.js?v=20261221";
-import { ITEMS, DUMMY, TIME_LIMIT, TIMEOUT, HAZARDS, TRIPS, MEASURES, STORY } from "./data.js?v=20261221";
-import * as W from "./world.js?v=20261221";
+} from "../core/engine.js?v=20261222";
+import { createInput } from "../core/input.js?v=20261222";
+import { createUI, makeFuri, plain, yen, arrowFor, createMinimap } from "../core/ui.js?v=20261222";
+import { recStore, costSummary, renderStory, renderGameOver, renderMeasureList, fmtSec as fmtSecRaw } from "../core/flow.js?v=20261222";
+import { gateOnLoad, tryUnlock } from "../core/lock.js?v=20261222";
+import * as SND from "../audio3d.js?v=20261222";
+import { svg, injectSprite, iconTokens, drawIcon } from "../icons.js?v=20261222";
+import { skyTexture } from "./textures.js?v=20261222";
+import * as TX from "../textures.js?v=20261222";
+import { ITEMS, DUMMY, TIME_LIMIT, TIMEOUT, HAZARDS, TRIPS, MEASURES, STORY } from "./data.js?v=20261222";
+import * as W from "./world.js?v=20261222";
 
 const STAGE_ID = "tsugakuro";
 injectSprite();
@@ -115,7 +115,7 @@ function buildItems() {
   const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.17, 0.02, 18), std({ color: 0xe8e8e2 }));
   hm.add(brim);
   B(0.3, 0.012, 0.02, std({ color: 0x2f5f9e }), 0, 0.06, 0.13, hm, { cast: false });
-  hm.position.set(ITEM_POS.helmet[0], 0.02, ITEM_POS.helmet[1]);
+  hm.position.set(ITEM_POS.helmet[0], 0.065, ITEM_POS.helmet[1]); // 傾けて置くので、つばのふちが地面に着く高さ
   hm.rotation.set(0.25, 0.6, 0.15);
   scene.add(hm);
   R.helmet = hm;
@@ -826,7 +826,7 @@ async function quakeIntro({ quick = false } = {}) {
     wait(0.3 + Math.random() * 0.8).then(() => tween(0.7, (k) => {
       o.position.lerpVectors(p0, p, k);
       o.rotation.set(r0.x + (r.x - r0.x) * k, r0.y + (r.y - r0.y) * k, r0.z + (r.z - r0.z) * k);
-      if (o === R.aboards[0] && c0) { o.children[0].rotation.x = -1.15 * k; o.children[0].position.y = 0.05 * k; }
+      if (o === R.aboards[0] && c0 && o.userData.fallen) { o.children[0].rotation.x = o.userData.fallen.rx * k; o.children[0].position.y = o.userData.fallen.y * k; }
     }, ease.in).then(() => SND.playThud(0.25)));
   }
   // 電柱が傾き、電線が垂れ下がって火花

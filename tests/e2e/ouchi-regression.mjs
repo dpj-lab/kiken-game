@@ -15,10 +15,10 @@ await page.goto(URL);
 await waitReady(page, 90000);
 R.ok("起動・タイトル表示", (await page.evaluate(() => window.__g3d.state)) === "title", `${Date.now() - t0}ms`);
 const v = await page.evaluate(() => [...document.scripts].map((s) => s.src).filter(Boolean).join(" "));
-R.ok("JS は ?v=20261221 で読み込み", v.includes("game3d.js?v=20261221"), v);
+R.ok("JS は ?v=20261222 で読み込み", v.includes("game3d.js?v=20261222"), v);
 const mods = await page.evaluate(() => performance.getEntriesByType("resource").map((e) => e.name).filter((n) => /\/3d\/([a-z0-9]+\/)?[a-z0-9]+\.js/.test(n)));
 const dup = mods.map((n) => n.replace(/\?.*$/, "")).filter((n, i, a) => a.indexOf(n) !== i);
-R.ok("モジュールの二重読み込みなし・すべて同じ ?v=", dup.length === 0 && mods.every((n) => n.includes("?v=20261221")), mods.map((n) => n.split("/").pop()).join(", "));
+R.ok("モジュールの二重読み込みなし・すべて同じ ?v=", dup.length === 0 && mods.every((n) => n.includes("?v=20261222")), mods.map((n) => n.split("/").pop()).join(", "));
 
 // れんしゅう
 await page.click("#btn-part0");
@@ -55,6 +55,16 @@ R.ok("第1部：玄関の荷物のない側はセーフ（ドアを開けるに�
 await walkTo(page, 0.3, -6.3, { stopOn: ["dead"] });
 await page.waitForSelector("#gameover:not([hidden])", { timeout: 30000 });
 R.ok("第1部：倒れた傘立ての上を通ろうとするとゲームオーバー", (await page.evaluate(() => document.getElementById("gameover").dataset.hazard)) === "door");
+await page.click("#btn-retry");
+await waitState(page, "play", 60000);
+// まっくらな廊下の荷物：かすめる・角に当たるだけならセーフ（角をまわりこむ）、真正面からぶつかるとアウト
+await page.evaluate(() => window.__g3d.teleport(0.05, -2.5));
+side = await walkTo(page, -0.1, -3.6, { stopOn: ["dead"] });
+R.ok("第1部：暗い廊下で荷物の角をかすめてもセーフ（まわりこんで進める）", !!side.reached && (await page.evaluate(() => window.__g3d.state)) === "play", JSON.stringify(side));
+await page.evaluate(() => window.__g3d.teleport(0.38, -2.4));
+await walkTo(page, 0.38, -3.0, { stopOn: ["dead"] });
+await page.waitForSelector("#gameover:not([hidden])", { timeout: 30000 });
+R.ok("第1部：暗い廊下で荷物に真正面からぶつかるとゲームオーバー", (await page.evaluate(() => document.getElementById("gameover").dataset.hazard)) === "hall");
 await page.click("#btn-retry");
 await waitState(page, "play", 60000);
 await page.evaluate(() => window.__g3d.teleport(1.0, 3.0));
