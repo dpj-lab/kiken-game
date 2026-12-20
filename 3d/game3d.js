@@ -16,7 +16,7 @@ import { roundedBox, cushionGeo, leafGeo, pleatGeo } from "./ouchi/geom.js?v=202
 import { createRoomCapture, patchEnvMaterial } from "./ouchi/envlight.js?v=20261222";
 import { createSunbeam } from "./ouchi/sunbeam.js?v=20261222";
 // 床の物の判定（全ステージ共通の決まり：真正面からぶつかったときだけ。かすめたら角をまわりこむ）
-import { headOn, slideAround } from "./core/engine.js?v=20261222";
+import { headOn, slideAround, barelyMoved } from "./core/engine.js?v=20261222";
 
 injectSprite();
 
@@ -3795,7 +3795,7 @@ function updateMovement(dt) {
       return;
     }
     // 角に引っかかって止まった：角をまわりこむ
-    if (player.x === px && player.z === pz) {
+    if (barelyMoved(px, pz, player.x, player.z, dx / steps, dz / steps)) {
       const to = slideAround(o, px, pz, dx / steps, dz / steps, blockedBy);
       if (to) [player.x, player.z] = to;
     }

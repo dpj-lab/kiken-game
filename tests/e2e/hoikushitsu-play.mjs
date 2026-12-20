@@ -237,7 +237,8 @@ for (const [kind, loss, o, msg] of trips) {
 }
 R.ok("つまずき：HUD のつまずき回数", (await page.textContent("#hud-trips")).trim() === "4");
 // 布団のふちをかすめる・角に引っかかる：つまずかずに、すべるように横を通れる
-for (const [name, at, to] of [["ふちをかすめて横へ", [-1.3, -7.2], [0.2, -7.5]], ["角に少し引っかかる（まわりこむ）", [-0.3, -7.0], [-0.3, -8.8]]]) {
+// 角に引っかかる道すじは、パッドの操作のように わずか（2mm）に横へずれた向きで歩く（まっすぐでなくても まわりこめること）
+for (const [name, at, to] of [["ふちをかすめて横へ", [-1.3, -7.2], [0.2, -7.5]], ["角に少し引っかかる（まわりこむ）", [-0.3, -7.0], [-0.302, -8.8]]]) {
   await page.waitForFunction(() => window.__g3d.state === "play", null, { timeout: 15000 }).catch(() => {});
   await g(page, ([x, z]) => { const G = window.__g3d; G.teleport(x, z); G.elapsed = 1; G.R.tripCool = {}; }, at);
   const n0 = await g(page, () => window.__g3d.attempt.trips);
