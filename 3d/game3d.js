@@ -6,15 +6,15 @@
  * Three.js（CDN / ES Modules）・ビルド不要
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TX from "./textures.js?v=20261220";
-import * as SND from "./audio3d.js?v=20261220";
-import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261220";
-import { svg, injectSprite, drawIcon } from "./icons.js?v=20261220";
-import { createPost } from "./post.js?v=20261220";
-import * as OX from "./ouchi/textures.js?v=20261220";
-import { roundedBox, cushionGeo, leafGeo, pleatGeo } from "./ouchi/geom.js?v=20261220";
-import { createRoomCapture, patchEnvMaterial } from "./ouchi/envlight.js?v=20261220";
-import { createSunbeam } from "./ouchi/sunbeam.js?v=20261220";
+import * as TX from "./textures.js?v=20261221";
+import * as SND from "./audio3d.js?v=20261221";
+import { ITEMS, HAZARDS, MEASURES, DUMMY, TIME_LIMIT, TIMEOUT, STORY, furi, plain } from "./hazards3d.js?v=20261221";
+import { svg, injectSprite, drawIcon } from "./icons.js?v=20261221";
+import { createPost } from "./post.js?v=20261221";
+import * as OX from "./ouchi/textures.js?v=20261221";
+import { roundedBox, cushionGeo, leafGeo, pleatGeo } from "./ouchi/geom.js?v=20261221";
+import { createRoomCapture, patchEnvMaterial } from "./ouchi/envlight.js?v=20261221";
+import { createSunbeam } from "./ouchi/sunbeam.js?v=20261221";
 
 injectSprite();
 
@@ -865,7 +865,7 @@ function buildLiving() {
   for (let i = 0; i < SHARDS; i++) {
     const m = new THREE.Mesh(shardGeos[i % shardGeos.length], M.shard);
     m.visible = false;
-    // 窓からリビングの中ほどまで（危険エリア x>-0.75, 0.35<z<2.35）
+    // 窓からリビングの中ほどまで（x -0.42〜2.3、z 0.45〜2.25。アウトはふちから GLASS_IN 内側＝inZone("glass")）
     let tx;
     let tz;
     do {
@@ -2840,16 +2840,34 @@ async function quakeIntro({ quick = false } = {}) {
 /* ---------------------------------------------------------
  * 危険の判定（第1部・第3部）
  * --------------------------------------------------------- */
+/*
+ * 床の危険は「真上を通ろうとしたときだけ」アウトにする（横を通った・足が少しかかっただけならセーフ）。
+ *  ガラス片：散らばっている範囲（x -0.42〜2.3、z 0.45〜2.25。廊下入口わきの壁ぎわを除く）の、ふちから GLASS_IN 内側
+ *  ドアの前：倒れた傘立て・すべってきた収納ケースの床の範囲 [x, z, 幅, 奥行き, 向き(rotation.y)]
+ */
+const GLASS_IN = 0.15;
+const DOOR_PILE = [
+  [0.33, -6.32, 0.9, 0.24, 0], // 倒れた傘立てと傘（x -0.12〜0.78）
+  [0.18, -6.15, 0.42, 0.36, Math.PI / 2 - 0.9], // 収納ケース
+];
+const PILE_MARGIN = 0.05;
+function onBox([px, pz, w, d, r], x, z, m) {
+  const dx = x - px;
+  const dz = z - pz;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return Math.abs(dx * c - dz * s) < w / 2 + m && Math.abs(dx * s + dz * c) < d / 2 + m;
+}
 function inZone(id, x, z) {
   switch (id) {
     case "shelf": return x < -1.0 && z > 1.75 && z < 3.45;
-    // ガラス片：窓からリビング中ほどまで（廊下入口の左わき＝壁ぎわは安全）
-    case "glass": return x > -0.5 && z > 0.35 && z < 2.35 && !(x < 0.15 && z < 0.85);
-    // ガラスと本棚のあいだのせまいすきま〜廊下入口わきの壁ぎわ（ゆっくりなら安全）
-    case "lane": return (x >= -1.0 && x <= -0.5 && z > 0.35 && z < 2.35) || (x > -0.5 && x < 0.15 && z > 0.35 && z < 0.85);
+    // ガラス片の上：窓からリビング中ほどまで（廊下入口の左わき＝壁ぎわは安全）
+    case "glass": return x > -0.42 + GLASS_IN && z > 0.45 + GLASS_IN && z < 2.25 - GLASS_IN && !(x < 0.2 + GLASS_IN && z < 0.95 + GLASS_IN);
+    // ガラスのふち（本棚とのあいだのせまいすきま・廊下入口わきの壁ぎわ・散らばったガラスのきわ）：ゆっくりなら安全
+    case "lane": return x >= -1.0 && z > 0.35 && z < 2.35 && !inZone("glass", x, z);
     case "hall": return z < -1.1 && z > -4.3;
     case "high": return z < -4.6 && z > -5.6;
-    case "door": return z < -6.05;
+    case "door": return DOOR_PILE.some((b) => onBox(b, x, z, PILE_MARGIN));
     default: return false;
   }
 }

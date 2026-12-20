@@ -254,6 +254,63 @@ export function angleDelta(a, b) {
 }
 
 /* ---------------------------------------------------------
+ * 足元の物の判定（「真上を通ろうとしたときだけ」アウト・つまずきにする）
+ *  r は [x1, x2, z1, z2]（物の見た目の範囲。体の半径は足さない）
+ * --------------------------------------------------------- */
+/**
+ * 進もうとする向き（dx, dz）で、物に真正面から乗り越えようとしているか。
+ *  ① 物への向きとのずれが約26°以内で、② そのまま進むと体の中心が物の上を通る（中心から見て、look 以内で物に当たる）ときだけ true。
+ *  かすめる・横をすり抜ける・角のわきを通るときは false
+ */
+export function headOn(r, x, z, dx, dz, minCos = 0.9, look = 0.6) {
+  const vx = Math.max(r[0], Math.min(x, r[1])) - x;
+  const vz = Math.max(r[2], Math.min(z, r[3])) - z;
+  const vl = Math.hypot(vx, vz);
+  if (vl < 1e-6) return true;
+  const ml = Math.hypot(dx, dz);
+  if (ml < 1e-9) return false;
+  if ((vx * dx + vz * dz) / (vl * ml) <= minCos) return false;
+  // 中心から進む向きへの線が、物（長方形）と交わるか
+  const ux = dx / ml;
+  const uz = dz / ml;
+  let t0 = 0;
+  let t1 = look;
+  for (const [p, u, lo, hi] of [[x, ux, r[0], r[1]], [z, uz, r[2], r[3]]]) {
+    if (Math.abs(u) < 1e-9) {
+      if (p < lo || p > hi) return false;
+      continue;
+    }
+    let a = (lo - p) / u;
+    let b = (hi - p) / u;
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a);
+    t1 = Math.min(t1, b);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+/** 物の角にかすめて止まったとき、角をまわりこむ向きの移動量 [tx, tz]（物へ向かう成分を取りのぞく） */
+export function aroundCorner(r, x, z, sx, sz) {
+  let vx = Math.max(r[0], Math.min(x, r[1])) - x;
+  let vz = Math.max(r[2], Math.min(z, r[3])) - z;
+  const vl = Math.hypot(vx, vz);
+  if (vl < 1e-6) return [0, 0];
+  vx /= vl;
+  vz /= vl;
+  const d = sx * vx + sz * vz;
+  if (d <= 0) return [0, 0];
+  return [sx - d * vx, sz - d * vz];
+}
+/** 角にかすめて止まったときに、角をまわりこんだ位置 [x, z]（動けなければ null）。blocked(x, z) は立てないとき true */
+export function slideAround(r, x, z, sx, sz, blocked) {
+  const [tx, tz] = aroundCorner(r, x, z, sx, sz);
+  for (const [a, b] of [[tx, tz], [tx, 0], [0, tz]]) if ((a || b) && !blocked(x + a, z + b)) return [x + a, z + b];
+  return null;
+}
+/** 中心が物の上にあるか（ふちから inset だけ内側）。足が少しかかっただけではアウトにしない */
+export const onTop = (r, x, z, inset = 0) => x > r[0] + inset && x < r[1] - inset && z > r[2] + inset && z < r[3] - inset;
+
+/* ---------------------------------------------------------
  * カメラの揺れ（地震）。shake は 0〜1.2
  * --------------------------------------------------------- */
 export function createShaker() {

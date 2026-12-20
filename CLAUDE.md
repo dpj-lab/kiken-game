@@ -50,7 +50,7 @@
 index.html, app.js, style.css, scene2d.js, data/stages.js   2D版（イラストは scene2d.js のインラインSVG。CSS・JS は ?v= 付き。テストは tests/e2e/kiken2d.mjs）
 README.md          遊び方・仕様の説明（利用者向け）
 tsugakuro.html     通学路編の画面（共通CSS 3d/core/ui.css?v= ＋ ステージ固有のCSSはインライン）
-3d/core/           全ステージ共通：engine.js（描画・トゥイーン・落下物・形状・揺れ）/ input.js（パッド・タップ・キー）/
+3d/core/           全ステージ共通：engine.js（描画・トゥイーン・落下物・形状・揺れ・床の物の判定 headOn / slideAround / onTop）/ input.js（パッド・タップ・キー）/
                    ui.js（toast・guide・ゲージ・ふりがな・ミニマップ・方向ガイド）/ flow.js（記録・費用・カード・結果）/
                    lock.js（合言葉）/ ui.css（3d.html の <style> と同じデザインシステム）
 3d/stages/index.js ステージ一覧・PASSCODE_ENABLED・passHash
@@ -85,7 +85,7 @@ tools/shorts/      切り抜き動画（縦型ショート・全10本：子ど�
 | 世界状態 | `world = { part, measures }`, `has(id)`, `isQuake()`, `isPractice()` | part：0＝れんしゅう / 1＝子ども編 / 2＝おとな編 / 3＝検証ラン |
 | 当たり判定 | `AREAS`（歩ける範囲）, `FURN`（家具）, `blockedBy()`, `walkable()` | 移動は X / Z を別々に判定（壁ずり） |
 | 進行状態 | `state`（title / partintro / intro / play / action / dead / exit / clear / confirm）, `gen`, `elapsed`, `held`, `attempt`, `run` | `gen` は `resetWorld()` のたびに増える。古い async 処理は `if (g !== gen) return` で止める |
-| 事前対策 | `MEASURE_FX[id](animate)`, `MPOINT`, `updateMarkers` | 第2部はアニメ付き、第3部は `animate=false` で即反映。対策済みの場所では案内カード（`#act`）を出さず、✓ のマークは約2秒見せてから消す（片づけた場所に表示が残らないように。進み具合はミニマップと上部の「対策済み n/5」で見せる）。本棚の対策は天井に突っ張る工具不要の転倒防止棒（`R.antiTip`。ユーザー指定。L字金具に戻さない） |
+| 事前対策 | `MEASURE_FX[id](animate)`, `MPOINT`, `updateMarkers` | 第2部はアニメ付き、第3部は `animate=false` で即反映。対策済みの場所では案内カード（`#act`）を出さず、✓ のマークは約2秒見せてから消す（片づけた場所に表示が残らないように。進み具合はミニマップと上部の「対策済み n/5」で見せる。通学路編・保育室編の第2部も同じ）。本棚の対策は天井に突っ張る工具不要の転倒防止棒（`R.antiTip`。ユーザー指定。L字金具に戻さない。保育室編の絵本棚・ロッカーの是正も同じ突っ張り棒で、`R.antiTip`・`R.antiTipPoles`） |
 | 直接タップ | `TAP_RANGE`, `buildTapTargets()`, `addProxy()`, `actionFor()`, `targetDistance()`, `pickTarget()`, `handleTap()`, `updateTapRings()` | 透明なヒットボックスは `proxyMat({visible:false})`。壁による遮へいは `shellCount` で判定 |
 | 世界の再構築 | `resetWorld()` | シーンの子を破棄（`disposeTree`、キャッシュ済みテクスチャは破棄しない）→ 再構築 → 状態リセット |
 | UI | `toast`, `guide`, `layoutVars`（上部UIの実高さを CSS 変数へ）, ミニマップ（`drawMinimap`）, `updateExitDir`, `showHints`, `renderHUD`, `showPlayUI` | ルビ入りの文は `<span>` で包んでから flex に入れる |
@@ -144,7 +144,7 @@ tools/shorts/      切り抜き動画（縦型ショート・全10本：子ど�
   - **公開ファイル（HTML・JS・CSS・アイコン・manifest）を変えたら、最後に `node tools/update-sw.mjs` を実行する。** `sw.js` の保存一覧と VERSION（中身のハッシュ）が更新され、利用者の端末で新しい版に入れ替わる。忘れると `pwa.mjs` が失敗する。
   - Service Worker のキャッシュ方針：HTML はネットワーク優先（4秒で保存版）、`?v=` 付きと Three.js は保存版優先、フォントは保存版＋裏で更新。だから **`?v=` を上げずに JS を変えると、オフライン対応済みの端末には届かない**（今まで以上に `?v=` の更新が必須）。
   - 手元のサーバー（localhost）と自動テスト（webdriver）では、`?sw=1` のときだけ Service Worker を登録する。`?sw=0` で解除と保存内容の削除。
-  - 現在の値は `?v=20261220`（おうち編のグラフィック強化（20261219）の直後の修正で、おうち編・通学路編・保育室編・完全避難チャレンジ編・共通CSS・講師用ガイドのすべてをこの値にそろえた。72時間シミュレーション（`sim/bcp72/`）は別管理）。次に JS / 共通CSS を触るときは、全ファイルの値を新しくそろえること。
+  - 現在の値は `?v=20261221`（おうち編のグラフィック強化（20261219）のあと、第2部の対策済みの表示の修正を全ステージに入れたときの値で、おうち編・通学路編・保育室編・完全避難チャレンジ編・共通CSS・講師用ガイドのすべてをこの値にそろえた。72時間シミュレーション（`sim/bcp72/`）は別管理）。次に JS / 共通CSS を触るときは、全ファイルの値を新しくそろえること。
 - **ふりがな**
   - 画面にON/OFFスイッチを置く（タイトル・各カードの右上、HUDの右上）。**初期値は OFF** で、`html:not(.furi-on) rt, rp { display: none !important }` で確実に隠す。設定は localStorage の `kiken3d-furi` に保存する。
   - ON のときは本文の行間を 2.05（`--lh`）にして、ルビが上下の行に触れないようにする（必要なら見出し直下に余白を足す）。
@@ -186,6 +186,11 @@ tools/shorts/      切り抜き動画（縦型ショート・全10本：子ど�
 - **同時操作**：移動パッド（左手）と見回しのドラッグ（右手）を pointerId ごとに独立して管理する。パッドは `setPointerCapture` を使い、指が枠の外に出ても離すまで移動を続ける。入力はなめらかに追従させる（`moveVec`）。
 - **壁ずり**：衝突は X / Z を別々に判定し、細かく分けて動かす（すり抜け防止）。
 - **約2秒の動作（拾う・どかす）**：1タップで進む円ゲージにする（長押し不要）。移動の操作をすると中止し、「動いたので中止しました」と表示する。ゲージの間も残り時間は減る。
+- **床に落ちている物の判定（ユーザー指定・全ステージ）**：アウト・つまずきは「物の真上を通ろうとしたときだけ」。横を通る・ふちをかすめるのはセーフにする（避けているのに進めない・アウトになる、をなくす）。
+  - ガラス片・こぼれた液体・段差・床の小物：体の中心が見た目の範囲の、ふちから内側（段差 12cm・ガラス 15cm）に入ったときだけ（`onTop`。おうち編は `inZone("glass")`、完全避難は `deepIn`）。判定の範囲は見た目（破片・水たまり・荷物）に合わせる。見た目より広い長方形で判定しない。
+  - 倒れた物（`TRIP_OBST`・hinan の `trips`）：当たり判定は固いまま、真正面から入るとき（`headOn`。ずれ約26°以内）だけつまずく。かすめたら壁ずり、角で止まったら `slideAround` でまわりこむ（`3d/core/engine.js`）。
+  - 崩れた荷物（おうち編 `DOOR_PILE`・保育室編 `EXIT_PILE`）：荷物の床の範囲（向きのある長方形）＋数cmに入ったらアウト。「どかす」が必要な場所は、見た目でも通り抜けられないように置く（保育室編はテストで、すき間をすり抜けられないことを確認している）。
+  - 例外（近づくだけで危険のまま）：火花の出る垂れた電線（`wire`）、上から落ちてくる物、倒れてくる家具・塀・自販機、火・けむり、動くワゴン。
 - **ふりかえる**：画面右下のボタン（キーボードは `R`）で、なめらかに180°向きを変える。
 - **キーボード**：WASD・矢印キー・Q/E（向きを変える）、Enter / Space / F（アクション）。
 - **演出の時間**：時間切れ・余震・煙・心拍の演出は、ゲーム内の経過時間（`elapsed`）に合わせて進める。

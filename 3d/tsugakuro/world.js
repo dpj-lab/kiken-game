@@ -8,8 +8,8 @@
  *   さくら公園（一時避難場所）：x 16〜27、z -29〜-9。入口（x 16.6）を通ればゴール
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TT from "./textures.js?v=20261220";
-import * as TX from "../textures.js?v=20261220";
+import * as TT from "./textures.js?v=20261221";
+import * as TX from "../textures.js?v=20261221";
 
 export const PR = 0.2; // プレイヤーの当たり判定の半径
 export const SPAWN = { x: 0.3, z: 1.6, look: [0.1, 0.95, -6] };
@@ -28,7 +28,7 @@ export const Z = {
   vending: { x1: 4.9, x2: 7.1, z1: -18.0, z2: -15.5 }, // 自動販売機の前
   eaves: { x1: 9.4, x2: 11.6, z1: -21.5, z2: -15.5 }, // 看板・瓦の落下エリア（道幅いっぱい）
 };
-/** 倒れた物（ぶつかると つまずく）。[x1, x2, z1, z2, 種類] */
+/** 倒れた物（真正面から乗り越えようとすると つまずく。かすめる・横を通るのはセーフ）。[x1, x2, z1, z2, 種類] */
 export const TRIP_OBST = [
   [-2.55, -0.35, -2.5, -1.9, "bike"],
   [0.55, 1.45, -2.6, -1.8, "planter"],
@@ -36,7 +36,8 @@ export const TRIP_OBST = [
   [12.6, 13.2, -19.3, -18.7, "aboard"],
   [13.3, 13.9, -21, -20.0, "aboard"],
 ];
-/** 足元の段差（踏むと転ぶ）。中心が入ったら。[x1, x2, z1, z2, 種類] */
+/** 足元の段差（真上を通ると転ぶ）。中心が、ふちから STEP_INSET だけ内側に入ったら。[x1, x2, z1, z2, 種類] */
+export const STEP_INSET = 0.12;
 export const STEP_TRAPS = [
   [-2.55, -1.4, -12.2, -11.2, "drain"],
   [6.8, 7.8, -20.9, -19.3, "step"],

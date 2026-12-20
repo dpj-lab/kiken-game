@@ -144,6 +144,22 @@ for (const [kind, loss, o] of trips) {
   R.ok(`つまずき「${kind}」：ケガではなくタイムロス（−${loss}秒）`, sawTrip && t1.n === t0.n + 1 && lost >= loss - 0.05 && (await state(page)) === "play", `経過+${lost.toFixed(2)}s / 表示「${txt.trim()}」`);
 }
 R.ok("つまずき：HUD のつまずき回数", (await page.textContent("#hud-trips")).trim() === "3");
+// 倒れた自転車のふちをかすめる・角に少し引っかかる：つまずかずに、すべるように横を通れる
+for (const [name, at, to] of [["ふちをかすめて横へ", [-1.5, -1.4], [0.1, -2.9]], ["角に少し引っかかる（まわりこむ）", [-0.2, -1.2], [-0.2, -3.0]]]) {
+  await page.waitForFunction(() => window.__g3d.state === "play", null, { timeout: 15000 }).catch(() => {});
+  await page.evaluate(([x, z]) => { const G = window.__g3d; G.teleport(x, z); G.elapsed = 1; G.R.tripCool = {}; }, at);
+  const n0 = await g(page, () => window.__g3d.attempt.trips);
+  const r = await walkTo(page, ...to, { stopOn: ["trip", "dead"], maxMs: 15000 });
+  R.ok(`つまずき：自転車の${name}のはセーフ`, !!r.reached && (await g(page, () => window.__g3d.attempt.trips)) === n0, JSON.stringify(r));
+}
+// 側溝のフタ：ふちを踏んだだけではつまずかない（真上を通ったときだけ）
+await page.waitForFunction(() => window.__g3d.state === "play", null, { timeout: 15000 }).catch(() => {});
+await page.evaluate(() => { const G = window.__g3d; G.teleport(-1.45, -10.6); G.elapsed = 1; });
+{
+  const n0 = await g(page, () => window.__g3d.attempt.trips);
+  const r = await walkTo(page, -1.45, -12.8, { stopOn: ["trip", "dead"], maxMs: 15000 });
+  R.ok("つまずき：側溝のフタのふち（真上でない）を通るのはセーフ", !!r.reached && (await g(page, () => window.__g3d.attempt.trips)) === n0, JSON.stringify(r));
+}
 
 /* ---------- ルート計測（ロボット操作） ---------- */
 const times = {};
@@ -176,6 +192,7 @@ R.ok("第2部：「子ども目線」ボタンで100cmに切り替え", (await g
 await page.click("#btn-eye");
 const MP = [["hedge", [1.0, -7.2], [3.0, 0.8, -7.0]], ["wall", [-1.0, -5.6], [-2.7, 1.2, -5.6]], ["clutter", [-0.4, -2.0], [-2.0, 0.6, -2.1]], ["wire", [0.7, -11.6], [2.25, 1.75, -11.6]], ["corner", [1.3, -18.0], [2.55, 1.3, -15.6]], ["vending", [6.0, -17.7], [6.0, 1.0, -16.4]], ["eaves", [10.5, -18.5], [10.5, 3.4, -18.5]]];
 let tapped = 0;
+const leftCards = [];
 for (const [id, at, look] of MP) {
   await page.evaluate(([x, z, l]) => { const G = window.__g3d; G.teleport(x, z); G.lookAt(...l); }, [...at, look]);
   await page.waitForTimeout(400);
@@ -195,8 +212,17 @@ for (const [id, at, look] of MP) {
   }
   await page.waitForFunction((m) => window.__g3d.world.measures.has(m), id, { timeout: 8000 }).catch(() => {});
   await waitState(page, "play", 15000);
+  // 対策が終わったら、その場にいても案内カード（「対策済み」の押せないボタン）を出したままにしない
+  await page.waitForTimeout(400);
+  const st = await page.evaluate((m) => ({ act: !document.getElementById("act").hidden, cur: window.__g3d.action && window.__g3d.action.id, btn: document.getElementById("act-btn").textContent.trim() }), id);
+  if ((st.act && st.cur === id) || st.btn.includes("対策済み")) leftCards.push(`${id}:${st.btn}`);
   R.ok(`第2部：対策「${id}」`, await page.evaluate((m) => window.__g3d.world.measures.has(m), id), tapped <= 4 && MP.indexOf(MP.find((m) => m[0] === id)) < 4 ? "直接タップ" : "ボタン");
 }
+R.ok("第2部：対策が終わった場所では案内カードを閉じる", leftCards.length === 0, leftCards.join(", "));
+// 対策済みの ✓ マークは少し見せてから消える
+await page.waitForTimeout(3500);
+const doneMarks = await page.evaluate(() => window.__g3d.markers.filter((m) => m.kind === "measure").map((m) => `${m.id}:${m.sprite.visible ? "表示" : "非表示"}`));
+R.ok("第2部：対策済みの ✓ マークは約2秒で消える", doneMarks.length === 7 && doneMarks.every((t) => t.endsWith(":非表示")), doneMarks.join(", "));
 const cost = await page.textContent("#hud-prep");
 R.ok("第2部：対策済み 7/7・合計3,000円（うち0円対策5件）", cost.includes("7") && cost.includes("3,000") && (await page.textContent("#prep-zero")).trim() === "5", cost.replace(/\s+/g, " "));
 const vis = await g(page, () => { const R2 = window.__g3d.R; return { br: R2.branches.visible, wall: R2.wallTall.scale.y, bike: R2.bike.position.x }; });
@@ -267,9 +293,9 @@ await page.waitForFunction(() => !document.getElementById("gauge").hidden, null,
 R.ok("直接タップ：近いと円ゲージで拾い始める", await page.isVisible("#gauge"));
 // 移動するとゲージ中止
 await page.keyboard.down("w");
-await page.waitForTimeout(500);
+await page.waitForFunction(() => window.__g3d.state !== "action", null, { timeout: 15000 }).catch(() => {}); // 描画が遅くても、動いたと判定されるまで押し続ける
 await page.keyboard.up("w");
-await waitState(page, "play", 5000);
+await waitState(page, "play", 15000);
 R.ok("ゲージ中止：動くと「動いたので中止しました」", (await page.textContent("#toast3d")).includes("中止") && !(await g(page, () => window.__g3d.eq.towel)));
 // ふりかえる
 const y0 = await g(page, () => window.__g3d.player.yaw);

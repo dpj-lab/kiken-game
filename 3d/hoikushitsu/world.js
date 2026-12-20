@@ -10,9 +10,9 @@
  *   園庭（一時避難場所）：非常口の外（x 13.6〜）。非常口を通ればゴール
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as HT from "./textures.js?v=20261220";
-import * as TX from "../textures.js?v=20261220";
-import { grassMaps, skyTexture, sidingMaps, roofMaps, routeArrowTexture } from "../tsugakuro/textures.js?v=20261220";
+import * as HT from "./textures.js?v=20261221";
+import * as TX from "../textures.js?v=20261221";
+import { grassMaps, skyTexture, sidingMaps, roofMaps, routeArrowTexture } from "../tsugakuro/textures.js?v=20261221";
 
 export const PR = 0.2; // プレイヤーの当たり判定の半径
 export const SPAWN = { x: -1.6, z: 4.4, look: [-1.4, 0.85, -4] };
@@ -30,19 +30,64 @@ const T = 0.15; // 壁の厚み
 export const Z = {
   fire: { x1: 0.9, x2: 5, z1: 0.2, z2: 6 }, // 燃えるカーテン・じゅうたん（近づくとやけど）
   shelf: { x1: -5, x2: -2.7, z1: -5.6, z2: -0.6 }, // 倒れる絵本棚・ロッカー
-  spill: { x1: -1.5, x2: 1.5, z1: -3.5, z2: -1.5 }, // 床に飛び散った消毒液・ハサミ
-  glass: { x1: 1.5, x2: 5, z1: -7.8, z2: -0.4 }, // 割れた掃き出し窓のガラス片
+  spill: { x1: -1.5, x2: 1.5, z1: -3.5, z2: -1.5 }, // 床に飛び散った消毒液・ハサミ（注意の範囲。アウトは SPILL の上だけ）
+  glass: { x1: 1.5, x2: 5, z1: -7.8, z2: -0.4 }, // 割れた掃き出し窓のガラス片（ふちから GLASS_INSET 内側に入ったらアウト）
   box: { x1: 3.7, x2: 6.5, z1: -13, z2: -10 }, // 廊下のロッカーから箱が落ちる（廊下の幅いっぱい）
-  exit: { x1: 10.3, x2: 13.6, z1: -13, z2: -10 }, // 非常口の前の荷物（崩れて挟まれる）
+  exit: { x1: 10.3, x2: 13.6, z1: -13, z2: -10 }, // 非常口の前の荷物（注意の範囲。アウトは EXIT_PILE の上・中だけ）
 };
+/** 床の危険は「真上を通ろうとしたときだけ」アウト・つまずき（足が少しかかった・横を通っただけならセーフ） */
+export const GLASS_INSET = 0.15; // ガラス片：中心がふちからこれだけ内側に入ったら
+export const STEP_INSET = 0.12; // 床の小物：同上
+/** 床に飛び散った消毒液：水たまり [x, z, 幅, 奥行き, 向き]（中心の楕円の上）・転がったボトルとハサミ [x, z, 向き]（近くを踏んだら） */
+export const SPILL = {
+  puddles: [[-0.5, -1.9, 1.2, 0.9, 0.4], [0.7, -3.15, 1.1, 0.8, -0.6], [0.2, -1.8, 0.8, 0.6, 1.3]],
+  bottles: [[-0.6, -1.85, 1.4], [0.9, -3.2, 1.5], [0.3, -1.7, 1.6]],
+  scissors: [[-0.9, -3.1, 0.8], [1.1, -1.75, 2.2], [-0.2, -3.3, -0.4]],
+  puddleR: 0.4, // 水たまりの板の大きさに対する、ぬれている楕円の半径の割合
+  itemR: 0.16,
+};
+/** 非常口の前の荷物：地震の前の置き方 [x, y, z, 幅, 高さ, 奥行き, 色] と、崩れたあと [x, z, 向き]（廊下の幅いっぱいをふさぐ） */
+export const EXIT_BOXES_CALM = [
+  [11.0, 0, -12.55, 0.6, 0.45, 0.5, 0], [11.7, 0, -12.55, 0.6, 0.45, 0.5, 1], [11.35, 0.45, -12.5, 0.55, 0.4, 0.45, 2],
+  [12.15, 0, -12.4, 0.45, 0.5, 0.5, 1], [10.95, 0.45, -12.55, 0.45, 0.35, 0.4, 2], [11.75, 0.45, -12.45, 0.5, 0.35, 0.45, 0],
+];
+export const EXIT_BOXES_FALLEN = [[10.9, -12.45, 0.3], [11.75, -11.85, -0.5], [10.85, -10.55, 0.9], [12.3, -10.65, 0.2], [11.95, -12.45, -0.3], [12.6, -11.7, 1.1]];
+export const EXIT_STROLLER_FALLEN = [11.05, -11.45, 1.45]; // お散歩カー（横倒しで廊下をふさぐ）
+/** 崩れた荷物の床の範囲 [x, z, 幅, 奥行き, 向き]。中心が PILE_MARGIN 以内に入ったら（乗り越える・押し通る）アウト */
+export const EXIT_PILE = [
+  ...EXIT_BOXES_FALLEN.map(([x, z, r], i) => [x, z, EXIT_BOXES_CALM[i][3], EXIT_BOXES_CALM[i][5], r]),
+  [EXIT_STROLLER_FALLEN[0], EXIT_STROLLER_FALLEN[1], 1.32, 0.76, EXIT_STROLLER_FALLEN[2]],
+];
+export const PILE_MARGIN = 0.1;
+/** 向きのある長方形 [x, z, 幅, 奥行き, 向き(rotation.y)] の上か（m だけ広げて） */
+export function onBox([px, pz, w, d, r], x, z, m = 0) {
+  const dx = x - px;
+  const dz = z - pz;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return Math.abs(dx * c - dz * s) < w / 2 + m && Math.abs(dx * s + dz * c) < d / 2 + m;
+}
+/** 床に飛び散った消毒液・ハサミの上か */
+export function onSpill(x, z) {
+  for (const [px, pz, w, d, r] of SPILL.puddles) {
+    // 板（flat）の向き：rotation (-π/2, 0, r)。ワールドの (dx, dz) → 板の (u, v)
+    const dx = x - px;
+    const dz = z - pz;
+    const u = dx * Math.cos(r) - dz * Math.sin(r);
+    const v = -dx * Math.sin(r) - dz * Math.cos(r);
+    if ((u / (w * SPILL.puddleR)) ** 2 + (v / (d * SPILL.puddleR)) ** 2 < 1) return true;
+  }
+  for (const [px, pz] of [...SPILL.bottles, ...SPILL.scissors]) if (Math.hypot(x - px, z - pz) < SPILL.itemR) return true;
+  return false;
+}
 /** すべるワゴン（第1部・第3部で是正していないとき）：レーン z、x1〜x2 を往復。hw/hd は半分の大きさ */
 export const WAGON = { z: -4.5, x1: -2.15, x2: 1.0, hw: 0.36, hd: 0.26, period: 3.4, park: [1.0, -4.5] };
-/** ぶつかると足を取られる物（ヒモ・布団）。[x1, x2, z1, z2, 種類] */
+/** 足を取られる物（ヒモ・布団）。真正面から乗り越えようとすると つまずく（かすめる・横を通るのはセーフ）。[x1, x2, z1, z2, 種類] */
 export const TRIP_OBST = [
   [-1.6, -0.45, -8.3, -7.6, "futon"],
   [-1.2, -0.5, -9.85, -9.35, "cord"],
 ];
-/** 踏むと転ぶ床の小物（中心が入ったら）。[x1, x2, z1, z2, 種類] */
+/** 踏むと転ぶ床の小物（中心が、ふちから STEP_INSET だけ内側に入ったら）。[x1, x2, z1, z2, 種類] */
 export const STEP_TRAPS = [
   [-3.3, -2.05, 0.55, 1.35, "toys"],
   [-0.9, 0.6, 0.55, 1.25, "books"],
@@ -578,13 +623,31 @@ export function buildWorld(c) {
   // ロッカーの上の荷物（子どもの作品の箱）
   B(0.4, 0.22, 0.5, M.cardboard[0], 0, 1.25, -0.8, lk);
   B(0.4, 0.18, 0.45, M.cardboard[1], 0, 1.25, 0.3, lk);
-  // L字金具（是正後）
-  R.brackets = group();
-  for (const [x, z] of [[-4.55, -2.2], [-4.55, -1.0], [-4.45, -5.1], [-4.45, -3.1]]) {
-    BB(M.metal, -5.0, x + 0.02, x > -4.5 ? 1.25 : 1.55, (x > -4.5 ? 1.25 : 1.55) + 0.02, z - 0.04, z + 0.04, R.brackets);
-    BB(M.metal, -4.99, -4.97, (x > -4.5 ? 1.25 : 1.55), (x > -4.5 ? 1.25 : 1.55) + 0.16, z - 0.04, z + 0.04, R.brackets);
+  // 天井に突っ張る転倒防止棒（是正後）。工具も壁の穴あけもいらない。絵本棚・ロッカーの奥（壁側）に2本ずつ立てる
+  // 壁の薬品棚（z -3.6〜-2.8）と、上に置いた箱・ぬいぐるみをよけた位置。伸びる動きは game.js の MEASURE_FX.shelf
+  R.antiTip = group();
+  R.antiTipPoles = [];
+  {
+    const body = std({ color: 0xd3cdc1, roughness: 0.45 }); // 外筒（アイボリーの樹脂）
+    const inner = std({ color: 0xe9e9e6, roughness: 0.22, metalness: 0.55 }); // 内筒（白い金属）
+    const pad = std({ color: 0x8b8781, roughness: 0.9 }); // 天板・天井に当たる滑り止め
+    const grip = std({ color: 0x9c968c, roughness: 0.6 }); // 回して伸ばすつまみ
+    for (const [z, top] of [[-2.45, 1.55], [-0.75, 1.55], [-5.35, 1.25], [-4.33, 1.25]]) {
+      const len = ROOM_H - top; // 天板から天井まで
+      const lo = len * 0.55; // 外筒の長さ
+      const p = group(-4.87, top, z, R.antiTip);
+      B(0.08, 0.008, 0.08, pad, 0, 0, 0, p, { cast: false });
+      B(0.075, 0.016, 0.075, body, 0, 0.008, 0, p, { cast: false });
+      cyl(0.021, 0.021, lo, body, 0, 0.024, 0, p, 18, { cast: false });
+      const knob = cyl(0.028, 0.028, 0.04, grip, 0, 0.004 + lo, 0, p, 12, { cast: false });
+      const up = group(0, 0, 0, p);
+      cyl(0.0145, 0.0145, len - 0.048 - lo, inner, 0, 0.024 + lo, 0, up, 14, { cast: false });
+      B(0.075, 0.016, 0.075, body, 0, len - 0.024, 0, up, { cast: false });
+      B(0.08, 0.008, 0.08, pad, 0, len - 0.008, 0, up, { cast: false });
+      R.antiTipPoles.push({ p, up, knob });
+    }
   }
-  R.brackets.visible = shelfFixed;
+  R.antiTip.visible = shelfFixed;
   // 角の割れたいす（破損備品）
   R.brokenChair = shelfFixed ? null : kidChair(-3.4, -1.6, 0.5, scene, true);
   if (R.brokenChair) {
@@ -646,16 +709,12 @@ export function buildWorld(c) {
   } else if (!highDone) {
     // 地震で床へ飛び散った（第1部・第3部）
     R.spill = group();
-    flat(M.puddle, -0.5, -1.9, 1.2, 0.9, 0.006, 0.4, R.spill);
-    flat(M.puddle, 0.7, -3.15, 1.1, 0.8, 0.006, -0.6, R.spill);
-    flat(M.puddle, 0.2, -1.8, 0.8, 0.6, 0.007, 1.3, R.spill);
-    for (const [x, z, rx, color] of [[-0.6, -1.85, 1.4, M.white], [0.9, -3.2, 1.5, M.blue], [0.3, -1.7, 1.6, M.white]]) {
-      const b = bottle(R.spill, x, 0.045, z, color);
+    SPILL.puddles.forEach(([x, z, w, d, r], i) => flat(M.puddle, x, z, w, d, 0.006 + (i === 2 ? 0.001 : 0), r, R.spill));
+    SPILL.bottles.forEach(([x, z, rx], i) => {
+      const b = bottle(R.spill, x, 0.045, z, i === 1 ? M.blue : M.white);
       b.rotation.set(rx, Math.random() * 3, 0);
-    }
-    scissors(R.spill, -0.9, 0.005, -3.1, 0.8);
-    scissors(R.spill, 1.1, 0.005, -1.75, 2.2);
-    scissors(R.spill, -0.2, 0.005, -3.3, -0.4);
+    });
+    for (const [x, z, r] of SPILL.scissors) scissors(R.spill, x, 0.005, z, r);
   }
   // 鍵付きの棚の中身（是正後）
   R.cabinetItems = group(0, 0, 0, R.cabinet);
@@ -889,31 +948,23 @@ export function buildWorld(c) {
   R.exitLayout = exitDone ? "none" : quake ? "collapsed" : "calm";
   R.boxList = [];
   {
-    const calm = [
-      [11.0, 0, -12.55, 0.6, 0.45, 0.5, 0], [11.7, 0, -12.55, 0.6, 0.45, 0.5, 1], [11.35, 0.45, -12.5, 0.55, 0.4, 0.45, 2],
-      [12.15, 0, -12.4, 0.45, 0.5, 0.5, 1], [10.95, 0.45, -12.55, 0.45, 0.35, 0.4, 2], [11.75, 0.45, -12.45, 0.5, 0.35, 0.45, 0],
-    ];
-    const collapsed = [
-      [10.9, 0, -12.4, 0.6, 0.45, 0.5, 0, 0.3], [11.4, 0, -11.6, 0.6, 0.45, 0.5, 1, -0.5], [10.8, 0, -11.0, 0.55, 0.4, 0.45, 2, 0.9],
-      [12.2, 0, -11.1, 0.5, 0.5, 0.45, 1, 0.2], [11.9, 0, -12.2, 0.45, 0.35, 0.4, 2, -0.3], [12.6, 0, -11.8, 0.5, 0.35, 0.45, 0, 1.1],
-    ];
-    calm.forEach((b, i) => {
+    EXIT_BOXES_CALM.forEach((b, i) => {
       const m = box(...b);
-      const cp = collapsed[i];
+      const [fx, fz, fr] = EXIT_BOXES_FALLEN[i];
       m.userData.calm = { p: m.position.clone(), r: 0 };
-      m.userData.collapsed = { p: new THREE.Vector3(cp[0], cp[4] / 2, cp[2]), r: cp[7], tilt: (i % 2 ? 0.3 : -0.25) };
+      m.userData.collapsed = { p: new THREE.Vector3(fx, b[4] / 2, fz), r: fr, tilt: (i % 2 ? 0.3 : -0.25) };
       R.boxList.push(m);
     });
     R.stroller.position.set(11.6, 0, -10.75);
     R.stroller.userData.calm = { p: R.stroller.position.clone(), r: 0 };
-    R.stroller.userData.collapsed = { p: new THREE.Vector3(11.5, 0, -11.2), r: 0.5, tilt: 0 };
+    R.stroller.userData.collapsed = { p: new THREE.Vector3(EXIT_STROLLER_FALLEN[0], 0, EXIT_STROLLER_FALLEN[1]), r: EXIT_STROLLER_FALLEN[2], tilt: 0 };
     if (quake) {
       for (const m of [...R.boxList, R.stroller]) {
         const k = m.userData.collapsed;
         m.position.copy(k.p);
         m.rotation.set(0, k.r, k.tilt);
       }
-      R.stroller.rotation.set(0, 0.5, -0.35);
+      R.stroller.rotation.set(0, EXIT_STROLLER_FALLEN[2], -0.35);
     }
     // 「どかす」をしたあとの置き場所（壁ぎわ）
     const side = [[11.95, -12.62], [12.6, -12.62], [13.2, -12.6], [12.3, -12.6], [12.0, -12.62], [12.9, -12.6]];

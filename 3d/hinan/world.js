@@ -11,20 +11,23 @@
  *  AREA 4 学校・体育館：校庭 x -4.4〜4.8, z 2〜-12 ／ 体育館 x ±9, z -12〜-37（受付 SAFE ZONE z -31 から奥）
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TX from "../textures.js?v=20261220";
-import * as TT from "../tsugakuro/textures.js?v=20261220";
-import * as TK from "../hoikushitsu/textures.js?v=20261220";
-import * as TH from "./textures.js?v=20261220";
+import * as TX from "../textures.js?v=20261221";
+import * as TT from "../tsugakuro/textures.js?v=20261221";
+import * as TK from "../hoikushitsu/textures.js?v=20261221";
+import * as TH from "./textures.js?v=20261221";
 
 export const PR = 0.2; // プレイヤーの当たり判定の半径
 export const SPEED = 2.5; // 子ども（走って逃げる）m/秒
+export const STEP_INSET = 0.12; // 足元の段差：足が少しかかっただけではつまずかない
+export const GLASS_INSET = 0.15; // ガラス片：足が少しかかっただけではアウトにしない
 
 /* ---------------------------------------------------------
  * 各エリアの定義（位置・歩ける範囲・家具・つまずき・危険ゾーン・ルート）
  *  areas：歩ける範囲（プレイヤーの中心）[x1, x2, z1, z2]
  *  furn ：動かない障害物 [x1, x2, z1, z2]
- *  trips：ぶつかると つまずく物 [x1, x2, z1, z2, 種類]
- *  steps：踏むと つまずく段差 [x1, x2, z1, z2, 種類]
+ *  trips：真正面から乗り越えようとすると つまずく物 [x1, x2, z1, z2, 種類]（かすめる・横を通るのはセーフ）
+ *  steps：真上を通ると つまずく段差 [x1, x2, z1, z2, 種類]（中心が、ふちから STEP_INSET 内側に入ったら）
+ *  ガラス片（glass1 / glass4）も、中心がふちから GLASS_INSET 内側に入ったときだけアウト
  *  route：安全なルート（方向ガイド・残り距離に使う）
  * --------------------------------------------------------- */
 export const AREA = {

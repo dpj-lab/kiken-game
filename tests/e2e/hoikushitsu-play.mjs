@@ -106,11 +106,11 @@ await waitState(page, "play");
 const deaths = [
   ["fire", { at: [0.4, 2.5], to: [1.6, 2.5] }],
   ["shelf", { at: [-2.3, -3.0], to: [-3.2, -3.0] }],
-  ["spill", { at: [-2.1, -3.2], to: [-1.0, -3.2] }],
-  ["glass", { at: [0.9, -6.5], to: [2.0, -6.5] }],
+  ["spill", { at: [-2.1, -1.9], to: [-0.3, -1.9] }], // 消毒液の水たまりの真上
+  ["glass", { at: [0.9, -6.5], to: [2.4, -6.5] }],
   ["wagon", { at: [-0.6, -3.75], to: [-0.6, -4.5], stay: true }],
   ["box", { at: [3.1, -11.4], to: [5.0, -11.4], danger: true }],
-  ["exit", { at: [9.5, -11.4], to: [11.0, -11.4] }],
+  ["exit", { at: [9.5, -11.4], to: [11.3, -11.4] }],
 ];
 let goTexts = "";
 for (const [id, o] of deaths) {
@@ -130,6 +130,41 @@ for (const [id, o] of deaths) {
   R.ok(`第1部：「${id}」から1タップでリトライ（カードなしで再開）`, (await state(page)) === "play" && !(await page.isVisible("#partintro")));
 }
 R.ok("第1部：ゲームオーバーの文言に「指導検査」「文書指導」が出ない", !NG_WORDS.some((w) => goTexts.includes(w)));
+
+/* 床の危険は「真上を通ろうとしたときだけ」アウト（横を通った・足が少しかかっただけならセーフ） */
+await g(page, () => { const G = window.__g3d; G.teleport(-1.25, -1.0); G.elapsed = 1; });
+let side = await walkTo(page, -1.25, -3.9, { stopOn: ["dead"] });
+R.ok("床の危険：消毒液・ハサミの横（水たまりのきわ）を通ってもセーフ", !!side.reached && (await state(page)) === "play", JSON.stringify(side));
+await g(page, () => { const G = window.__g3d; G.teleport(1.0, -0.47); G.elapsed = 1; });
+side = await walkTo(page, 4.5, -0.47, { stopOn: ["dead"] });
+R.ok("床の危険：割れたガラスのきわ（ふちから15cm未満）を通ってもセーフ", !!side.reached && (await state(page)) === "play", JSON.stringify(side));
+await g(page, () => { const G = window.__g3d; G.teleport(10.35, -11.4); G.elapsed = 1; });
+await page.waitForTimeout(600);
+const pileFront = await g(page, () => ({ st: window.__g3d.state, act: window.__g3d.action && window.__g3d.action.type }));
+R.ok("床の危険：非常口の荷物の手前（触れる直前）はセーフで「どかす」が出る", pileFront.st === "play" && pileFront.act === "clear", JSON.stringify(pileFront));
+// 崩れた荷物は廊下の幅いっぱいをふさいでいる（荷物の上を通らずに非常口へ行けるすき間がない）
+const pileGap = await g(page, () => {
+  const G = window.__g3d;
+  const S = 0.03;
+  const ok = (x, z) => G.walkable(x, z) && !G.inHazard("exit", x, z);
+  const key = (x, z) => `${x.toFixed(2)},${z.toFixed(2)}`;
+  const seen = new Set();
+  const q = [];
+  for (let z = -12.7; z <= -10.3; z += S) if (ok(9.6, z)) { q.push([9.6, z]); seen.add(key(9.6, z)); }
+  while (q.length) {
+    const [x, z] = q.shift();
+    if (x > 13.35) return [x, z];
+    for (const [a, b] of [[S, 0], [-S, 0], [0, S], [0, -S]]) {
+      const nx = x + a;
+      const nz = z + b;
+      if (nx < 9.5 || seen.has(key(nx, nz))) continue;
+      seen.add(key(nx, nz));
+      if (ok(nx, nz)) q.push([nx, nz]);
+    }
+  }
+  return null;
+});
+R.ok("床の危険：崩れた荷物のすき間をすり抜けて非常口へは行けない（どかす必要がある）", pileGap === null, JSON.stringify(pileGap));
 
 /* 自力回避・装備で突破できる確認 */
 await page.evaluate(() => window.__g3d.teleport(-1.45, 0.2));
@@ -201,6 +236,14 @@ for (const [kind, loss, o, msg] of trips) {
   R.ok(`つまずき「${kind}」：ケガではなくタイムロス（−${loss}秒）・「${msg}」`, sawTrip && t1.n === t0.n + 1 && lost >= loss - 0.05 && txt.includes(msg) && (await state(page)) === "play", `経過+${lost.toFixed(2)}s / 表示「${txt.trim()}」`);
 }
 R.ok("つまずき：HUD のつまずき回数", (await page.textContent("#hud-trips")).trim() === "4");
+// 布団のふちをかすめる・角に引っかかる：つまずかずに、すべるように横を通れる
+for (const [name, at, to] of [["ふちをかすめて横へ", [-1.3, -7.2], [0.2, -7.5]], ["角に少し引っかかる（まわりこむ）", [-0.3, -7.0], [-0.3, -8.8]]]) {
+  await page.waitForFunction(() => window.__g3d.state === "play", null, { timeout: 15000 }).catch(() => {});
+  await g(page, ([x, z]) => { const G = window.__g3d; G.teleport(x, z); G.elapsed = 1; G.R.tripCool = {}; }, at);
+  const n0 = await g(page, () => window.__g3d.attempt.trips);
+  const r = await walkTo(page, ...to, { stopOn: ["trip", "dead"], maxMs: 15000 });
+  R.ok(`つまずき：布団の${name}のはセーフ`, !!r.reached && (await g(page, () => window.__g3d.attempt.trips)) === n0, JSON.stringify(r));
+}
 
 /* ---------- ルート計測（ロボット操作） ---------- */
 const times = {};
@@ -251,6 +294,7 @@ const MP = [
   ["toys", [-1.5, 2.0], [-1.5, 0.2, 0.95], 0],
 ];
 let i = 0;
+const leftCards = [];
 for (const [id, at, look, cost] of MP) {
   await page.evaluate(([x, z, l]) => { const G = window.__g3d; G.teleport(x, z); G.lookAt(...l); }, [at[0], at[1], look]);
   await page.waitForFunction((m) => window.__g3d.action && window.__g3d.action.id === m, id, { timeout: 8000 }).catch(() => {});
@@ -272,9 +316,18 @@ for (const [id, at, look, cost] of MP) {
   }
   await page.waitForFunction((m) => window.__g3d.world.measures.has(m), id, { timeout: 8000 }).catch(() => {});
   await waitState(page, "play", 15000);
+  // 是正が終わったら、その場にいても案内カード（「是正済み」の押せないボタン）を出したままにしない
+  await page.waitForTimeout(400);
+  const st = await page.evaluate((m) => ({ act: !document.getElementById("act").hidden, cur: window.__g3d.action && window.__g3d.action.id, btn: document.getElementById("act-btn").textContent.trim() }), id);
+  if ((st.act && st.cur === id) || st.btn.includes("是正済み")) leftCards.push(`${id}:${st.btn}`);
   R.ok(`第2部：是正「${id}」`, await page.evaluate((m) => window.__g3d.world.measures.has(m), id), i % 2 === 0 ? "直接タップ" : "ボタン");
   i++;
 }
+R.ok("第2部：是正が終わった場所では案内カードを閉じる", leftCards.length === 0, leftCards.join(", "));
+// 是正済みの ✓ マークは少し見せてから消える
+await page.waitForTimeout(3500);
+const doneMarks = await page.evaluate(() => window.__g3d.markers.filter((m) => m.kind === "measure").map((m) => `${m.id}:${m.sprite.visible ? "表示" : "非表示"}`));
+R.ok("第2部：是正済みの ✓ マークは約2秒で消える", doneMarks.length === 7 && doneMarks.every((t) => t.endsWith(":非表示")), doneMarks.join(", "));
 const hud1 = (await plainText(page, "#hud-prep")).replace(/\s+/g, "");
 R.ok("第2部：指摘リスク 残り0件・費用 12,500円（0円対策 4/4）", hud1.includes("残り0件") && hud1.includes("12,500") && hud1.includes("4/4"), hud1);
 const vis = await g(page, () => {
@@ -282,7 +335,7 @@ const vis = await g(page, () => {
   return {
     curtain: Q.curtains[0].material === window.__g3d.M.curtainFR && Q.frLabels.visible,
     exit: !Q.exitBoxes.visible && Q.keepClear.visible,
-    shelf: Q.brackets.visible && !Q.brokenChair.visible,
+    shelf: Q.antiTip.visible && Q.antiTipPoles.length === 4 && Q.antiTipPoles.every((t) => Math.abs(t.up.position.y) < 1e-6 && t.p.scale.x > 0.99) && !Q.brokenChair.visible,
     high: Q.cabinetItems.visible && !Q.bottles.visible && Q.cases[0].position.y < 0.1,
     window: Q.film.visible && Q.stoppers.visible && Q.panes[0].material === window.__g3d.M.glassFilm,
     nap: Q.cordShort.visible && !Q.cordLong.visible && !Q.futons.visible && Q.partitionBody.scale.y < 0.6,
@@ -353,12 +406,14 @@ await tapAt(s.x, s.y);
 await page.waitForFunction(() => !document.getElementById("gauge").hidden, null, { timeout: 5000 }).catch(() => {});
 R.ok("直接タップ：近いと円ゲージで拾い始める", await page.isVisible("#gauge"));
 await page.keyboard.down("w");
-await page.waitForTimeout(500);
+await page.waitForFunction(() => window.__g3d.state !== "action", null, { timeout: 15000 }).catch(() => {}); // 描画が遅くても、動いたと判定されるまで押し続ける
 await page.keyboard.up("w");
-await waitState(page, "play", 5000);
+await waitState(page, "play", 15000);
 R.ok("ゲージ中止：動くと「動いたので中止しました」", (await page.textContent("#toast3d")).includes("中止") && !(await g(page, () => window.__g3d.eq.uwabaki)));
 // 壁の向こうの対象は反応しない（廊下から保育室の中の物）
 await page.evaluate(() => { const G = window.__g3d; G.teleport(-2.0, -11.0); G.lookAt(-3.3, 0.4, 2.8); });
+// カメラが廊下へ移るまで待つ（描画が遅いと、0.25秒では前の位置のまま判定してしまう）
+await page.waitForFunction(() => { const c = window.__g3d.camera; c.updateMatrixWorld(); return Math.hypot(c.position.x + 2.0, c.position.z + 11.0) < 0.3; }, null, { timeout: 10000 }).catch(() => {});
 await page.waitForTimeout(250);
 s = await page.evaluate(() => window.__g3d.screenOf("dummy", "dummy"));
 const behind = await page.evaluate(([x, y]) => window.__g3d.pick(x, y), [s.x, s.y]);
