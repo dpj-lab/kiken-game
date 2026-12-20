@@ -8,8 +8,8 @@
  *   さくら公園（一時避難場所）：x 16〜27、z -29〜-9。入口（x 16.6）を通ればゴール
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as TT from "./textures.js?v=20261221";
-import * as TX from "../textures.js?v=20261221";
+import * as TT from "./textures.js?v=20261222";
+import * as TX from "../textures.js?v=20261222";
 
 export const PR = 0.2; // プレイヤーの当たり判定の半径
 export const SPAWN = { x: 0.3, z: 1.6, look: [0.1, 0.95, -6] };
@@ -551,12 +551,15 @@ export function buildWorld(c) {
   const tidy = has("clutter");
   if (quake && !tidy) {
     const a1 = aboard(12.75, -16.9, 0.3, 0);
-    a1.children[0].rotation.x = -1.15; // 倒れかけて道をふさぐ
-    a1.children[0].position.y = 0.05;
+    a1.userData.fallen = { rx: -1.15, y: 0.08 }; // 倒れかけて道をふさぐ（地震の演出もこの姿勢で止まる）
+    a1.children[0].rotation.x = a1.userData.fallen.rx;
+    a1.children[0].position.y = a1.userData.fallen.y;
     const a2 = aboard(13.6, -20.5, -0.6, 1);
     a2.children[0].rotation.z = 0.25;
+    a2.children[0].position.y = 0.068; // 傾いた側の脚が地面に着く高さ（めり込ませない）
     R.noboriA = nobori(12.9, -19.0, 0);
     R.noboriA.rotation.z = 0.32;
+    R.noboriA.position.y = 0.063; // 土台のふちで支えて傾く
     R.noboriB = nobori(13.2, -20.75, 1);
   } else {
     // 地震前（第2部）／片づけ済み（第3部）：店先に寄せてある
@@ -580,15 +583,26 @@ export function buildWorld(c) {
   }
   if (quake && !tidy) {
     // 地震で倒れて車道へはみ出した状態（第1部・第3部で片づけていないとき）
-    R.bike.position.set(-1.45, 0.06, -2.2);
-    R.bike.rotation.set(0, 0.06, Math.PI / 2);
-    R.planter.position.set(1.0, 0, -2.2);
-    R.planter.rotation.set(0, 0.5, Math.PI / 2 - 0.1);
+    // 自転車はハンドルとペダルで支えて横倒し（真横に寝かせるとハンドルが地面にめり込む）
+    R.bike.position.set(-1.45, 0.03, -2.2);
+    R.bike.rotation.set(0, 0.06, 1.33);
+    // プランターは長い辺を下にして横倒し。口から土と草が車道側へこぼれる（傾けてから向きを変える）
+    R.planter.rotation.order = "YXZ";
+    R.planter.rotation.set(Math.PI / 2 - 0.08, 0.5, 0);
+    R.planter.position.set(0.91, 0.15, -2.37);
     for (let i = 0; i < 7; i++) {
       const sh = B(0.12 + Math.random() * 0.1, 0.03, 0.1, M.terracotta, 0.6 + Math.random() * 0.8, 0, -2.6 + Math.random() * 0.8);
       sh.rotation.y = Math.random() * 3;
     }
-    floorPlane(0.55, 1.45, -2.6, -1.8, 0.006, M.soil, 1);
+    // こぼれた土（ふちのやわらかい楕円を重ねる。四角い板だと穴に見える）
+    [[1.12, -2.0, 0.34, 0.2, 0.5], [0.88, -1.97, 0.22, 0.14, 1.2], [1.3, -2.14, 0.18, 0.12, 0.2]].forEach(([x, z, rx, rz, ry], i) => {
+      const spill = new THREE.Mesh(new THREE.CircleGeometry(1, 20), M.soil);
+      spill.rotation.set(-Math.PI / 2, 0, ry);
+      spill.scale.set(rx, rz, 1);
+      spill.position.set(x, 0.006 + i * 0.001, z);
+      spill.receiveShadow = true;
+      scene.add(spill);
+    });
   } else if (quake && tidy) {
     // 片づけ済み：自転車は家の塀に沿って停めてある
     R.bike.position.set(-2.28, 0, -1.5);

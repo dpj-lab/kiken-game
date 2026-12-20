@@ -10,9 +10,9 @@
  *   園庭（一時避難場所）：非常口の外（x 13.6〜）。非常口を通ればゴール
  * ========================================================= */
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
-import * as HT from "./textures.js?v=20261221";
-import * as TX from "../textures.js?v=20261221";
-import { grassMaps, skyTexture, sidingMaps, roofMaps, routeArrowTexture } from "../tsugakuro/textures.js?v=20261221";
+import * as HT from "./textures.js?v=20261222";
+import * as TX from "../textures.js?v=20261222";
+import { grassMaps, skyTexture, sidingMaps, roofMaps, routeArrowTexture } from "../tsugakuro/textures.js?v=20261222";
 
 export const PR = 0.2; // プレイヤーの当たり判定の半径
 export const SPAWN = { x: -1.6, z: 4.4, look: [-1.4, 0.85, -4] };
@@ -952,12 +952,16 @@ export function buildWorld(c) {
       const m = box(...b);
       const [fx, fz, fr] = EXIT_BOXES_FALLEN[i];
       m.userData.calm = { p: m.position.clone(), r: 0 };
-      m.userData.collapsed = { p: new THREE.Vector3(fx, b[4] / 2, fz), r: fr, tilt: (i % 2 ? 0.3 : -0.25) };
+      // 傾いた箱は、下の角が床に着く高さに置く（床にめり込ませない）
+      const tilt = i % 2 ? 0.3 : -0.25;
+      const fy = (b[3] / 2) * Math.abs(Math.sin(tilt)) + (b[4] / 2) * Math.cos(tilt);
+      m.userData.collapsed = { p: new THREE.Vector3(fx, fy, fz), r: fr, tilt };
       R.boxList.push(m);
     });
     R.stroller.position.set(11.6, 0, -10.75);
     R.stroller.userData.calm = { p: R.stroller.position.clone(), r: 0 };
-    R.stroller.userData.collapsed = { p: new THREE.Vector3(EXIT_STROLLER_FALLEN[0], 0, EXIT_STROLLER_FALLEN[1]), r: EXIT_STROLLER_FALLEN[2], tilt: 0 };
+    // 傾いたお散歩カーは、低いほうの車輪が床に着く高さに置く（上げないと片側の車輪が床に沈む）
+    R.stroller.userData.collapsed = { p: new THREE.Vector3(EXIT_STROLLER_FALLEN[0], 0.18, EXIT_STROLLER_FALLEN[1]), r: EXIT_STROLLER_FALLEN[2], tilt: 0 };
     if (quake) {
       for (const m of [...R.boxList, R.stroller]) {
         const k = m.userData.collapsed;

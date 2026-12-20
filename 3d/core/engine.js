@@ -307,6 +307,9 @@ export function slideAround(r, x, z, sx, sz, blocked) {
   for (const [a, b] of [[tx, tz], [tx, 0], [0, tz]]) if ((a || b) && !blocked(x + a, z + b)) return [x + a, z + b];
   return null;
 }
+/** 1歩（sx, sz）ぶん動こうとして、ほとんど進めなかったか（角に引っかかった）。
+ *  パッドの操作はまっすぐにならないので、ごくわずかな横ずれで「進めた」ことにしない */
+export const barelyMoved = (px, pz, x, z, sx, sz) => Math.hypot(x - px, z - pz) < 0.15 * Math.hypot(sx, sz);
 /** 中心が物の上にあるか（ふちから inset だけ内側）。足が少しかかっただけではアウトにしない */
 export const onTop = (r, x, z, inset = 0) => x > r[0] + inset && x < r[1] - inset && z > r[2] + inset && z < r[3] - inset;
 
