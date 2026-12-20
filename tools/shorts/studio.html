@@ -66,6 +66,33 @@ img { display: block; }
 .focus.ok { border-color: var(--ok); }
 .focus.ok .lb { background: var(--sage-d); }
 
+/* ---- 冒頭3秒のフック：本編のあとで、撮っておいたゲーム画面（字幕・スタンプなし）に重ねて1コマずつ描く ----
+   1コマ目から「大きな一言」が読める（音を消して見る人が多い）。映像は最初の 0.3 秒でズームが戻り（パンチイン）、そのあとゆっくり寄る */
+.hook { position: absolute; inset: 0; display: none; overflow: hidden; background: #000; z-index: 5; }
+body.hooking .hook { display: block; }
+.hk-media { position: absolute; inset: 0; transform-origin: 50% 58%; }
+.hk-media img { width: 720px; height: 634px; display: block; }
+.hk-shade { position: absolute; left: 0; right: 0; top: 0; height: 340px; background: linear-gradient(rgba(8,26,44,0.84), rgba(8,26,44,0.6) 52%, rgba(8,26,44,0)); }
+.hk-main { position: absolute; left: 40px; right: 40px; top: 30px; text-align: center; font-weight: 900; line-height: 1.22; letter-spacing: 0.01em; color: #fff;
+  -webkit-text-stroke: 12px var(--navy-deep); paint-order: stroke fill; transform-origin: 50% 20%; }
+.hk-main .line { display: block; white-space: nowrap; }
+.hk-lb { position: absolute; left: 18px; bottom: 18px; padding: 8px 16px; border-radius: 8px; background: rgba(8,26,44,0.82);
+  border: 1.5px solid rgba(255,134,118,0.7); font-size: 24px; font-weight: 900; letter-spacing: 0.06em; color: #FFD9D3; }
+.hk-lb:empty { display: none; }
+.hk-main .red { color: #FF7A68; }
+.hk-main em { font-style: normal; color: var(--ok); }
+/* 上の欄：フックのあいだは回のタイトルの代わりに、状況のラベル（子ども編は赤・おとな編は緑） */
+.hk-chip { display: none; margin-top: 12px; align-items: center; gap: 10px; height: 58px; padding: 0 22px 0 16px; border-radius: 10px;
+  background: var(--red); color: #fff; font-size: 33px; font-weight: 900; letter-spacing: 0.04em; width: fit-content; }
+.hk-chip svg { width: 34px; height: 34px; flex-shrink: 0; }
+.hk-chip.ok { background: var(--sage-d); }
+body.hooking .title { display: none; }
+body.hooking .hk-chip { display: inline-flex; }
+body.hooking .talk .cap { font-family: var(--serif); font-size: 50px; line-height: 1.38; }
+body.hooking .bar { display: none; }
+/* フックの素材を撮るとき（ゲーム画面だけ） */
+body.clean #stamp, body.clean #focus, body.clean #speed { visibility: hidden !important; }
+
 /* ---- 下：解説テロップ（名刺の表面：ライトグリッド＋左の縦ライン） ---- */
 .talk { position: absolute; left: 0; right: 0; top: 876px; height: 404px; padding: 28px 40px 0 52px; background: var(--grid-light), var(--mint); color: var(--ink); }
 .talk::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 12px; background: var(--navy); }
@@ -137,6 +164,7 @@ img { display: block; }
   </div>
   <div class="ep"><span class="no" id="ep-no">#1</span><span class="series" id="ep-series">地震からにげろ！ おうち防災RPG</span></div>
   <div class="title" id="ep-title">タイトル</div>
+  <div class="hk-chip" id="hk-chip"><svg width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><use id="hk-chip-ic" href="#i-warn"/></svg><span id="hk-chip-t"></span></div>
 </div>
 
 <div class="screen" id="screen">
@@ -144,6 +172,12 @@ img { display: block; }
   <div class="focus" id="focus"><span class="lb" id="focus-lb"></span></div>
   <div class="speed" id="speed"><svg width="30" height="20" fill="#fff" stroke="none"><use id="speed-ic" href="#i-ff"/></svg><span id="speed-t">早送り</span></div>
   <div class="stamp" id="stamp"><span class="big" id="stamp-big"></span><span class="sub" id="stamp-sub"></span></div>
+  <div class="hook" id="hook">
+    <div class="hk-media" id="hk-media"><img id="hk-img" width="720" height="634" alt=""></div>
+    <div class="hk-shade"></div>
+    <div class="hk-main" id="hk-main"></div>
+    <div class="hk-lb" id="hk-lb"></div>
+  </div>
 </div>
 
 <div class="talk" id="talk">
@@ -188,20 +222,51 @@ window.S = {
     if (ep.series) $("ep-series").textContent = ep.series;
     $("ep-no").textContent = ep.no;
     $("ep-title").innerHTML = md(ep.title);
-    $("op-q").innerHTML = md(ep.hook);
+    $("op-q").innerHTML = md(ep.hook || "");
     $("op-tag").textContent = ep.hookTag || "";
     $("ed-lesson").innerHTML = md(ep.lesson);
     $("ed-tip").innerHTML = md(ep.tip);
     $("ed-next").innerHTML = ep.next ? `次回 <b>${md(ep.next)}</b>` : "";
   },
-  /** 冒頭の予告（1秒ほど）に重ねる下の欄：「このあと…」＋問いかけ */
-  teaser(hook) {
-    $("talk").classList.add("teaser");
+  /** 冒頭3秒のフックに切りかえる。h = { chip, main, q, qT, tag, ok, label } */
+  hook(h) {
+    this.hk = h;
+    document.body.classList.add("hooking");
     $("op").style.opacity = 0; $("ed").style.opacity = 0;
+    $("hk-chip-t").textContent = h.chip;
+    $("hk-chip").classList.toggle("ok", !!h.ok);
+    $("hk-chip-ic").setAttribute("href", h.ok ? "#i-bulb" : "#i-warn");
+    $("hk-lb").textContent = h.label || "";
+    const lines = (s) => s.split("\n").map((l) => `<span class="line">${md(l)}</span>`).join("");
+    // 大きな一言：いちばん長い行が、左右 40px をあけた幅に収まる大きさにする（最大 68px。Instagram の右側のボタンにかからないように）
+    const m = $("hk-main");
+    m.innerHTML = lines(h.main);
+    m.style.transform = "none";
+    let fs = 68;
+    m.style.fontSize = fs + "px";
+    while (fs > 40 && [...m.children].some((c) => c.scrollWidth > m.clientWidth)) m.style.fontSize = (fs -= 2) + "px";
+    $("talk").classList.add("teaser");
     $("who-t").textContent = "このあと…";
     const cap = $("cap");
-    cap.innerHTML = md(hook); cap.dataset.src = ""; cap.style.transform = "none"; cap.style.opacity = 1;
-    $("note").style.opacity = 0; $("bar").style.width = "0%";
+    cap.innerHTML = lines(h.q); cap.dataset.src = ""; cap.style.opacity = 0;
+    $("note").style.opacity = 0;
+    $("foot-r").textContent = h.tag || "";
+  },
+  /** フックの1コマ：src＝撮っておいたゲーム画面（data URL）、t＝フックの中の時刻（秒） */
+  async hookFrame(src, t) {
+    const img = $("hk-img");
+    if (src) { img.src = src; await img.decode(); }
+    const h = this.hk;
+    const z = t < 0.3 ? 1.16 - 0.16 * easeOut(t / 0.3) : 1 + 0.045 * ((t - 0.3) / 2.7);
+    $("hk-media").style.transform = `scale(${z.toFixed(4)})`;
+    // 1コマ目から読める大きさ・濃さで出し、0.18 秒で少し縮んで落ち着く
+    const k = easeOut(clamp(t / 0.18));
+    $("hk-main").style.transform = `scale(${(1.06 - 0.06 * k).toFixed(4)})`;
+    // 問いかけ：qT 秒で下の欄に出る
+    const cap = $("cap");
+    const ck = easeBack(clamp((t - h.qT) / 0.22));
+    cap.style.transform = `translateY(${(1 - ck) * 18}px)`;
+    cap.style.opacity = t < h.qT ? 0 : clamp((t - h.qT) / 0.12);
   },
   /** 1コマ分の状態を反映する。f = { t, dur, op, ed, cap, capT, note, stamp, focus, speed } */
   frame(f) {

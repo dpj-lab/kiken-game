@@ -1,8 +1,12 @@
 /* =========================================================
  * 切り抜き動画の台本（おうち編・第1部）
- *  1本＝約30秒：オープニング → 地震 → よーい、スタート → ひとつの危険に引っかかる（ミス）
+ *  1本＝約30秒：冒頭3秒のフック → 地震 → よーい、スタート → ひとつの危険に引っかかる（ミス）
  *            → 1タップでやり直し → 正しいよけ方でクリア → 気づき（エンディング）
- *  テロップの記法：**黄色** / !!赤!! / ++緑++ / 改行は \n
+ *  冒頭3秒のフック（Instagram のリールでよく見られる啓発動画の型）：
+ *   - 1コマ目から、危険の瞬間の映像と「大きな一言」（hookMain）。音なしでも伝わる、2行・1行10字前後
+ *   - 上の欄に状況のラベル（hookChip）、1秒で下の欄に問いかけ（hookQ）→ 答えは本編で（続きを見たくなる）
+ *   - 子ども編は本編のミスの直前3秒、おとな編は同じ危険を本編の前に下見で撮って使う（hookDanger）
+ *  テロップの記法：**強調** / !!赤!! / ++緑++ / 改行は \n
  * ========================================================= */
 
 const G = (fn) => fn; // 読みやすさのため（iframe 内で実行する関数）
@@ -22,7 +26,7 @@ const TO_DOOR = [[0.05, -5.8]];
 
 /** 共通：オープニング → 地震 → よーい、スタート */
 async function opening(D, ep) {
-  // 冒頭は予告（ミスの瞬間）→ すぐに地震。会社名は上の欄とエンディングに出す
+  // 冒頭はフック（ミスの直前3秒）→ すぐに地震。会社名は上の欄とエンディングに出す
   await D.call(() => window.__g3d.startPart(1)); // 緊急地震速報
   await D.hold(0.3);
   D.cap(ep.quakeCap || "大きな地震が発生！\n**停電**して、窓ガラスも割れた…");
@@ -37,6 +41,7 @@ async function opening(D, ep) {
   D.sfx("go");
   D.bgm(true);
   await D.call(() => window.__g3d.startPlay());
+  D.hookArm(); // ここからゲーム画面だけを撮っておく（ミスの直前の3秒を冒頭のフックに使う）
   await D.hold(0.7);
   D.stamp(null);
 }
@@ -47,8 +52,8 @@ async function miss(D, { cap, after, hold = 1.6 }) {
   D.bgm(false);
   D.speed("スロー", true);
   await D.until(isOver, { rate: 0.6, max: 6 });
+  D.hookMark(); // ゲームオーバーの画面が出る直前までの3秒を、冒頭のフックに使う
   D.speed(null);
-  D.teaser(0.6, 0.55);
   D.stamp("miss", "ミス！");
   D.sfx("buzzer");
   await D.hold(0.9);
@@ -119,8 +124,55 @@ async function clearAndEnd(D, ep, { rate = 1.6 } = {}) {
 
 /* ==================== おとな編（第2部で対策 → 第3部の検証ラン） ==================== */
 
-/** 共通：オープニング → 地震の前の部屋（170cm目線） */
+/** 冒頭のフック用（おとな編）：子ども編と同じ危険を、本編に入れずに下見で撮っておく（第1部でミスするまで） */
+async function hookDanger(D, route) {
+  D.offscreen(true);
+  await D.call(() => window.__g3d.startPart(1));
+  await D.until(isState("partintro"), { rate: 6, max: 6 });
+  await D.call(() => window.__g3d.startPlay());
+  await route(D); // 危険の手前で D.hookArm() → 危険へ
+  await D.until(isOver, { rate: 0.6, max: 8 });
+  D.hookMark();
+  await D.hold(0.3);
+  D.offscreen(false);
+  await D.call(() => { const P = window.__pilot; P.pts = []; P.look = null; P.pitch = -0.06; });
+}
+/** 子ども編（#1〜#5）と同じ、危険へのルート */
+const DANGER = {
+  shelf: async (D) => {
+    D.hookArm();
+    await D.walk([[-0.9, 3.75]], { max: 4, pitch: -0.02 });
+    await D.walk([[-1.45, 2.9]], { max: 4, tol: 0.05 });
+  },
+  window: async (D) => {
+    D.hookArm();
+    await D.walk([[-0.2, 3.3]], { max: 4, pitch: -0.1 });
+    await D.walk([[0.0, 1.4]], { max: 4, pitch: -0.35 });
+  },
+  hall: async (D) => {
+    D.hookArm(); // 危険までの時間に余裕をもって撮りはじめる（足りないと最初のコマが止まって見える）
+    await D.walk(LANE, { rate: 3, max: 8, pitch: -0.1 });
+    await D.walk([[0.0, -0.6], [0.0, -2.2]], { max: 6, pitch: -0.05 });
+  },
+  high: async (D) => {
+    await D.walk(LANE, { rate: 3.2, max: 8, pitch: -0.1 });
+    D.hookArm();
+    await hall(D, { rate: 3.2 });
+    await D.until(G(() => window.__g3d.headPhase < 0.15), { rate: 1.6, max: 5 });
+    await D.walk([[0.15, -5.2]], { max: 4, pitch: 0.15 });
+  },
+  door: async (D) => {
+    await D.walk(LANE, { rate: 3.2, max: 8, pitch: -0.1 });
+    D.hookArm();
+    await hall(D, { rate: 3.2 });
+    await high(D, { rate: 3.2 });
+    await D.walk([[0.05, -6.3]], { max: 4, pitch: -0.25 });
+  },
+};
+
+/** 共通：（フックの下見）→ オープニング → 地震の前の部屋（170cm目線） */
 async function adultOpening(D, ep) {
+  await hookDanger(D, DANGER[ep.measure]);
   await D.call(() => window.__g3d.startPart(2));
   D.bgm(true);
   await D.until(isState("partintro"), { max: 3 });
@@ -178,7 +230,6 @@ async function testStart(D) {
 
 /** 共通：対策した場所を通って「セーフ！」 */
 async function safe(D, cap, after) {
-  D.teaser(0.5, 0.7);
   D.stamp("clear", "セーフ！");
   D.sfx("clear");
   D.cap(cap);
@@ -207,7 +258,9 @@ export const EPISODES = {
     id: "shelf",
     no: "#1",
     title: "近道したら<em>本棚</em>が…！",
-    hook: "地震のあと、<br>この部屋から<em>45秒</em>で<br>逃げられる？",
+    hookChip: "地震のあと、やりがち",
+    hookMain: "その近道、\n!!本棚!!が倒れてくる",
+    hookQ: "ガラスと本棚の部屋、\n**どこを通る？**",
     hookTag: "子ども目線 100cm で体験",
     lesson: "倒れそうな家具には<br><em>近づかない</em>",
     tip: "本棚は**天井に突っ張る転倒防止棒**で固定。目安 1,500円",
@@ -239,7 +292,9 @@ export const EPISODES = {
     id: "glass",
     no: "#2",
     title: "くつ下のまま<em>ガラス</em>の上を…",
-    hook: "停電した部屋。<br>床が<em>キラキラ</em>…<br>そのまま歩ける？",
+    hookChip: "停電した部屋で",
+    hookMain: "床のキラキラ、\n!!ガラスの破片!!です",
+    hookQ: "くつ下のままで\n**歩ける？**",
     hookTag: "子ども目線 100cm で体験",
     lesson: "割れたガラスは<br><em>はき物</em>で守る",
     tip: "窓に**飛散防止フィルム**＋スリッパを**定位置**に。目安 1,500円",
@@ -270,7 +325,9 @@ export const EPISODES = {
     id: "hall",
     no: "#3",
     title: "まっくらな<em>廊下</em>に…",
-    hook: "停電で<em>まっくら</em>な廊下。<br>足元、見えてる？",
+    hookChip: "停電の夜",
+    hookMain: "まっくらな廊下、\n!!足元が見えない!!",
+    hookQ: "つまずかずに通るには\n**何が必要？**",
     hookTag: "子ども目線 100cm で体験",
     lesson: "暗い道は<br><em>明かり</em>と<em>片づけ</em>で安全に",
     tip: "通り道に物を置かない＋**足元センサーライト**。目安 1,000円",
@@ -307,7 +364,9 @@ export const EPISODES = {
     id: "high",
     no: "#4",
     title: "玄関で<em>上から</em>何かが…！",
-    hook: "揺れがおさまっても<br><em>上から</em>落ちてくる？",
+    hookChip: "知らないと危ない",
+    hookMain: "揺れが止まっても\n!!上から!!落ちてくる",
+    hookQ: "玄関の段差、\n**いつなら通れる？**",
     hookTag: "子ども目線 100cm で体験",
     lesson: "パラパラは<em>予兆</em>。<br>止んだスキに通る",
     tip: "高い所の花びん・小物を**低い所へ**。**0円**で今日からできる",
@@ -349,7 +408,9 @@ export const EPISODES = {
     id: "door",
     no: "#5",
     title: "ゴール目前、<em>ドアの前</em>に…",
-    hook: "やっと玄関！<br>でも<em>ドアの前</em>を見て",
+    hookChip: "ゴール目前で",
+    hookMain: "最後のドアの前で\n!!足を取られる!!",
+    hookQ: "出口の前の荷物、\n**どうする？**",
     hookTag: "子ども目線 100cm で体験",
     lesson: "出口の前には<br><em>物を置かない</em>",
     tip: "傘立て・収納ケースは**ドアの邪魔にならない場所へ**。**0円**",
@@ -389,7 +450,9 @@ export const EPISODES = {
     series: ADULT,
     measure: "shelf",
     title: "<em>1,500円</em>で本棚が…",
-    hook: "子どもが下じきに<br>なった本棚。<br><em>地震の前</em>にできることは？",
+    hookChip: "地震の前にできる",
+    hookMain: "この本棚、\n**1,500円**で倒れない",
+    hookQ: "工具も穴あけもなし。\n**何をした？**",
     hookTag: "おとな目線 170cm で対策",
     findCap: "#1 で倒れてきた**本棚**。\n地震の前に何ができる？",
     costCap: "天井に**突っ張り棒**で固定\n費用の目安 **1,500円**",
@@ -408,7 +471,7 @@ export const EPISODES = {
       await D.look(-2.25, 2.6, 0.2);
       await D.hold(0.6);
       await D.focus([-2.47, -1.97, 0, 2.4, 2.05, 3.15], "本棚", true);
-      await D.hold(0.5); // 冒頭の予告（セーフの 0.5 秒前から）にも枠が入るように
+      await D.hold(0.5); // 枠が出てから、ひと呼吸おいて「セーフ！」
       await safe(D, "本棚は**倒れない！**\n++突っ張り棒の効果++");
       await D.hold(0.5);
       await D.focus(null);
@@ -428,7 +491,9 @@ export const EPISODES = {
     series: ADULT,
     measure: "window",
     title: "ガラスが<em>飛び散らない</em>窓",
-    hook: "割れた窓ガラス。<br><em>飛び散らなければ</em><br>歩ける？",
+    hookChip: "地震の前にできる",
+    hookMain: "ガラスの破片、\n**1,500円**で防げる",
+    hookQ: "くつ下でも通れる\n**ひと工夫**とは？",
     hookTag: "おとな目線 170cm で対策",
     findCap: "#2 でふんでしまった\n**窓ガラス**の破片…",
     costCap: "**飛散防止フィルム**＋\nスリッパの定位置 **1,500円**",
@@ -458,7 +523,9 @@ export const EPISODES = {
     series: ADULT,
     measure: "hall",
     title: "まっくらな廊下を<em>明るく</em>",
-    hook: "停電の夜の廊下。<br><em>明かり</em>と<em>片づけ</em>で<br>どう変わる？",
+    hookChip: "地震の前にできる",
+    hookMain: "まっくらな廊下、\n**1,000円**で明るく",
+    hookQ: "停電でも足元が\n**見える**しかけは？",
     hookTag: "おとな目線 170cm で対策",
     findCap: "#3 でつまずいた\n**廊下の荷物**…",
     costCap: "荷物を片づけて\n**足元センサーライト** **1,000円**",
@@ -494,7 +561,9 @@ export const EPISODES = {
     series: ADULT,
     measure: "high",
     title: "<em>0円</em>でできる玄関の対策",
-    hook: "頭の上の花びん。<br><em>お金をかけずに</em><br>防げる？",
+    hookChip: "今日からできる",
+    hookMain: "落ちてくる花びん、\n**0円**で防げる",
+    hookQ: "玄関の上、\n**何を動かす？**",
     hookTag: "おとな目線 170cm で対策",
     findCap: "#4 で落ちてきた\n玄関の**花びん**…",
     costCap: "高い所の物を\n**低い所へ** 費用 **0円**",
@@ -531,7 +600,9 @@ export const EPISODES = {
     series: ADULT,
     measure: "door",
     title: "<em>0円</em>で出口を守る",
-    hook: "逃げ道の最後、<br><em>ドアの前</em>は<br>すっきりしてる？",
+    hookChip: "今日からできる",
+    hookMain: "出口の前のつまずき、\n**0円**で防げる",
+    hookQ: "ドアの前の荷物、\n**どこへ置く？**",
     hookTag: "おとな目線 170cm で対策",
     findCap: "#5 で足を取られた\n**ドアの前**の荷物…",
     costCap: "邪魔にならない場所へ\n**移動・整理** 費用 **0円**",
