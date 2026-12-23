@@ -65,7 +65,7 @@ guide.html / 404.html   講師用ガイド・見つからないページ（UIの
 sw.js              オフライン対応（Service Worker）。PRECACHE と VERSION は tools/update-sw.mjs が生成する（手で直さない）
 assets/icons/      アプリアイコン / assets/og/ リンク共有の画像（1200×630）/ assets/pwa/ ステージごとの manifest / assets/vendor/qrcode.js（qrcode-generator・MIT）
 tools/             update-sw.mjs（sw.js の更新。--check で確認）/ make-og.mjs（OGP 画像の撮影と合成）/ make-marks.mjs（事業サイトの3Dのマーク assets/marks/*.png を Three.js で作る）
-tools/shorts/      切り抜き動画（縦型ショート・全10本：子ども編 #1〜#5・おとな編 #6〜#10）の自動録画。**防災講師（実践防災・あんしんラボ）の講義・研修・地域での活動を伝える発信用で、ゲームの宣伝ではない**（ユーザー指定：「ブラウザで遊べる」「いつでもできる」などは入れず、ゲームの画面表示も出さない。「防災士が解説」・NG例／OK例・なぜ危ないか・今日のポイント・講義・研修の案内で終える）。おうち編を ?fx=3 で縦いっぱいにコマ送りで録画し、冒頭3秒のフック・字幕（＝あとで録る講師の声の台本）・効果音・BGM 付きの mp4（と BGM なしの版）を書き出す（README あり。出力 out/ はコミットしない）。おうち編の見た目・対策の内容を変えたら、台本（episodes.mjs）を合わせて全回を録り直し、narration.mjs で narration.md を作り直す
+tools/shorts/      切り抜き動画（縦型ショート・全10本：子ども編 #1〜#5・おとな編 #6〜#10）の自動録画。**防災講師（実践防災・あんしんラボ）の講義・研修・地域での活動を伝える発信用で、ゲームの宣伝ではない**（ユーザー指定：「ブラウザで遊べる」「いつでもできる」などは入れず、ゲームの画面表示も出さない。「防災士が解説」・NG例／OK例・なぜ危ないか・今日のポイント・講義・研修の案内で終える）。おうち編を ?fx=3 で縦いっぱいにコマ送りで録画し、冒頭3秒のフック・字幕（＝あとで録る講師の声の台本）・効果音・BGM 付きの mp4（と BGM なしの版）を書き出す（README あり。出力 out/ はコミットしない）。おうち編の見た目・対策の内容を変えたら、台本（episodes.mjs）を合わせて全回を録り直し、narration.mjs で narration.md を作り直す。投稿文（YouTube・Instagram のタイトル・説明・キャプション・プロフィール）は posts.md（手書き。説明文のリンクは押せないので「プロフィールのリンクから」で終える）
 ```
 - おうち編（`3d/game3d.js`）はまだ `3d/core/` を使っていない（単体のまま。床の物の判定 `headOn` / `slideAround` だけ `3d/core/engine.js` から読み込む）。共通モジュールへの移行は次の段階で、回帰テスト（`tests/e2e/ouchi-regression.mjs`）を通しながら行う。
 - `icons.js` / `textures.js` / `audio3d.js` は両ステージで共有（今は `3d/` 直下のまま）。変更は「追加のみ」にし、既存の名前・挙動を変えない。
